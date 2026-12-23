@@ -1,6 +1,7 @@
 import type {JSX, ReactNode} from 'react';
 
 import {Link} from '@tanstack/react-router';
+import {useRef} from 'react';
 
 import {ItemIcon} from '@/components/item-icon';
 import {ResultBadge} from '@/components/result-badge';
@@ -142,6 +143,9 @@ const Details = ({onChange, stat}: Pick<InspectorProps, 'onChange'> & StatProps)
 // Everything on record about one item, over the table it was picked from.
 export const Inspector = ({item, onChange, stats}: InspectorProps): JSX.Element => {
     const stat = stats.find((candidate) => candidate.item === item);
+    // The sheet is opened by the address and not by a button of its own, so it has to be told
+    // where the keyboard was.
+    const openedFrom = useRef<Element>(null);
     return (
         <Sheet
             onOpenChange={(open) => {
@@ -151,7 +155,18 @@ export const Inspector = ({item, onChange, stats}: InspectorProps): JSX.Element 
             }}
             open={item !== undefined}
         >
-            <SheetContent className='gap-0 data-[side=right]:sm:max-w-md'>
+            <SheetContent
+                className='gap-0 data-[side=right]:sm:max-w-md'
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    if (openedFrom.current instanceof HTMLElement) {
+                        openedFrom.current.focus();
+                    }
+                }}
+                onOpenAutoFocus={() => {
+                    openedFrom.current = document.activeElement;
+                }}
+            >
                 <SheetHeader className='flex-row items-center gap-3 border-b p-5'>
                     {item !== undefined && (
                         <span
