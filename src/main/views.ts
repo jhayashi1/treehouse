@@ -36,6 +36,17 @@ export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary
     trophies    : run.trophies,
 });
 
+// The live reader names a skill by its object and the game's own record by its picture, so
+// the skills an encounter offered are renamed the record's way before the two are compared.
+// A skill recorded without its description takes the one in the game's text file.
+const describeOptions = (catalog: Catalog, event: RunEvent): RunEvent => ({
+    ...event,
+    options: event.options.map((option) => {
+        const known = catalog.encounter(option.key);
+        return {...option, key: known.key, text: option.text ?? known.text};
+    }),
+});
+
 // Marks the skill taken in each encounter. The game's own record lists the skills taken in
 // the order they were taken and says nothing else about them, so each one goes to the
 // earliest encounter that offered it and has no pick yet.
@@ -59,7 +70,7 @@ export const runDetail = (db: Database, catalog: Catalog, runId: number): null |
     return {
         // Items take their current name from the game's files; anything else keeps the name
         // it was recorded with, such as the level reached.
-        events: markPicked(db.runEvents(runId), parseList(stored.run.encounters))
+        events: markPicked(db.runEvents(runId).map((event) => describeOptions(catalog, event)), parseList(stored.run.encounters))
             .map((event) => ({...event, name: event.item ? catalog.item(event.item) : event.name})),
         fights: db.runFights(runId).map((fight) => ({
             ...fight,
@@ -103,7 +114,7 @@ export const insights = (db: Database, catalog: Catalog, filter: RunFilter): Ins
     const named = (rows: GroupStatRow[], name: (key: string) => string): GroupStat[] => rows
         .map((row) => ({...row, name: name(row.key)}));
     return {
-        encounters: named(db.groupStats('encounters', filter), (key) => catalog.encounter(key).name),
+        encounters: db.groupStats('encounters', filter).map((row) => ({...row, ...catalog.encounter(row.key)})),
         packs     : named(db.groupStats('packs', filter), prettify),
         perks     : named(db.groupStats('perk', filter), (key) => catalog.perk(key).name),
     };

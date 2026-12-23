@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest';
 
 import type {EncounterChoice, RunEvent} from '../shared/live';
+import type {Catalog} from './catalog';
+import type {RunEnd} from './recorder/reduce';
 
 import {loadCatalog} from './catalog';
 import {openDatabase} from './db';
@@ -27,6 +29,22 @@ const encounter = (name: string, keys: string[]): RunEvent => ({
     type   : 'encounter',
 });
 
+// An ending that agrees with the game's record of the winning run.
+const ending: RunEnd = {
+    complete  : true,
+    day       : win.day,
+    endedAt   : 0,
+    goldGained: 0,
+    goldSpent : 0,
+    income    : win.income,
+    level     : win.level,
+    lives     : win.lives,
+    maxHp     : win.maxHp,
+    perk      : win.perk,
+    rating    : null,
+    trophies  : win.trophies,
+};
+
 const picks = (events: RunEvent[]): string[][] => events
     .filter((event) => event.type === 'encounter')
     .map((event) => event.options.filter((choice) => choice.picked).map((choice) => choice.key));
@@ -44,25 +62,36 @@ describe('runDetail', () => {
 
         expect(picks(runDetail(db, catalog, runId)?.events ?? [])).toEqual([[], [], [], []]);
 
-        db.endRun(runId, {
-            complete  : true,
-            day       : win.day,
-            endedAt   : Date.now(),
-            goldGained: 0,
-            goldSpent : 0,
-            income    : win.income,
-            level     : win.level,
-            lives     : win.lives,
-            maxHp     : win.maxHp,
-            perk      : win.perk,
-            rating    : null,
-            trophies  : win.trophies,
-        });
+        db.endRun(runId, {...ending, endedAt: Date.now()});
         expect(db.importMatch(win)).toBe('linked');
 
         const detail = runDetail(db, catalog, runId);
         expect(picks(detail?.events ?? [])).toEqual([['restoration'], ['ascendence'], ['benediction'], []]);
         // What is stored stays as it was recorded.
         expect(picks(db.runEvents(runId))).toEqual([[], [], [], []]);
+    });
+
+    it('matches a skill the live reader and the game\'s record name differently', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'ranked', packs: [], perk: win.perk, rating: null, startedAt: Date.now() - 60_000, trophies: 0}, null);
+        // The reader calls the Enchanter's second skill by its object, and the record by its picture.
+        db.addEvent(runId, encounter('Enchanter', ['discoverItem', 'enchant']));
+        db.endRun(runId, {...ending, endedAt: Date.now()});
+        expect(db.importMatch({...win, encounters: ['blessing']})).toBe('linked');
+
+        const detail = runDetail(db, catalog, runId);
+        expect(picks(detail?.events ?? [])).toEqual([['blessing']]);
+        expect(detail?.run.encounters).toEqual([{character: null, key: 'blessing', name: 'Blessing', text: null}]);
+    });
+
+    it('describes an offered skill from the game\'s text file when it was recorded without its description', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'ranked', packs: [], perk: null, rating: null, startedAt: Date.now(), trophies: 0}, null);
+        const read: EncounterChoice = {key: 'gainHisAmulet', name: 'Gain Amulet', picked: false, text: 'Gain a 1-Star Nightquill.'};
+        db.addEvent(runId, {...encounter('Count Vlado', []), options: [read, option('cursedArtifact')]});
+        const described: Catalog = {...catalog, encounter: (key) => ({character: 'Count Vlado', key, name: key, text: `From the text file: ${key}`})};
+
+        expect(runDetail(db, described, runId)?.events.at(0)?.options.map((choice) => choice.text))
+            .toEqual(['Gain a 1-Star Nightquill.', 'From the text file: cursedArtifact']);
     });
 });

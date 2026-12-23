@@ -3,15 +3,15 @@ import {join} from 'node:path';
 import {crc32, deflateSync} from 'node:zlib';
 import Bunzip from 'seek-bzip';
 
-import type {Chunk} from '../reader/datawin';
+import type {Chunk, GameObjects} from '../reader/datawin';
 
 import {descendantsOf, entryPointers, locateChunks, OBJECT_PARENT, packKey, readAt, readChunk, readObjects, stringAt} from '../reader/datawin';
 import {SPECIAL_SLOT_PARENT, specialSlotKey} from '../reader/tower';
 
 // Item icons, perk pictures, pack plates, the game's own symbols for a run's and an item's
-// figures, and the frames it draws around special slots, cut out of the texture pages in
-// the installed game's data.win and kept in the app's own cache. None are bundled with
-// the app.
+// figures, the frames it draws around special slots, and the pictures of encounter skills
+// and characters, cut out of the texture pages in the installed game's data.win and kept
+// in the app's own cache. None are bundled with the app.
 //
 // An item is an object with a shop twin: obj_huntersTome and obj_huntersTomeShop. The
 // object names its sprite, the sprite's first frame names a rectangle on a texture page,
@@ -52,10 +52,16 @@ const PERK_SPRITE = /^spr_(perk\d+)$/;
 // A pack is an object below this one, such as obj_typeArcane. Its sprite is a tinted plate
 // in a thin frame with nothing written on it: the game letters the name on top as it draws.
 const PACK_PARENT = 'obj_typeParent';
+// The characters met in an encounter and the skills they offer are objects below these.
+const CHARACTER_PARENT = 'obj_encounterParent';
+const SKILL_PARENT = 'obj_encounterSkillParent';
+// A character is drawn tall and narrow, so it is kept larger to stay recognisable.
+const CHARACTER_SIZE = 96;
+const SPRITE_PREFIX = /^spr_/;
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -312,9 +318,13 @@ interface Cut {
 }
 
 // Key -> the picture to cut for it. The keys are an item's (huntersTome), a symbol's
-// (ui:lives), a perk's (perk:perk24), a pack's (pack:arcane) and a special slot's
-// (slot:night). A symbol whose sprite the game no longer has is left out.
-const readCuts = (file: number, specialSlots: Set<string>): Map<string, Cut> => {
+// (ui:lives), a perk's (perk:perk24), a pack's (pack:arcane), a special slot's (slot:night),
+// an encounter skill's (encounter:benediction) and an encounter character's
+// (character:chooseDraven). A symbol whose sprite the game no longer has is left out.
+const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
+    const specialSlots = descendantsOf(lineage, SPECIAL_SLOT_PARENT);
+    const characters = descendantsOf(lineage, CHARACTER_PARENT);
+    const skills = descendantsOf(lineage, SKILL_PARENT);
     const chunks = locateChunks(file);
     const [objectsAt, spritesAt, pagesAt, stringsAt] = ['OBJT', 'SPRT', 'TPAG', 'STRG'].map((name) => chunks.get(name));
     const cuts = new Map<string, Cut>();
@@ -326,6 +336,8 @@ const readCuts = (file: number, specialSlots: Set<string>): Map<string, Cut> => 
     const pages = readChunk(file, pagesAt);
     const strings = readChunk(file, stringsAt);
     const spriteEntries = entryPointers(sprites);
+    // Each entry of the SPRT chunk starts with a pointer to its name.
+    const spriteName = (entry: number): string => stringAt(strings, sprites.data.readUInt32LE(entry - sprites.start));
     const frameOf = (spriteEntry: number): Frame | null => {
         const pointer = firstFramePointer(sprites, spriteEntry);
         return pointer === null ? null : readFrame(pages, pointer);
@@ -360,13 +372,21 @@ const readCuts = (file: number, specialSlots: Set<string>): Map<string, Cut> => 
         } else if (specialSlots.has(name)) {
             // A special slot's sprite is an animation of its frame; the first picture is kept.
             keep(`${SLOT_FRAME_PREFIX}${specialSlotKey(name)}`, spriteEntry, SLOT_FRAME_SIZE);
+        } else if (characters.has(name)) {
+            keep(`character:${name.slice(OBJECT_PREFIX.length)}`, spriteEntry, CHARACTER_SIZE);
+        } else if (skills.has(name)) {
+            // The live reader names a skill by its object, and the game's record of a run
+            // names it by its picture. A few pictures are named differently (obj_wish uses
+            // spr_chests), so the skill is kept under both.
+            keep(`encounter:${name.slice(OBJECT_PREFIX.length)}`, spriteEntry, ICON_SIZE);
+            keep(`encounter:${spriteName(spriteEntry).replace(SPRITE_PREFIX, '')}`, spriteEntry, ICON_SIZE);
         }
     });
 
     // Each entry of the SPRT chunk starts with a pointer to its name.
     const symbols = new Map(Object.entries(SYMBOL_SPRITES).map(([key, sprite]) => [sprite, key]));
     for (const entry of spriteEntries) {
-        const name = stringAt(strings, sprites.data.readUInt32LE(entry - sprites.start));
+        const name = spriteName(entry);
         const symbol = symbols.get(name);
         const perk = PERK_SPRITE.exec(name)?.[1];
         if (symbol !== undefined) {
@@ -400,11 +420,11 @@ const locatePages = (file: number, texturesAt: {size: number; start: number}): {
 // Key -> PNG picture as a data URL. Decoding a page takes a moment, so the work steps
 // aside between pages to let other things run.
 export const extractIcons = async (dataWinPath: string): Promise<Record<string, string>> => {
-    const specialSlots = descendantsOf(readObjects(dataWinPath), SPECIAL_SLOT_PARENT);
+    const lineage = readObjects(dataWinPath);
     const file = openSync(dataWinPath, 'r');
     try {
         const texturesAt = locateChunks(file).get('TXTR');
-        const byPage = Map.groupBy(readCuts(file, specialSlots), ([, cut]) => cut.frame.page);
+        const byPage = Map.groupBy(readCuts(file, lineage), ([, cut]) => cut.frame.page);
         const pages = texturesAt ? locatePages(file, texturesAt) : [];
         const icons: Record<string, string> = {};
 

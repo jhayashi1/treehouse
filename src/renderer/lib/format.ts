@@ -18,7 +18,13 @@ export interface CounterValue extends Counter {
 
 export interface EventText {
     amount: null | string;
+    // The whole line in words.
     label : string;
+    // The words after an item's name, as in "to" and the stars of an upgrade.
+    suffix: string;
+    // For an event about an item, the word before its name. The item's picture can stand
+    // between this and the suffix. Null for every other event.
+    verb  : null | string;
 }
 
 const dateFormat = new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'short', year: 'numeric'});
@@ -152,34 +158,33 @@ export const stars = (count: number): string => '\u2605'.repeat(count);
 export const describeEvent = (event: RunEvent): EventText => {
     const name = event.name ?? event.item ?? 'an item';
     const amount = event.gold === 0 ? null : formatSigned(event.gold);
+    const words = (label: string): EventText => ({amount, label, suffix: '', verb: null});
+    const about = (verb: string, suffix = ''): EventText => ({amount, label: [verb, name, suffix].filter(Boolean).join(' '), suffix, verb});
     switch (event.type) {
         case 'buy':
-            return {amount, label: `Bought ${name}`};
+            return about('Bought');
         case 'encounter': {
             const picked = event.options.find((option) => option.picked);
             const outcome = picked ? `took ${picked.name}` : `offered ${event.options.map((option) => option.name).join(' or ')}`;
-            if (event.name === null) {
-                return {amount, label: `Encounter: ${outcome}`};
-            }
-            return {amount, label: `Met ${event.name}${picked ? ' and' : ','} ${outcome}`};
+            return words(event.name === null ? `Encounter: ${outcome}` : `Met ${event.name}${picked ? ' and' : ','} ${outcome}`);
         }
         case 'gain':
-            return {amount, label: `Gained ${name}`};
+            return about('Gained');
         case 'gold':
-            return {amount, label: event.gold > 0 ? 'Gold gained' : 'Gold spent'};
+            return words(event.gold > 0 ? 'Gold gained' : 'Gold spent');
         case 'income':
-            return {amount, label: 'Income'};
+            return words('Income');
         case 'level':
-            return {amount, label: `Reached ${name}`};
+            return words(`Reached ${name}`);
         case 'lose':
-            return {amount, label: `Lost ${name}`};
+            return about('Lost');
         case 'offer':
-            return {amount, label: `Offered ${name}`};
+            return about('Offered');
         case 'reroll':
-            return {amount, label: 'Rerolled the shop'};
+            return words('Rerolled the shop');
         case 'sell':
-            return {amount, label: `Sold ${name}`};
+            return about('Sold');
         case 'upgrade':
-            return {amount, label: `Upgraded ${name} to ${stars(event.stars)}`};
+            return about('Upgraded', `to ${stars(event.stars)}`);
     }
 };

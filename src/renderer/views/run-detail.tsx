@@ -8,6 +8,7 @@ import {Area, AreaChart, CartesianGrid, XAxis, YAxis} from 'recharts';
 import type {ChartConfig} from '@/components/ui/chart';
 import type {GoldSeriesPoint} from '@/lib/run-detail';
 
+import {EncounterChip} from '@/components/encounter-chip';
 import {Inventory} from '@/components/inventory';
 import {ItemIcon} from '@/components/item-icon';
 import {PackBadges} from '@/components/pack-badge';
@@ -23,6 +24,7 @@ import {Button} from '@/components/ui/button';
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from '@/components/ui/chart';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
+import {runEncounters, storyOfEvent} from '@/lib/encounters';
 import {
     describeEvent,
     formatDate,
@@ -41,6 +43,15 @@ import type {FightItem, FightRecord, RunEvent} from '../../shared/live';
 import type {GoldPoint, RunSummary} from '../../shared/types';
 
 import {WIN_TROPHIES} from '../../shared/types';
+
+interface BuildProps {
+    events: RunEvent[];
+    run   : RunSummary;
+}
+
+interface EventsProps {
+    events: RunEvent[];
+}
 
 interface FightProps {
     fight: FightRecord;
@@ -122,7 +133,7 @@ const RunFacts = ({run}: RunProps): JSX.Element => (
     </div>
 );
 
-const Build = ({run}: RunProps): JSX.Element => {
+const Build = ({events, run}: BuildProps): JSX.Element => {
     const facts = [
         {
             label: 'Perk',
@@ -137,8 +148,8 @@ const Build = ({run}: RunProps): JSX.Element => {
                 : '',
         },
         {label: 'Packs', value: run.packs.length > 0 ? <PackBadges packs={run.packs} /> : ''},
-        {label: 'Encounters', value: run.encounters.map((encounter) => encounter.name).join(', ')},
     ].filter((fact) => fact.value !== '');
+    const encounters = runEncounters(run.encounters, events);
     return (
         <Section title='Final build'>
             {/* The empty-state sentence takes the whole row, so the facts wrap below it. */}
@@ -150,7 +161,7 @@ const Build = ({run}: RunProps): JSX.Element => {
                         </p>
                     )
                     : <Inventory items={run.items} />}
-                {facts.length > 0 && (
+                {facts.length + encounters.length > 0 && (
                     <dl className='grid min-w-0 flex-1 grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm'>
                         {facts.map((fact) => (
                             <div
@@ -161,6 +172,20 @@ const Build = ({run}: RunProps): JSX.Element => {
                                 <dd>{fact.value}</dd>
                             </div>
                         ))}
+                        {encounters.length > 0 && (
+                            <>
+                                <dt className='leading-6 text-muted-foreground'>Encounters</dt>
+                                {/* A skill can be taken twice in one run, so the chips are keyed by order. */}
+                                <dd className='flex flex-wrap gap-1'>
+                                    {encounters.map((story, index) => (
+                                        <EncounterChip
+                                            key={`:${String(index)}`}
+                                            story={story}
+                                        />
+                                    ))}
+                                </dd>
+                            </>
+                        )}
                     </dl>
                 )}
             </div>
@@ -385,6 +410,22 @@ const Fights = ({fights}: FightsProps): JSX.Element => (
     </Table>
 );
 
+// A day's encounters as chips, then everything else that happened as words.
+const OtherChanges = ({events}: EventsProps): JSX.Element => {
+    const words = events.filter((event) => event.type !== 'encounter').map((event) => describeEvent(event).label).join('; ');
+    return (
+        <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+            {events.filter((event) => event.type === 'encounter').map((event) => (
+                <EncounterChip
+                    key={event.t}
+                    story={storyOfEvent(event)}
+                />
+            ))}
+            {words !== '' && <span>{words}</span>}
+        </div>
+    );
+};
+
 const Timeline = ({events, fights}: TimelineProps): JSX.Element => (
     <Table>
         <TableHeader>
@@ -417,7 +458,7 @@ const Timeline = ({events, fights}: TimelineProps): JSX.Element => (
                         {row.bought.map((bought) => bought.name ?? bought.item).join(', ')}
                     </TableCell>
                     <TableCell className='whitespace-normal text-muted-foreground'>
-                        {row.other.map((other) => describeEvent(other).label).join('; ')}
+                        <OtherChanges events={row.other} />
                     </TableCell>
                     <TableCell className='text-right tabular-nums'>{row.rerolls}</TableCell>
                     <TableCell className='text-right tabular-nums'>{formatNumber(row.gained)}</TableCell>
@@ -496,7 +537,10 @@ export const RunDetail = (): JSX.Element => {
         >
             <div className='flex flex-col gap-4'>
                 <RunFacts run={run} />
-                <Build run={run} />
+                <Build
+                    events={events}
+                    run={run}
+                />
                 {!recordedLive && (
                     <Section
                         description='This run was read from the save file, which keeps only the final build. Runs you play while the tracker is open also get their gold, fights and purchases.'

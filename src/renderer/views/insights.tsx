@@ -3,6 +3,7 @@ import type {JSX, ReactNode} from 'react';
 import {Lightbulb} from 'lucide-react';
 import {useState} from 'react';
 
+import {EncounterName} from '@/components/encounter-chip';
 import {ModeSelect} from '@/components/mode-select';
 import {PackBadge} from '@/components/pack-badge';
 import {Page} from '@/components/page';
@@ -16,12 +17,12 @@ import {useInsights} from '@/lib/queries';
 
 import type {GroupStat, RunMode} from '../../shared/types';
 
-interface GroupTableProps {
+interface GroupTableProps<Row extends GroupStat> {
     empty  : string;
     heading: string;
-    // How a row is named. Left out, its name is written as plain text.
-    label? : (row: GroupStat) => ReactNode;
-    rows   : GroupStat[];
+    // What stands in the first cell of a row, when it is more than the name.
+    name?  : (row: Row) => ReactNode;
+    rows   : Row[];
 }
 
 const SUBTITLE = 'How your finished runs went by perk, pack and encounter';
@@ -40,7 +41,7 @@ const packLabel = (row: GroupStat): JSX.Element => (
     />
 );
 
-const GroupTable = ({empty, heading, label, rows}: GroupTableProps): JSX.Element => {
+const GroupTable = <Row extends GroupStat>({empty, heading, name, rows}: GroupTableProps<Row>): JSX.Element => {
     if (rows.length === 0) {
         return <p className='p-4 text-sm text-muted-foreground'>{empty}</p>;
     }
@@ -57,7 +58,7 @@ const GroupTable = ({empty, heading, label, rows}: GroupTableProps): JSX.Element
             <TableBody>
                 {rows.map((row) => (
                     <TableRow key={row.key}>
-                        <TableCell className='font-medium'>{label ? label(row) : row.name}</TableCell>
+                        <TableCell className='font-medium'>{name ? name(row) : row.name}</TableCell>
                         <TableCell className='text-right tabular-nums'>{row.runs}</TableCell>
                         <TableCell>
                             <WinRate
@@ -141,7 +142,7 @@ export const Insights = (): JSX.Element => {
                         <GroupTable
                             empty='No finished runs with a known perk match this filter.'
                             heading='Perk'
-                            label={perkLabel}
+                            name={perkLabel}
                             rows={perks}
                         />
                     </TabsContent>
@@ -149,7 +150,7 @@ export const Insights = (): JSX.Element => {
                         <GroupTable
                             empty='Packs are only known for runs recorded while the tracker was open. None match this filter yet.'
                             heading='Pack'
-                            label={packLabel}
+                            name={packLabel}
                             rows={packs}
                         />
                     </TabsContent>
@@ -157,6 +158,7 @@ export const Insights = (): JSX.Element => {
                         <GroupTable
                             empty="Encounters come from the game's own record of a finished run. None match this filter yet."
                             heading='Encounter'
+                            name={(row) => <EncounterName skill={row} />}
                             rows={encounters}
                         />
                     </TabsContent>
