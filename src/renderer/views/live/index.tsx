@@ -4,6 +4,7 @@ import type {LiveView} from '@/lib/live';
 
 import {Skeleton} from '@/components/ui/skeleton';
 import {useLive} from '@/lib/live';
+import {healthGone} from '@/lib/stage';
 
 import type {Sample} from '../../../shared/live';
 import type {Scene} from './scenery';
@@ -13,7 +14,7 @@ import {Days, Strip} from './days';
 import {DamagePanel, Health} from './fight';
 import {Idle} from './idle';
 import {Panel, Stage} from './scenery';
-import {Shop, Upgrades} from './shop';
+import {LastFight, Shop} from './shop';
 import {TopBar} from './top-bar';
 import {Tower} from './tower';
 
@@ -131,14 +132,11 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                             <DamagePanel
                                 items={mine.filter((item) => item.slot > 0)}
                                 title='Your damage'
-                                total={sample.totalDamage}
+                                total={Math.max(sample.totalDamage, healthGone(sample.enemy))}
                             />
                         )
                         : (
-                            <Upgrades
-                                items={mine}
-                                runId={runId}
-                            />
+                            runId !== null && <LastFight runId={runId} />
                         )}
                 </div>
                 <div className='flex min-w-0 items-start gap-2 @min-[72rem]:gap-3'>
@@ -147,7 +145,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                             <DamagePanel
                                 items={theirs.filter((item) => item.slot > 0)}
                                 title={`${opponent}'s damage`}
-                                total={sample.totalDamageEnemy}
+                                total={Math.max(sample.totalDamageEnemy, healthGone(sample.player))}
                             />
                             <Tower
                                 items={theirs}

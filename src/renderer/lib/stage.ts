@@ -57,14 +57,6 @@ export const starsFromNextCopy = (items: LiveItem[], item: string): null | numbe
     return items.some((owned) => owned.item === item && owned.stars === 1) ? 2 : 1;
 };
 
-// One of each item that the next copy would give a star, in the order they are held.
-export const oneCopyAway = (items: LiveItem[]): {item: LiveItem; makes: number}[] => [...new Set(items.map((owned) => owned.item))]
-    .flatMap((key) => {
-        const makes = starsFromNextCopy(items, key);
-        const best = items.filter((owned) => owned.item === key).toSorted((a, b) => b.stars - a.stars)[0];
-        return makes === null ? [] : [{item: best, makes}];
-    });
-
 // How a fight went, in one line.
 export const describeFight = (fight: FightRecord): string => {
     const length = plural(Math.max(1, Math.round(fight.durationMs / 1000)), 'second');
@@ -97,3 +89,7 @@ export const livesLost = (points: GoldPoint[]): Map<number, number> => {
         .map(([day, readings], index): [number, number] => [day, readings[0].lives - (days.at(index + 1)?.[1][0] ?? readings[readings.length - 1]).lives])
         .filter(([, lost]) => lost > 0));
 };
+
+// How much of a health bar is gone. The game's running damage totals leave out poison,
+// burn and bleed, so in a fight this is the lower bound on what the other side has dealt.
+export const healthGone = (bar: HpBar | null): number => (bar ? bar.maxHp - bar.hp : 0);

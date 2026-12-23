@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
 
-import {describeFight, healthPace, isOutOfSight, joinEvents, livesLost, oneCopyAway, recentReadings, starsFromNextCopy} from './stage';
+import {describeFight, healthPace, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -78,7 +78,6 @@ describe('star upgrades', () => {
         expect(starsFromNextCopy(items, 'dreamCatcher')).toBe(1);
         expect(starsFromNextCopy(items, 'morningStar')).toBe(2);
         expect(starsFromNextCopy(items, 'goblet')).toBeNull();
-        expect(oneCopyAway(items).map(({item: best, makes}) => [best.id, makes])).toEqual([[1, 1], [3, 2]]);
     });
 });
 

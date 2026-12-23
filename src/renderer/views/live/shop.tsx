@@ -8,7 +8,7 @@ import {StatIcon} from '@/components/stat-icon';
 import {keepFilters} from '@/lib/filters';
 import {formatFull, plural, stars} from '@/lib/format';
 import {useItemStats, useRun} from '@/lib/queries';
-import {describeFight, oneCopyAway, plainCopies, starsFromNextCopy} from '@/lib/stage';
+import {describeFight, plainCopies, starsFromNextCopy} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
 import type {LiveItem, Sample, ShopOffer} from '../../../shared/live';
@@ -35,16 +35,9 @@ interface ShopProps {
     sample: Sample;
 }
 
-interface UpgradesProps {
-    items: LiveItem[];
-    runId: null | number;
-}
-
 interface WonWithProps {
     item: string;
 }
-
-const COPIES = [1, 2, 3];
 
 const Stars = ({count}: {count: number}): JSX.Element => (
     <span className='text-gold'>
@@ -53,17 +46,18 @@ const Stars = ({count}: {count: number}): JSX.Element => (
     </span>
 );
 
-const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
+// How the last fight went, linking to that day of the run. Nothing is drawn before the
+// run's first fight.
+export const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
     const {data: detail} = useRun(runId);
     const fight = detail?.fights.at(-1);
     if (!fight) {
         return null;
     }
     return (
-        <>
-            <h3 className='mt-3 text-sm font-semibold'>Last fight</h3>
+        <Panel title='Last fight'>
             <Link
-                className='mt-1 flex items-center gap-2 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                className='flex items-center gap-2 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring'
                 params={{runId: String(runId)}}
                 search={(address) => ({...keepFilters(address), day: fight.day})}
                 to='/runs/$runId'
@@ -75,57 +69,6 @@ const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
                 />
                 {describeFight(fight)}
             </Link>
-        </>
-    );
-};
-
-// What one more copy would do for the tower beside it, and how the last fight went.
-export const Upgrades = ({items, runId}: UpgradesProps): JSX.Element => {
-    const close = oneCopyAway(items);
-    return (
-        <Panel title='One copy away'>
-            {close.length === 0
-                ? <p className='text-xs text-muted-foreground'>Nothing yet. Three copies of an item make one star, and two of those make two.</p>
-                : (
-                    <ul>
-                        {close.map(({item, makes}) => (
-                            <li
-                                className='flex h-12 items-center gap-2.5'
-                                key={item.item}
-                            >
-                                <span
-                                    className='flex size-9 shrink-0 items-center justify-center rounded-sm socket'
-                                    data-rarity={item.rarity?.toLowerCase()}
-                                >
-                                    <ItemIcon
-                                        className='size-8'
-                                        item={item.item}
-                                    />
-                                </span>
-                                <span className='min-w-0 flex-1'>
-                                    <span className='block truncate text-sm leading-5 font-semibold'>{item.name}</span>
-                                    <span className='block text-xs text-muted-foreground'>
-                                        {'1 more makes '}
-                                        <Stars count={makes} />
-                                    </span>
-                                </span>
-                                <span
-                                    aria-label='2 of 3 copies'
-                                    className='flex gap-1'
-                                    role='img'
-                                >
-                                    {COPIES.map((copy) => (
-                                        <span
-                                            className={cn('size-3 rounded-xs border-2 border-primary/60', copy < COPIES.length && 'border-primary bg-primary')}
-                                            key={copy}
-                                        />
-                                    ))}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            {runId !== null && <LastFight runId={runId} />}
         </Panel>
     );
 };
