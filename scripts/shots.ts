@@ -241,7 +241,7 @@ const payload: Payload = {
 
 const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '01-live-shop', route: '/live'},
-    {live: {...payload.live, sample: midFight}, name: '02-live-fight', route: '/live'},
+    {height: 1400, live: {...payload.live, sample: midFight}, name: '02-live-fight', route: '/live'},
     {live: {...payload.live, runId: null, sample: null, status: {...status, detail: 'Waiting for Oaken Tower to start', state: 'waiting'}}, name: '03-live-waiting', route: '/live'},
     {name: '04-runs', route: '/runs'},
     {height: 1900, name: '05-run-recorded', press: 'Show the items in this fight', route: `/runs/${String(liveRunId)}`},
