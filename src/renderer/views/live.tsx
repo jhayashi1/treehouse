@@ -344,13 +344,17 @@ export const Live = (): JSX.Element => {
                     <div className='col-span-2 flex flex-col gap-4'>
                         <div className='grid auto-cols-fr grid-flow-col gap-4'>
                             <Section title='Your tower'>
-                                <Inventory items={mine} />
+                                <Inventory
+                                    items={mine}
+                                    specialSlots={sample.slots}
+                                />
                             </Section>
                             {theirs.length > 0 && (
                                 <Section title={'\'s tower'}>
                                     <Inventory
                                         firstSlot={OPPONENT_FIRST_SLOT}
                                         items={theirs}
+                                        specialSlots={sample.slots}
                                     />
                                 </Section>
                             )}

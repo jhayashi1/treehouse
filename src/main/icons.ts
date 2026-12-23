@@ -5,11 +5,12 @@ import Bunzip from 'seek-bzip';
 
 import type {Chunk} from '../reader/datawin';
 
-import {entryPointers, locateChunks, readAt, readChunk, stringAt} from '../reader/datawin';
+import {descendantsOf, entryPointers, locateChunks, readAt, readChunk, readObjects, stringAt} from '../reader/datawin';
+import {SPECIAL_SLOT_PARENT, specialSlotKey} from '../reader/tower';
 
-// Item icons and the game's own symbols for lives, trophies, gold and the day, cut out of
-// the texture pages in the installed game's data.win and kept in the app's own cache. None
-// are bundled with the app.
+// Item icons, the game's own symbols for lives, trophies, gold and the day, and the frames
+// it draws around special slots, cut out of the texture pages in the installed game's
+// data.win and kept in the app's own cache. None are bundled with the app.
 //
 // An item is an object with a shop twin: obj_huntersTome and obj_huntersTomeShop. The
 // object names its sprite, the sprite's first frame names a rectangle on a texture page,
@@ -43,7 +44,11 @@ const SHOP_SUFFIX = 'Shop';
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
+// A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
+// kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
+const SLOT_FRAME_PREFIX = 'slot:';
+const SLOT_FRAME_SIZE = 140;
 
 // The sprites of the counters along the top of the game's screen (obj_lifeCounter,
 // obj_trophyCounter, obj_dayCounter) and of the coin beside the gold earned in a fight.
@@ -260,9 +265,9 @@ const readFrame = (pages: Chunk, pointer: number): Frame => {
     };
 };
 
-// Item key (huntersTome) or symbol key (ui:lives) -> the frame holding its picture. A
-// symbol whose sprite the game no longer has is left out.
-const readFrames = (file: number): Map<string, Frame> => {
+// Item key (huntersTome), symbol key (ui:lives) or special slot key (slot:night) -> the
+// frame holding its picture. A symbol whose sprite the game no longer has is left out.
+const readFrames = (file: number, specialSlots: Set<string>): Map<string, Frame> => {
     const chunks = locateChunks(file);
     const [objectsAt, spritesAt, pagesAt, stringsAt] = ['OBJT', 'SPRT', 'TPAG', 'STRG'].map((name) => chunks.get(name));
     const frames = new Map<string, Frame>();
@@ -287,6 +292,10 @@ const readFrames = (file: number): Map<string, Frame> => {
         const spriteEntry = spriteEntries.at(objects.data.readInt32LE(at + 4));
         if (name.startsWith(OBJECT_PREFIX) && name.endsWith(SHOP_SUFFIX) && spriteEntry !== undefined) {
             keep(name.slice(OBJECT_PREFIX.length, -SHOP_SUFFIX.length), spriteEntry);
+        }
+        // A special slot's sprite is an animation of its frame; the first picture is kept.
+        if (specialSlots.has(name) && spriteEntry !== undefined) {
+            keep(`${SLOT_FRAME_PREFIX}${specialSlotKey(name)}`, spriteEntry);
         }
     }
 
@@ -320,13 +329,14 @@ const locatePages = (file: number, texturesAt: {size: number; start: number}): {
     }));
 };
 
-// Item or symbol key -> PNG picture as a data URL. Decoding a page takes a moment, so the
-// work steps aside between pages to let other things run.
+// Item, symbol or special slot key -> PNG picture as a data URL. Decoding a page takes a
+// moment, so the work steps aside between pages to let other things run.
 export const extractIcons = async (dataWinPath: string): Promise<Record<string, string>> => {
+    const specialSlots = descendantsOf(readObjects(dataWinPath), SPECIAL_SLOT_PARENT);
     const file = openSync(dataWinPath, 'r');
     try {
         const texturesAt = locateChunks(file).get('TXTR');
-        const byPage = Map.groupBy(readFrames(file), ([, frame]) => frame.page);
+        const byPage = Map.groupBy(readFrames(file, specialSlots), ([, frame]) => frame.page);
         const pages = texturesAt ? locatePages(file, texturesAt) : [];
         const icons: Record<string, string> = {};
 
@@ -335,7 +345,8 @@ export const extractIcons = async (dataWinPath: string): Promise<Record<string, 
             const page = location?.start ? decodePage(readAt(file, location.start, location.end - location.start)) : null;
             if (page) {
                 for (const [key, frame] of frames) {
-                    icons[key] = `data:image/png;base64,${encodePng(cutIcon(page, frame)).toString('base64')}`;
+                    const size = key.startsWith(SLOT_FRAME_PREFIX) ? SLOT_FRAME_SIZE : ICON_SIZE;
+                    icons[key] = `data:image/png;base64,${encodePng(cutIcon(page, frame, size)).toString('base64')}`;
                 }
             }
 
