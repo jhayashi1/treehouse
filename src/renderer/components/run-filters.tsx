@@ -4,11 +4,16 @@ import {FilterX} from 'lucide-react';
 
 import {FilterSelect} from '@/components/filter-select';
 import {Button} from '@/components/ui/button';
-import {isFiltered, RUN_MODES, useFilters} from '@/lib/filters';
+import {isFiltered, RUN_MODES, toRunFilter, useFilters} from '@/lib/filters';
 import {MODE_LABELS} from '@/lib/format';
 import {useInsights} from '@/lib/queries';
 
 import type {Named} from '../../shared/types';
+
+interface RunFiltersProps {
+    // On Runs, whose own filters are cleared by the same button.
+    withOwn?: boolean;
+}
 
 const MODES = RUN_MODES.map((mode) => ({label: MODE_LABELS[mode], value: mode}));
 
@@ -20,7 +25,7 @@ const toOptions = (known: Named[], value?: string): {label: string; value: strin
 
 // The filters every list shares. They stay as you move between Runs, Items and Insights, so
 // each of those screens shows them.
-export const RunFilters = (): JSX.Element => {
+export const RunFilters = ({withOwn = false}: RunFiltersProps): JSX.Element => {
     const {clear, filters, setFilters} = useFilters();
     const {data: groups} = useInsights({});
     return (
@@ -64,7 +69,7 @@ export const RunFilters = (): JSX.Element => {
                     value={filters.encounter}
                 />
             )}
-            {isFiltered(filters) && (
+            {isFiltered(withOwn ? filters : toRunFilter(filters)) && (
                 <Button
                     className='text-xs text-muted-foreground'
                     onClick={clear}

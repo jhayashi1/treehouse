@@ -1,5 +1,5 @@
 import type {LucideIcon} from 'lucide-react';
-import type {JSX, ReactNode} from 'react';
+import type {JSX} from 'react';
 
 import {
     BatteryCharging,
@@ -47,11 +47,6 @@ interface StatIconProps {
     // The word this symbol stands for here, when it is not the stat's usual one.
     label?    : string;
     stat      : Stat;
-}
-
-interface StatLabelProps {
-    children: ReactNode;
-    stat    : Stat;
 }
 
 const FALLBACKS: Record<Stat, Fallback> = {
@@ -115,14 +110,3 @@ export const StatIcon = ({bare = false, className, stat, label = STAT_LABELS[sta
         </Tooltip>
     );
 };
-
-// A symbol with a short word after it, for where the symbol alone would not say enough.
-export const StatLabel = ({children, stat}: StatLabelProps): JSX.Element => (
-    <span className='inline-flex items-center gap-1 align-middle whitespace-nowrap'>
-        <StatIcon
-            className='size-5'
-            stat={stat}
-        />
-        {children}
-    </span>
-);

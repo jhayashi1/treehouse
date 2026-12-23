@@ -1,0 +1,39 @@
+import type {GroupStat} from '../../shared/types';
+import type {Sort} from './sort';
+
+import {percent} from './format';
+
+export interface GroupHighlights {
+    played  : GroupStat | null;
+    trophies: GroupStat | null;
+    winning : GroupStat | null;
+}
+
+export type GroupKind = 'encounters' | 'packs' | 'perks';
+
+export type GroupSortKey = 'avgTrophies' | 'name' | 'runs' | 'winRate';
+
+const KINDS: GroupKind[] = ['encounters', 'packs'];
+
+// One run says too little to be called the best at anything.
+const HIGHLIGHT_RUNS = 2;
+
+// The tab that is open is kept in the address, so that Back returns to it.
+export const readGroupKind = ({tab}: Record<string, unknown>): {tab?: GroupKind} => ({tab: KINDS.find((kind) => kind === tab)});
+
+// Ties go to whichever has more runs behind it.
+export const sortGroups = <Row extends GroupStat>(rows: Row[], sort: Sort<GroupSortKey>): Row[] => rows.toSorted((a, b) => {
+    const value = (row: Row): number => (sort.key === 'winRate' ? percent(row.wins, row.runs) : row[sort.key as 'avgTrophies' | 'runs']);
+    const order = sort.key === 'name' ? a.name.localeCompare(b.name) : value(a) - value(b);
+    return (sort.descending ? -order : order) || b.runs - a.runs || a.name.localeCompare(b.name);
+});
+
+export const groupHighlights = (rows: GroupStat[]): GroupHighlights => {
+    const first = (candidates: GroupStat[], key: GroupSortKey): GroupStat | null => sortGroups(candidates, {descending: true, key}).at(0) ?? null;
+    const tested = rows.filter((row) => row.runs >= HIGHLIGHT_RUNS);
+    return {
+        played  : first(rows, 'runs'),
+        trophies: first(tested, 'avgTrophies'),
+        winning : first(tested, 'winRate'),
+    };
+};

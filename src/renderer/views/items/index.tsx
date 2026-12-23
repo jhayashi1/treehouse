@@ -1,0 +1,413 @@
+import type {JSX, ReactNode} from 'react';
+
+import {useNavigate, useSearch} from '@tanstack/react-router';
+import {Swords} from 'lucide-react';
+import {useState} from 'react';
+
+import type {ItemLens, ItemSortKey, ItemsView} from '@/lib/items';
+import type {Sort} from '@/lib/sort';
+
+import {ItemIcon} from '@/components/item-icon';
+import {Page} from '@/components/page';
+import {RunFilters} from '@/components/run-filters';
+import {SearchInput} from '@/components/search-input';
+import {Segmented} from '@/components/segmented';
+import {SortHeader} from '@/components/sort-header';
+import {EmptyState, ErrorState} from '@/components/state';
+import {Toolbar} from '@/components/toolbar';
+import {Button} from '@/components/ui/button';
+import {Skeleton} from '@/components/ui/skeleton';
+import {Table, TableBody, TableCell, TableHeader, TableRow} from '@/components/ui/table';
+import {WinRate} from '@/components/win-rate';
+import {isFiltered, toRunFilter, useFilters} from '@/lib/filters';
+import {formatNumber, percent, plural} from '@/lib/format';
+import {HIGHLIGHT_RUNS, itemHighlights, itemsInLens, sortItems} from '@/lib/items';
+import {useItemStats} from '@/lib/queries';
+import {nextSort} from '@/lib/sort';
+import {cn} from '@/lib/utils';
+
+import type {ItemStat} from '../../../shared/types';
+
+import {Inspector} from './inspector';
+
+interface Column {
+    // What the cell says, or null when there is nothing on record for it.
+    cell  : (stat: ItemStat) => ReactNode;
+    key   : ItemSortKey;
+    label : string;
+    lenses: ItemLens[];
+    // Left out of the lens with everything in a narrow window. Another lens still has it.
+    roomy? : boolean;
+}
+
+interface HighlightProps {
+    detail: string;
+    label : string;
+    onOpen: (item: string) => void;
+    stat  : ItemStat;
+    value : string;
+}
+
+interface HighlightsProps {
+    onOpen: (item: string) => void;
+    stats : ItemStat[];
+}
+
+interface ItemRowProps {
+    // Every column is on show, so a narrow window needs some left out.
+    all    : boolean;
+    columns: Column[];
+    onOpen : (item: string) => void;
+    stat   : ItemStat;
+}
+
+interface ItemTableProps {
+    onOpen: (item: string) => void;
+    stats : ItemStat[];
+}
+
+type MinRuns = '0' | '2' | '3' | '5';
+
+const SUBTITLE = 'How items in your final tower did, and what they did in fights and the shop on runs recorded live. Pick one for more.';
+
+const MIN_RUNS: {label: string; value: MinRuns}[] = [
+    {label: 'Any runs', value: '0'},
+    {label: '2+', value: '2'},
+    {label: '3+', value: '3'},
+    {label: '5+', value: '5'},
+];
+
+const LENSES: {label: string; value: ItemLens}[] = [
+    {label: 'All stats', value: 'all'},
+    {label: 'Build results', value: 'build'},
+    {label: 'Combat and shop', value: 'combat'},
+];
+
+const COLUMNS: Column[] = [
+    {cell: (stat) => stat.runs, key: 'runs', label: 'Runs', lenses: ['all', 'build']},
+    {
+        cell: (stat) => (stat.runs > 0
+            ? (
+                <WinRate
+                    className='ml-auto'
+                    runs={stat.runs}
+                    wins={stat.wins}
+                />
+            )
+            : null),
+        key   : 'winRate',
+        label : 'Win rate',
+        lenses: ['all', 'build'],
+    },
+    {cell: (stat) => (stat.runs > 0 ? stat.avgTrophies.toFixed(1) : null), key: 'avgTrophies', label: 'Avg trophies', lenses: ['all', 'build']},
+    {cell: (stat) => (stat.runs > 0 ? stat.avgStars.toFixed(1) : null), key: 'avgStars', label: 'Avg stars', lenses: ['all', 'build'], roomy: true},
+    {cell: (stat) => (stat.pouchRuns > 0 ? stat.pouchRuns : null), key: 'pouchRuns', label: 'Only in the pouch', lenses: ['build']},
+    {cell: (stat) => (stat.fights > 0 ? stat.fights : null), key: 'fights', label: 'Fights', lenses: ['combat']},
+    {cell: (stat) => (stat.avgDamage === null ? null : formatNumber(stat.avgDamage)), key: 'avgDamage', label: 'Damage a fight', lenses: ['all', 'combat']},
+    {cell: (stat) => stat.avgTriggers?.toFixed(1), key: 'avgTriggers', label: 'Triggers a fight', lenses: ['all', 'combat'], roomy: true},
+    {
+        cell: (stat) => (stat.offered === 0
+            ? null
+            : (
+                <>
+                    {`${String(Math.round(percent(stat.bought, stat.offered)))}%`}
+                    <span className='ml-1.5 text-xs text-muted-foreground'>{`${String(stat.bought)} of ${String(stat.offered)}`}</span>
+                </>
+            )),
+        key   : 'pickRate',
+        label : 'Bought when offered',
+        lenses: ['all', 'combat'],
+    },
+    {cell: (stat) => stat.avgBuyDay?.toFixed(1), key: 'avgBuyDay', label: 'Avg day bought', lenses: ['all', 'combat'], roomy: true},
+];
+
+const Highlight = ({detail, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
+    <button
+        className='flex min-w-0 items-center gap-3.5 rounded-xl p-3.5 text-left outline-none surface hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent'
+        onClick={() => {
+            onOpen(stat.item);
+        }}
+        type='button'
+    >
+        <span
+            className='flex size-12 shrink-0 items-center justify-center rounded-xl socket'
+            data-rarity={stat.rarity?.toLowerCase()}
+        >
+            <ItemIcon
+                className='size-9'
+                item={stat.item}
+            />
+        </span>
+        <span className='min-w-0'>
+            <span className='block truncate text-xs font-medium tracking-wider text-muted-foreground uppercase'>{label}</span>
+            <span className='mt-0.5 block truncate text-sm font-semibold'>{`${stat.name}, ${value}`}</span>
+            <span className='mt-0.5 block truncate text-xs text-muted-foreground tabular-nums'>{detail}</span>
+        </span>
+    </button>
+);
+
+const Highlights = ({onOpen, stats}: HighlightsProps): JSX.Element | null => {
+    const {damage, played, winning} = itemHighlights(stats);
+    const rate = (stat: ItemStat): string => `${String(Math.round(percent(stat.wins, stat.runs)))}%`;
+    if (!damage && !played && !winning) {
+        return null;
+    }
+    return (
+        <div className='grid grid-cols-3 gap-3'>
+            {winning && (
+                <Highlight
+                    detail={`Won ${String(winning.wins)} of ${plural(winning.runs, 'run')}, ${winning.avgTrophies.toFixed(1)} trophies on average`}
+                    label={`Best win rate (${String(HIGHLIGHT_RUNS)}+)`}
+                    onOpen={onOpen}
+                    stat={winning}
+                    value={rate(winning)}
+                />
+            )}
+            {played && (
+                <Highlight
+                    detail={`Won ${rate(played)} of them, ${played.avgStars.toFixed(1)} stars on average`}
+                    label='Most played'
+                    onOpen={onOpen}
+                    stat={played}
+                    value={plural(played.runs, 'run')}
+                />
+            )}
+            {damage && (
+                <Highlight
+                    detail={`Over ${plural(damage.fights, 'recorded fight')}`}
+                    label='Most damage a fight'
+                    onOpen={onOpen}
+                    stat={damage}
+                    value={formatNumber(damage.avgDamage ?? 0)}
+                />
+            )}
+        </div>
+    );
+};
+
+const ItemRow = ({all, columns, onOpen, stat}: ItemRowProps): JSX.Element => (
+    <TableRow
+        className='h-12 cursor-pointer'
+        onClick={() => {
+            onOpen(stat.item);
+        }}
+    >
+        <TableCell className='pl-4'>
+            <span className='flex items-center gap-2.5'>
+                <span
+                    className='flex size-8 shrink-0 items-center justify-center rounded-lg socket'
+                    data-rarity={stat.rarity?.toLowerCase()}
+                >
+                    <ItemIcon
+                        className='size-6'
+                        item={stat.item}
+                    />
+                </span>
+                <button
+                    aria-haspopup='dialog'
+                    className='rounded-sm text-left font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onOpen(stat.item);
+                    }}
+                    type='button'
+                >
+                    {stat.name}
+                </button>
+            </span>
+        </TableCell>
+        {columns.map((column) => (
+            <TableCell
+                className={cn('text-right tabular-nums last:pr-4', column.roomy && all && 'max-xl:hidden')}
+                key={column.key}
+            >
+                {column.cell(stat) ?? <span className='text-muted-foreground/50'>-</span>}
+            </TableCell>
+        ))}
+    </TableRow>
+);
+
+const useItemsView = (): {setView: (changes: ItemsView) => void; view: ItemsView} => {
+    const navigate = useNavigate();
+    return {
+        setView: (changes): void => {
+            void navigate({replace: true, resetScroll: false, search: (address) => ({...address, ...changes}), to: '.'});
+        },
+        view: useSearch({from: '/items'}),
+    };
+};
+
+const ItemTable = ({onOpen, stats}: ItemTableProps): JSX.Element => {
+    const {clear} = useFilters();
+    const {setView, view: {lens = 'all', min = 0, name = ''}} = useItemsView();
+    const [sort, setSort] = useState<Sort<ItemSortKey>>({descending: true, key: 'runs'});
+    const columns = COLUMNS.filter((column) => column.lenses.includes(lens));
+    // A lens that lacks the column sorted by falls back to its first one.
+    const shownSort = sort.key === 'name' || columns.some((column) => column.key === sort.key) ? sort : {descending: true, key: columns[0].key};
+    const query = name.trim().toLowerCase();
+    const visible = sortItems(itemsInLens(stats, lens).filter((stat) => stat.runs >= min && stat.name.toLowerCase().includes(query)), shownSort);
+    const onSort = (key: ItemSortKey): void => {
+        setSort(nextSort(shownSort, key, key !== 'name'));
+    };
+    return (
+        <>
+            <Toolbar
+                end={(
+                    <Segmented
+                        label='Columns'
+                        onChange={(next) => {
+                            setView({lens: next === 'all' ? undefined : next});
+                        }}
+                        options={LENSES}
+                        tone='amber'
+                        value={lens}
+                    />
+                )}
+            >
+                <SearchInput
+                    label='Search items'
+                    onChange={(next) => {
+                        setView({name: next || undefined});
+                    }}
+                    value={name}
+                />
+                <Segmented
+                    label='Fewest runs'
+                    onChange={(next) => {
+                        setView({min: Number(next) || undefined});
+                    }}
+                    options={MIN_RUNS}
+                    value={MIN_RUNS.find((option) => Number(option.value) === min)?.value ?? '0'}
+                />
+            </Toolbar>
+            <Toolbar end={<p className='text-xs text-muted-foreground tabular-nums'>{`Showing ${plural(visible.length, 'item')}`}</p>}>
+                <RunFilters />
+            </Toolbar>
+            <div className='overflow-hidden rounded-xl surface'>
+                <Table>
+                    <TableHeader>
+                        <TableRow className='hover:bg-transparent'>
+                            <SortHeader
+                                className='pl-4'
+                                column='name'
+                                onSort={onSort}
+                                sort={shownSort}
+                            >
+                                Item
+                            </SortHeader>
+                            {columns.map((column) => (
+                                <SortHeader
+                                    align='right'
+                                    className={cn('last:pr-4', column.roomy && lens === 'all' && 'max-xl:hidden')}
+                                    column={column.key}
+                                    key={column.key}
+                                    onSort={onSort}
+                                    sort={shownSort}
+                                >
+                                    {column.label}
+                                </SortHeader>
+                            ))}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {visible.map((stat) => (
+                            <ItemRow
+                                all={lens === 'all'}
+                                columns={columns}
+                                key={stat.item}
+                                onOpen={onOpen}
+                                stat={stat}
+                            />
+                        ))}
+                    </TableBody>
+                </Table>
+                {visible.length === 0 && (
+                    <div className='flex flex-col items-center gap-4 py-16 text-center'>
+                        <p className='text-sm font-medium'>No items match these filters</p>
+                        <Button
+                            onClick={() => {
+                                clear();
+                                setView({min: undefined, name: undefined});
+                            }}
+                            variant='secondary'
+                        >
+                            Clear filters
+                        </Button>
+                    </div>
+                )}
+            </div>
+        </>
+    );
+};
+
+export const Items = (): JSX.Element => {
+    const {filters} = useFilters();
+    const stats = useItemStats(toRunFilter(filters));
+    const {setView, view} = useItemsView();
+    const onOpen = (item: string | undefined): void => {
+        setView({item});
+    };
+
+    if (stats.isPending) {
+        return (
+            <Page
+                subtitle='Loading item results'
+                title='Items'
+            >
+                <Skeleton className='h-96 rounded-xl' />
+            </Page>
+        );
+    }
+
+    if (stats.isError) {
+        return (
+            <Page
+                subtitle={SUBTITLE}
+                title='Items'
+            >
+                <ErrorState
+                    message={stats.error.message}
+                    onRetry={() => void stats.refetch()}
+                />
+            </Page>
+        );
+    }
+
+    if (stats.data.length === 0 && !isFiltered(toRunFilter(filters))) {
+        return (
+            <Page
+                subtitle={SUBTITLE}
+                title='Items'
+            >
+                <EmptyState
+                    description='Once a run is on record, every item from its final build shows up here with its win rate.'
+                    icon={Swords}
+                    title='No items yet'
+                />
+            </Page>
+        );
+    }
+
+    return (
+        <Page
+            subtitle={SUBTITLE}
+            title='Items'
+        >
+            <div className='flex flex-col gap-3'>
+                <Highlights
+                    onOpen={onOpen}
+                    stats={stats.data}
+                />
+                <ItemTable
+                    onOpen={onOpen}
+                    stats={stats.data}
+                />
+            </div>
+            <Inspector
+                item={view.item}
+                onChange={onOpen}
+                stats={stats.data}
+            />
+        </Page>
+    );
+};

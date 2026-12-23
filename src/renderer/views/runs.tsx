@@ -173,7 +173,7 @@ const RunsToolbar = ({runs}: RunsProps): JSX.Element => {
                     }}
                     value={filters.search ?? ''}
                 />
-                <RunFilters />
+                <RunFilters withOwn />
             </Toolbar>
         </>
     );

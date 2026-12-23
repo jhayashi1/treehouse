@@ -2,6 +2,8 @@ import {createHashHistory, createRootRoute, createRoute, createRouter, redirect}
 
 import {AppShell} from '@/components/app-shell';
 import {readFilters} from '@/lib/filters';
+import {readGroupKind} from '@/lib/insights';
+import {readItemsView} from '@/lib/items';
 import {Insights} from '@/views/insights';
 import {Items} from '@/views/items';
 import {Live} from '@/views/live';
@@ -43,12 +45,14 @@ const itemsRoute = createRoute({
     component     : Items,
     getParentRoute: () => rootRoute,
     path          : '/items',
+    validateSearch: readItemsView,
 });
 
 const insightsRoute = createRoute({
     component     : Insights,
     getParentRoute: () => rootRoute,
     path          : '/insights',
+    validateSearch: readGroupKind,
 });
 
 const settingsRoute = createRoute({
