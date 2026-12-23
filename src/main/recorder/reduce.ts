@@ -88,6 +88,7 @@ interface ActiveFight {
     endedAt         : null | number;
     enemy           : HpBar | null;
     enemyName       : null | string;
+    fatigue         : number;
     items           : FightItem[];
     livesBefore     : number;
     player          : HpBar | null;
@@ -102,6 +103,8 @@ interface ActiveRun {
     // The encounter skills already recorded, by instance id.
     encountered : number[];
     fight       : ActiveFight | null;
+    // The offers already recorded as frozen, by instance id.
+    frozen      : number[];
     goldGained  : number;
     goldSpent   : number;
     last        : InRun;
@@ -186,7 +189,7 @@ const snapshotOf = (sample: InRun): RunSnapshot => ({
     t    : sample.t,
 });
 
-const toFightItem = ({counters, id, item, name, slot, stars, team}: LiveItem): FightItem => ({counters, id, item, name, slot, stars, team});
+const toFightItem = ({counters, id, item, name, slot, stars, stats, team}: LiveItem): FightItem => ({before: stats, counters, id, item, name, slot, stars, stats, team});
 
 // Counters only grow during a fight and reset shortly after it, so the highest value seen wins.
 const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean): FightItem[] => {
@@ -197,7 +200,8 @@ const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean)
             // A counter missing from this reading keeps the value it had.
             const raised = Object.entries(item.counters)
                 .map(([name, value]): [string, number] => [name, Math.max(value, existing.counters[name] ?? 0)]);
-            byId.set(item.id, {...existing, counters: {...existing.counters, ...Object.fromEntries(raised)}});
+            // Once the fight is over the game puts some stats back, so the last reading in it stands.
+            byId.set(item.id, {...existing, counters: {...existing.counters, ...Object.fromEntries(raised)}, stats: addNew ? item.stats : existing.stats});
         } else if (addNew) {
             byId.set(item.id, toFightItem(item));
         }
@@ -218,6 +222,7 @@ const toRecord = (fight: ActiveFight, result: FightResult, endedAt: number): Fig
     enemyHpEnd      : fight.enemy?.hp ?? null,
     enemyMaxHp      : fight.enemy?.maxHp ?? null,
     enemyName       : fight.enemyName,
+    fatigue         : fight.fatigue,
     items           : fight.items,
     playerHpEnd     : fight.player?.hp ?? null,
     playerMaxHp     : fight.player?.maxHp ?? null,
@@ -239,6 +244,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
             endedAt         : null,
             enemy           : null,
             enemyName       : null,
+            fatigue         : 0,
             items           : [],
             livesBefore     : run.last.lives,
             player          : null,
@@ -253,6 +259,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
                 endedAt         : null,
                 enemy           : sample.enemy ?? fight.enemy,
                 enemyName       : sample.enemyName ?? fight.enemyName,
+                fatigue         : Math.max(fight.fatigue, sample.fatigue),
                 items           : mergeCounters(fight.items, sample.items, true),
                 player          : sample.player ?? fight.player,
                 totalDamage     : Math.max(fight.totalDamage, sample.totalDamage),
@@ -357,6 +364,14 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     const arrivingOffers = sample.offers.filter((offer) => !previousOfferIds.has(offer.id));
     for (const offer of newOffers) {
         emit('offer', offer, 0);
+    }
+
+    // Freezing is recorded when it is done. An offer that arrives frozen was carried over
+    // from the day before, which is not a new choice.
+    const newlyFrozen = sample.offers.filter((offer) => offer.frozen && !run.frozen.includes(offer.id)
+        && previous.offers.some((before) => before.id === offer.id && !before.frozen));
+    for (const offer of newlyFrozen) {
+        emit('freeze', offer, 0);
     }
 
     // A reroll swaps the offers out together. The button counts the ones that cost gold;
@@ -473,6 +488,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         dayChangedAt,
         encountered: [...run.encountered, ...newSkills.map((skill) => skill.id)],
         fight      : stepped.fight,
+        frozen     : [...run.frozen, ...newlyFrozen.map((offer) => offer.id)],
         goldGained : run.goldGained + Math.max(goldDelta, 0),
         goldSpent  : run.goldSpent + Math.max(-goldDelta, 0),
         last       : sample,
@@ -496,6 +512,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
         dayChangedAt: 0,
         encountered : [],
         fight       : null,
+        frozen      : [],
         goldGained  : 0,
         goldSpent   : 0,
         last        : sample,

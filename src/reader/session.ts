@@ -1,4 +1,4 @@
-import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Phase, RerollState, Sample, ShopOffer, SpecialSlot} from '../shared/live';
+import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Neighbour, Phase, RerollState, Sample, ShopOffer, SpecialSlot} from '../shared/live';
 import type {RunMode} from '../shared/types';
 import type {Calibration} from './calibrate';
 import type {Region} from './win32';
@@ -6,6 +6,7 @@ import type {Region} from './win32';
 import {ITEM_COUNTERS, ITEM_STATS} from '../shared/live';
 import {calibrate, resolveRuntimeNames} from './calibrate';
 import {descendantsOf, packKey} from './datawin';
+import {fatigueDealt} from './fatigue';
 import {KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
 import {heapRegions, pointerBytes, scan} from './scan';
 import {SPECIAL_SLOT_PARENT, specialSlotKey, towerSlot} from './tower';
@@ -69,6 +70,8 @@ const SHELF_REACH = 90;
 // its globals, and those are never read.
 const MASKED = ['gold', 'trophies', 'lives', 'day', 'income', 'level', 'playerxp', 'playermaxxp', 'luck', 'playermaxhp', 'rating'];
 const OFFER_NAME = /^obj_(.+)Shop$/;
+// The flags an item carries for the neighbours it acts on.
+const NEIGHBOURS: [string, Neighbour][] = [['buffTop', 'above'], ['buffBot', 'below'], ['buffLeft', 'left'], ['buffRight', 'right']];
 const OBJECT_PREFIX = /^obj_/;
 const CHARACTER_PARENT = 'obj_encounterParent';
 const SKILL_PARENT = 'obj_encounterSkillParent';
@@ -265,6 +268,17 @@ export const attach = (): null | Session => {
         return null;
     };
 
+    const fatigueOf = (instance: Instance | undefined): number => {
+        const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
+        return numberIn(vars, 'start') === 1 ? fatigueDealt(numberIn(vars, 'damage') ?? 0, numberIn(vars, 'dmgcounter') ?? 0) : 0;
+    };
+
+    // The game keeps each stat as printed beside the value it has grown to.
+    const printed = (vars: Vars): Record<string, number> => Object.fromEntries(ITEM_STATS.flatMap((stat) => {
+        const value = numberIn(vars, `${stat}Orig`);
+        return value === null ? [] : [[stat, value]];
+    }));
+
     const rerollOf = (instance: Instance | undefined): null | RerollState => {
         const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
         const price = numberIn(vars, 'price');
@@ -325,15 +339,18 @@ export const attach = (): null | Session => {
                 slots.push(specialSlotOf(instance, vars));
             } else if (offer && priceSlot !== undefined && vars.has(priceSlot)) {
                 (onShelf(instance) ? offers : rewards).push({
-                    id   : instance.id,
-                    item : offer[1],
+                    frozen: (numberIn(vars, 'freezeShop') ?? 0) !== 0,
+                    id    : instance.id,
+                    item  : offer[1],
                     ...labelOf(instance, vars, offer[1]),
-                    price: numberIn(vars, 'price') ?? 0,
-                    sale : numberIn(vars, 'sale') ?? 0,
+                    price : numberIn(vars, 'price') ?? 0,
+                    sale  : numberIn(vars, 'sale') ?? 0,
                 });
             } else if (damageLog !== undefined && vars.has(damageLog)) {
                 const item = instance.name.replace(OBJECT_PREFIX, '');
                 items.push({
+                    base    : printed(vars),
+                    buffs   : NEIGHBOURS.filter(([flag]) => (numberIn(vars, flag) ?? 0) !== 0).map(([, neighbour]) => neighbour),
                     counters: fields(vars, ITEM_COUNTERS),
                     id      : instance.id,
                     item,
@@ -372,6 +389,7 @@ export const attach = (): null | Session => {
             endScreen,
             enemy           : inRun ? hpBar(named('obj_enemyHp')) : null,
             enemyName       : inRun ? opponentName(instances) : null,
+            fatigue         : phase === 'combat' ? fatigueOf(named('obj_suddenDeath')) : 0,
             gold            : masked('gold'),
             income          : masked('income'),
             inRun,

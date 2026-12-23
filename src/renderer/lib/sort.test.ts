@@ -5,6 +5,8 @@ import type {LiveItem} from '../../shared/live';
 import {ariaSort, nextSort, sortLiveItems} from './sort';
 
 const item = (id: number, name: string, slot: number, counters: Record<string, number> = {}): LiveItem => ({
+    base  : {},
+    buffs : [],
     counters,
     id,
     item  : name.toLowerCase(),

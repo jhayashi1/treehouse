@@ -14,6 +14,7 @@ const base: Sample = {
     endScreen       : false,
     enemy           : null,
     enemyName       : null,
+    fatigue         : 0,
     gold            : 65,
     income          : 45,
     inRun           : true,
@@ -43,6 +44,8 @@ const base: Sample = {
 };
 
 const item = (id: number, key: string, overrides: Partial<LiveItem> = {}): LiveItem => ({
+    base    : {},
+    buffs   : [],
     counters: {},
     id,
     item    : key,
@@ -56,7 +59,7 @@ const item = (id: number, key: string, overrides: Partial<LiveItem> = {}): LiveI
     ...overrides,
 });
 
-const offer = (id: number, key: string, price: number): ShopOffer => ({id, item: key, name: key, price, rarity: 'Common', sale: 0});
+const offer = (id: number, key: string, price: number): ShopOffer => ({frozen: false, id, item: key, name: key, price, rarity: 'Common', sale: 0});
 
 const staff = item(100, 'petalStaff');
 const brew = item(200, 'brewToday', {slot: 2});
@@ -188,6 +191,21 @@ describe('shop', () => {
         expect(events(actions)).toEqual(['reroll::-3']);
     });
 
+    it('records an offer being frozen once, and not one that arrives frozen', () => {
+        const frozen = shop.map((entry) => ({...entry, frozen: true}));
+        const carried = offer(9, 'moonKnife', 30);
+        const actions = play([
+            {offers: shop},
+            {offers: frozen},
+            {offers: shop},
+            {offers: frozen},
+            // The next day's shelf, with an offer carried over from this one.
+            {day: 3, offers: [{...carried, frozen: true}]},
+        ]);
+
+        expect(events(actions)).toEqual(['freeze:boneClub:0', 'freeze:brewToday:0', 'freeze:moonKnife:0']);
+    });
+
     it('records a shop item dropped onto an occupied slot as a purchase and a sale', () => {
         const bow = item(700, 'regularBow', {price: 15});
         const catcher = item(701, 'dreamCatcher', {price: 35});
@@ -310,6 +328,7 @@ describe('fights', () => {
     const fighting = (t: number, staffCounters: Record<string, number>, daggerDamage: number, playerHp: number): Partial<Sample> => ({
         enemy           : {hp: 658 - staffCounters.poisonLog, maxHp: 658},
         enemyName       : 'Bocary',
+        fatigue         : 0,
         items           : [{...staff, counters: staffCounters}, {...dagger, counters: {damageLog: daggerDamage}}],
         phase           : 'combat',
         player          : {hp: playerHp, maxHp: 500},
@@ -342,6 +361,22 @@ describe('fights', () => {
         });
         expect(fight.items.find((entry) => entry.item === 'petalStaff')?.counters).toEqual({poisonLog: 39, triggersLog: 7});
         expect(fight.items.find((entry) => entry.item === 'poisonDagger')).toMatchObject({counters: {damageLog: 72}, team: 2});
+    });
+
+    it('keeps what fatigue dealt, and each item\'s stats as the fight began and ended', () => {
+        const growing = (cooldown: number, counters: Record<string, number>): LiveItem => ({...staff, counters, stats: {cooldown}});
+        const actions = play([
+            {items: [staff], offers: shop},
+            {...fighting(1000, {poisonLog: 4}, 8, 489), items: [growing(4, {poisonLog: 4})]},
+            {...fighting(20_000, {poisonLog: 33}, 64, 95), fatigue: 14, items: [growing(3.2, {poisonLog: 33})]},
+            // After the fight fatigue reads nothing again and the game may put stats back.
+            {items: [growing(4, {poisonLog: 33})], phase: 'between', t: 20_300},
+            {items: [growing(4, {})], lives: 9, phase: 'between', t: 22_000},
+        ]);
+
+        const [fight] = fights(actions);
+        expect(fight.fatigue).toBe(14);
+        expect(fight.items.find((entry) => entry.item === 'petalStaff')).toMatchObject({before: {cooldown: 4}, stats: {cooldown: 3.2}});
     });
 
     it('keeps a fight\'s counters when a later reading no longer has them', () => {

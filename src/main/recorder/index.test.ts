@@ -15,6 +15,7 @@ const base: Sample = {
     endScreen       : false,
     enemy           : null,
     enemyName       : null,
+    fatigue         : 0,
     gold            : 65,
     income          : 45,
     inRun           : true,
@@ -44,6 +45,8 @@ const base: Sample = {
 };
 
 const staff: LiveItem = {
+    base    : {},
+    buffs   : [],
     counters: {},
     id      : 100,
     item    : 'petalStaff',
@@ -58,7 +61,7 @@ const staff: LiveItem = {
 
 const brew: LiveItem = {...staff, id: 200, item: 'brewToday', name: 'Brew Today', slot: 2};
 
-const brewOffer: ShopOffer = {id: 2, item: 'brewToday', name: 'Brew Today', price: 35, rarity: 'Common', sale: 0};
+const brewOffer: ShopOffer = {frozen: false, id: 2, item: 'brewToday', name: 'Brew Today', price: 35, rarity: 'Common', sale: 0};
 
 describe('recorder', () => {
     it('writes a whole run to the database and joins it to the game\'s own record', () => {
@@ -80,6 +83,7 @@ describe('recorder', () => {
         push(1000, {
             enemy           : {hp: 400, maxHp: 658},
             enemyName       : 'Bocary',
+            fatigue         : 0,
             gold            : 30,
             items           : [{...staff, counters: {damageLog: 258, triggersLog: 7}}, brew],
             phase           : 'combat',

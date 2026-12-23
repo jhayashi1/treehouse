@@ -6,7 +6,7 @@ import {percent, plural} from './format';
 // Works out what the Live page says beyond the figures the game gives it.
 
 export interface DamagePace {
-    // Damage dealt each second of the fight: by the opponent, and by the player.
+    // Damage dealt, in all or each second of the fight: by the opponent, and by the player.
     enemy : number;
     player: number;
 }
@@ -26,7 +26,15 @@ export const recentReadings = (readings: Sample[], next: null | Sample): Sample[
 
 // How much of a health bar is gone. The game's running damage totals leave out poison,
 // burn and bleed, so in a fight this is the lower bound on what the other side has dealt.
-export const healthGone = (bar: HpBar | null): number => (bar ? bar.maxHp - bar.hp : 0);
+const healthGone = (bar: HpBar | null): number => (bar ? bar.maxHp - bar.hp : 0);
+
+// The damage each side has dealt in the fight under way. The game's own totals leave out
+// poison, burn and bleed, which the other side's health shows; that health also shows
+// fatigue, which is neither side's doing and is taken back out.
+export const damageDealt = (sample: Sample): DamagePace => ({
+    enemy : Math.max(sample.totalDamageEnemy, healthGone(sample.player) - sample.fatigue),
+    player: Math.max(sample.totalDamage, healthGone(sample.enemy) - sample.fatigue),
+});
 
 // The damage each side is dealing a second across those readings, or null while they span
 // too little time to say. The seconds are the fight's own: at double speed a second of the
@@ -39,10 +47,8 @@ export const damagePace = (readings: Sample[]): DamagePace | null => {
     }
     const seconds = readings.slice(1).reduce((sum, sample, index) => sum + (sample.t - readings[index].t) * sample.speed, 0) / 1000;
     const perSecond = (before: number, after: number): number => Math.max(0, after - before) / seconds;
-    return {
-        enemy : perSecond(Math.max(first.totalDamageEnemy, healthGone(first.player)), Math.max(last.totalDamageEnemy, healthGone(last.player))),
-        player: perSecond(Math.max(first.totalDamage, healthGone(first.enemy)), Math.max(last.totalDamage, healthGone(last.enemy))),
-    };
+    const [before, after] = [damageDealt(first), damageDealt(last)];
+    return {enemy: perSecond(before.enemy, after.enemy), player: perSecond(before.player, after.player)};
 };
 
 // While the game's own windows cover a run, such as the one before a fight, a reading comes

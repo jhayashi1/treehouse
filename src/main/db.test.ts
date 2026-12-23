@@ -55,13 +55,15 @@ const event = (type: RunEventType, item: null | string, gold: number, day = 2): 
 });
 
 const fightItem = (item: string, counters: Record<string, number>, overrides: Partial<FightItem> = {}): FightItem => ({
+    before: {},
     counters,
-    id   : 1,
+    id    : 1,
     item,
-    name : item,
-    slot : 1,
-    stars: 0,
-    team : 1,
+    name  : item,
+    slot  : 1,
+    stars : 0,
+    stats : {},
+    team  : 1,
     ...overrides,
 });
 
@@ -71,6 +73,7 @@ const fight = (items: FightItem[]): FightRecord => ({
     enemyHpEnd      : 120,
     enemyMaxHp      : 658,
     enemyName       : 'Bocary',
+    fatigue         : 0,
     items,
     playerHpEnd     : -8,
     playerMaxHp     : 500,
@@ -424,7 +427,7 @@ describe('item rarities', () => {
     it('learns them from what recorded shops had on offer', () => {
         const db = open();
         const runId = db.startRun(startOf(), null);
-        const offer = (item: string, rarity: null | string): ShopOffer => ({id: 1, item, name: item, price: 20, rarity, sale: 0});
+        const offer = (item: string, rarity: null | string): ShopOffer => ({frozen: false, id: 1, item, name: item, price: 20, rarity, sale: 0});
         const offers = [offer('wildfire', 'Rare'), offer('brewToday', null)];
         db.addSnapshot(runId, {data: {items: [], lives: 10, offers, rolls: 0}, day: 1, gold: 60, phase: 'shop', t: 1});
         db.addSnapshot(runId, {data: {items: [], lives: 10, offers, rolls: 0}, day: 1, gold: 50, phase: 'shop', t: 2});

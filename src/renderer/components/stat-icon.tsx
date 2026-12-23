@@ -1,11 +1,10 @@
 import type {LucideIcon} from 'lucide-react';
 import type {JSX} from 'react';
 
-import {
-    BatteryCharging,
-    ChevronsDown,
+import {BatteryCharging, ChevronsDown,
     ChevronsUp,
     CloudLightning,
+    Clover,
     Coins,
     Cross,
     Crosshair,
@@ -20,13 +19,13 @@ import {
     Package,
     RefreshCw,
     Shield,
+    Snowflake,
     Sparkles,
     Star,
     Sun,
     Sword,
     TrendingUp,
-    Trophy
-} from 'lucide-react';
+    Trophy} from 'lucide-react';
 
 import type {Stat} from '@/lib/symbols';
 
@@ -59,6 +58,7 @@ const FALLBACKS: Record<Stat, Fallback> = {
     crit       : {icon: Crosshair, tint: 'text-destructive'},
     damage     : {icon: Sword, tint: 'text-foreground'},
     day        : {icon: Sun, tint: 'text-gold'},
+    freeze     : {icon: Snowflake, tint: 'text-chart-1'},
     generated  : {icon: Package, tint: 'text-muted-foreground'},
     gold       : {icon: Coins, tint: 'text-gold'},
     haste      : {icon: ChevronsUp, tint: 'text-gold'},
@@ -67,6 +67,7 @@ const FALLBACKS: Record<Stat, Fallback> = {
     level      : {icon: Star, tint: 'text-violet'},
     lifesteal  : {icon: HeartPlus, tint: 'text-destructive'},
     lives      : {icon: Heart, tint: 'text-destructive'},
+    lucky      : {icon: Clover, tint: 'text-success'},
     multicast  : {icon: Layers, tint: 'text-chart-1'},
     poison     : {icon: FlaskConical, tint: 'text-success'},
     reroll     : {icon: RefreshCw, tint: 'text-muted-foreground'},

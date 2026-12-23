@@ -130,6 +130,7 @@ const Offer = ({gold, items, offer}: OfferProps): JSX.Element => {
                     )}
                     {makes !== null && <WonWith item={offer.item} />}
                     {offer.sale > 0 && <Pill tone='emerald'>Sale</Pill>}
+                    {offer.frozen && <StatIcon stat='freeze' />}
                 </span>
             </span>
             <Price

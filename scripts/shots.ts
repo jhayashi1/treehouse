@@ -85,6 +85,8 @@ const STATS: Record<string, Record<string, number>> = {
 };
 
 const item = (id: number, key: string, slot: number, overrides: Partial<LiveItem> = {}): LiveItem => ({
+    base    : {},
+    buffs   : [],
     counters: {},
     id,
     item    : key,
@@ -98,7 +100,7 @@ const item = (id: number, key: string, slot: number, overrides: Partial<LiveItem
     ...overrides,
 });
 
-const offer = (id: number, key: string, price: number, sale = 0): ShopOffer => ({id, item: key, name: NAMES[key], price, rarity: RARITIES[key] ?? 'Common', sale});
+const offer = (id: number, key: string, price: number, sale = 0): ShopOffer => ({frozen: false, id, item: key, name: NAMES[key], price, rarity: RARITIES[key] ?? 'Common', sale});
 
 const staff = item(100, 'petalStaff', 1);
 const shield = item(101, 'sturdyShield', 2);
@@ -121,6 +123,7 @@ const base: Sample = {
     endScreen       : false,
     enemy           : null,
     enemyName       : null,
+    fatigue         : 0,
     gold            : 60,
     income          : 45,
     inRun           : true,
@@ -301,6 +304,7 @@ const lateFight: LiveState = {
         day      : 9,
         enemy    : {hp: 3077, maxHp: 7910},
         enemyName: 'Maelle',
+        fatigue  : 56,
         gold     : 28,
         items    : [
             {...starStaff, counters: {damageLog: 768, shockLog: 96, triggersLog: 48}},
@@ -333,7 +337,7 @@ const withCopies: LiveState = {
         ...lastSample,
         gold  : 32,
         items : [...lastSample.items, item(130, 'petalStaff', -3), item(131, 'petalStaff', -4), item(132, 'nobleSpear', -5)],
-        offers: [...thirdShop, offer(13, 'poisonDagger', 30), offer(14, 'petalStaff', 30), offer(15, 'huntersTome', 25), offer(16, 'nobleSpear', 25, 1)],
+        offers: [...thirdShop, {...offer(13, 'poisonDagger', 30), frozen: true}, offer(14, 'petalStaff', 30), offer(15, 'huntersTome', 25), offer(16, 'nobleSpear', 25, 1)],
         reroll: {price: 3, rolls: 2},
     },
 };

@@ -2,9 +2,9 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
 
-import {damagePace, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {damageDealt, damagePace, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
-const item = (id: number, key: string, stars = 0): LiveItem => ({counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
+const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
 const reading = (t: number, player: number, enemy: number, overrides: Partial<Sample> = {}): Sample => ({
     day             : 2,
@@ -12,6 +12,7 @@ const reading = (t: number, player: number, enemy: number, overrides: Partial<Sa
     endScreen       : false,
     enemy           : {hp: enemy, maxHp: 1000},
     enemyName       : 'Maelle',
+    fatigue         : 0,
     gold            : 0,
     income          : 0,
     inRun           : true,
@@ -75,6 +76,24 @@ describe('damagePace', () => {
     });
 });
 
+describe('damageDealt', () => {
+    it('reads a side\'s damage from the health the other has lost, less what fatigue took', () => {
+        expect(damageDealt(reading(0, 700, 400, {fatigue: 56, totalDamage: 300, totalDamageEnemy: 100}))).toEqual({enemy: 244, player: 544});
+    });
+
+    it('keeps the game\'s own total when healing hides the damage', () => {
+        expect(damageDealt(reading(0, 1000, 950, {fatigue: 8, totalDamage: 300, totalDamageEnemy: 120}))).toEqual({enemy: 120, player: 300});
+    });
+});
+
+describe('damagePace with fatigue', () => {
+    it('leaves fatigue out of both sides\' damage a second', () => {
+        const samples = [reading(0, 1000, 1000), reading(2000, 800, 900, {fatigue: 40})];
+
+        expect(damagePace(collect(samples))).toEqual({enemy: 80, player: 30});
+    });
+});
+
 describe('isOutOfSight', () => {
     const before = reading(0, 1, 1, {phase: 'shop'});
 
@@ -97,7 +116,7 @@ describe('star upgrades', () => {
 });
 
 describe('describeFight', () => {
-    const fight: FightRecord = {day: 1, durationMs: 9200, enemyHpEnd: 0, enemyMaxHp: 500, enemyName: null, items: [], playerHpEnd: 300, playerMaxHp: 500, result: 'win', startedAt: 0, totalDamage: 0, totalDamageEnemy: 0};
+    const fight: FightRecord = {day: 1, durationMs: 9200, enemyHpEnd: 0, enemyMaxHp: 500, enemyName: null, fatigue: 0, items: [], playerHpEnd: 300, playerMaxHp: 500, result: 'win', startedAt: 0, totalDamage: 0, totalDamageEnemy: 0};
 
     it('says how long it took and how close it was', () => {
         expect(describeFight(fight)).toBe('Won in 9 seconds with 60% health left');

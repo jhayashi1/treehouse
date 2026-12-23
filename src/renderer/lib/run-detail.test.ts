@@ -17,13 +17,15 @@ const event = (day: number, type: RunEventType, gold: number, item: null | strin
 });
 
 const fightItem = (item: string, counters: Record<string, number>, overrides: Partial<FightItem> = {}): FightItem => ({
+    before: {},
     counters,
-    id   : 0,
+    id    : 0,
     item,
-    name : item,
-    slot : 1,
-    stars: 0,
-    team : 1,
+    name  : item,
+    slot  : 1,
+    stars : 0,
+    stats : {},
+    team  : 1,
     ...overrides,
 });
 
@@ -33,6 +35,7 @@ const fight = (day: number, result: FightRecord['result'], items: FightItem[]): 
     enemyHpEnd      : 0,
     enemyMaxHp      : 500,
     enemyName       : 'Opponent',
+    fatigue         : 0,
     items,
     playerHpEnd     : 100,
     playerMaxHp     : 500,

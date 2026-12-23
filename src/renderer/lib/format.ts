@@ -171,6 +171,8 @@ export const describeEvent = (event: RunEvent): EventText => {
             const outcome = picked ? `took ${picked.name}` : `offered ${event.options.map((option) => option.name).join(' or ')}`;
             return words(event.name === null ? `Encounter: ${outcome}` : `Met ${event.name}${picked ? ' and' : ','} ${outcome}`);
         }
+        case 'freeze':
+            return about('Froze');
         case 'gain':
             return about('Gained');
         case 'gold':

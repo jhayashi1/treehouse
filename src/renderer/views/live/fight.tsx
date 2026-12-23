@@ -19,6 +19,8 @@ import {ITEM_COUNTERS} from '../../../shared/live';
 import {Panel} from './scenery';
 
 interface DamagePanelProps {
+    // What fatigue has dealt to each side, which is in neither side's total.
+    fatigue: number;
     items: LiveItem[];
     title: string;
     // All the damage this side has done, which can be more than its items account for.
@@ -127,7 +129,7 @@ const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
 };
 
 // What each item in one tower has done so far, beside that tower.
-export const DamagePanel = ({items, title, total}: DamagePanelProps): JSX.Element => {
+export const DamagePanel = ({fatigue, items, title, total}: DamagePanelProps): JSX.Element => {
     const [sort, setSort] = useState<Sort>({descending: true, key: 'damageLog'});
     const onSort = (key: string): void => {
         // Names read best from the top; a counter is asked for its largest first.
@@ -222,6 +224,16 @@ export const DamagePanel = ({items, title, total}: DamagePanelProps): JSX.Elemen
                             most={most}
                         />
                     ))}
+                    {fatigue > 0 && (
+                        <TableRow className='h-11 border-0 hover:bg-transparent'>
+                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>
+                                Fatigue
+                                <span className='block truncate text-xs font-normal text-muted-foreground'>hits both towers</span>
+                            </TableCell>
+                            <TableCell className='hidden @min-[60rem]:table-cell' />
+                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(fatigue)}</TableCell>
+                        </TableRow>
+                    )}
                     {uncredited > 0 && (
                         <TableRow className='h-11 border-0 hover:bg-transparent'>
                             <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>

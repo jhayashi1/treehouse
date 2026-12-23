@@ -120,6 +120,8 @@ interface FightItemRow {
     item    : string;
     slot    : number;
     stars   : number;
+    // Null for fights recorded before item stats were kept.
+    stats   : null | string;
     team    : number;
 }
 
@@ -129,6 +131,8 @@ interface FightRow {
     enemy_hp_end      : null | number;
     enemy_max_hp      : null | number;
     enemy_name        : null | string;
+    // Null for fights recorded before fatigue was kept.
+    fatigue           : null | number;
     id                : number;
     player_hp_end     : null | number;
     player_max_hp     : null | number;
@@ -248,6 +252,8 @@ const MIGRATIONS = [
     `,
     // The day a live recording began on, so a run picked up part-way can be told apart.
     'ALTER TABLE runs ADD COLUMN first_day INTEGER;',
+    // What fatigue dealt in a fight, and each item's stats as the fight began and ended.
+    'ALTER TABLE fights ADD COLUMN fatigue INTEGER; ALTER TABLE fight_items ADD COLUMN stats TEXT;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -484,8 +490,8 @@ export const openDatabase = (file: string): Database => {
     const addFight = (runId: number, fight: FightRecord): void => {
         const inserted = db.prepare(`
             INSERT INTO fights (run_id, day, started_at, duration_ms, result, player_hp_end, player_max_hp,
-                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name, fatigue)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
             runId,
             fight.day,
@@ -498,13 +504,14 @@ export const openDatabase = (file: string): Database => {
             fight.enemyMaxHp,
             fight.totalDamage,
             fight.totalDamageEnemy,
-            fight.enemyName
+            fight.enemyName,
+            fight.fatigue
         );
         const insertFightItem = db.prepare(
-            'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters) VALUES (?, ?, ?, ?, ?, ?)'
+            'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters, stats) VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
         for (const item of fight.items) {
-            insertFightItem.run(inserted.lastInsertRowid, item.team, item.slot, item.item, item.stars, JSON.stringify(item.counters));
+            insertFightItem.run(inserted.lastInsertRowid, item.team, item.slot, item.item, item.stars, JSON.stringify(item.counters), JSON.stringify({before: item.before, stats: item.stats}));
         }
     };
 
@@ -557,7 +564,7 @@ export const openDatabase = (file: string): Database => {
     const runFights = (runId: number): FightRecord[] => {
         const fights = db.prepare('SELECT * FROM fights WHERE run_id = ? ORDER BY id').all(runId) as unknown as FightRow[];
         const itemRows = db.prepare(`
-            SELECT fi.fight_id, fi.team, fi.slot, fi.item, fi.stars, fi.counters
+            SELECT fi.fight_id, fi.team, fi.slot, fi.item, fi.stars, fi.counters, fi.stats
             FROM fight_items fi JOIN fights f ON f.id = fi.fight_id
             WHERE f.run_id = ? ORDER BY fi.rowid
         `).all(runId) as unknown as FightItemRow[];
@@ -568,7 +575,9 @@ export const openDatabase = (file: string): Database => {
             enemyHpEnd: fight.enemy_hp_end,
             enemyMaxHp: fight.enemy_max_hp,
             enemyName : fight.enemy_name,
+            fatigue   : fight.fatigue ?? 0,
             items     : (itemsByFight.get(fight.id) ?? []).map((row, index): FightItem => ({
+                ...(row.stats === null ? {before: {}, stats: {}} : JSON.parse(row.stats) as Pick<FightItem, 'before' | 'stats'>),
                 counters: JSON.parse(row.counters) as Record<string, number>,
                 id      : index,
                 item    : row.item,

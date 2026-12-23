@@ -35,12 +35,17 @@ export interface EncounterSkill {
 }
 
 export interface FightItem {
+    // The item's stats as the fight began. Empty for fights recorded before these were kept.
+    before  : Record<string, number>;
     counters: Record<string, number>;
     id      : number;
     item    : string;
     name    : string;
     slot    : number;
     stars   : number;
+    // The item's stats as the fight ended. What it gained for good in the fight is the
+    // difference from before.
+    stats   : Record<string, number>;
     team    : number;
 }
 
@@ -50,6 +55,8 @@ export interface FightRecord {
     enemyHpEnd      : null | number;
     enemyMaxHp      : null | number;
     enemyName       : null | string;
+    // What fatigue dealt to each side. The damage totals leave it out.
+    fatigue         : number;
     items           : FightItem[];
     playerHpEnd     : null | number;
     playerMaxHp     : null | number;
@@ -67,6 +74,11 @@ export interface HpBar {
 }
 
 export interface LiveItem {
+    // The item's stats as printed on it, before anything it has gained. Only the stats the
+    // game keeps a printed value for.
+    base    : Record<string, number>;
+    // The neighbours in the tower this item acts on.
+    buffs   : Neighbour[];
     // The game's own combat-log counters for the current fight, e.g. damageLog.
     counters: Record<string, number>;
     // Instance id, stable for as long as this copy of the item exists.
@@ -81,6 +93,8 @@ export interface LiveItem {
     // 1 is the player, 2 is the opponent.
     team    : number;
 }
+
+export type Neighbour = 'above' | 'below' | 'left' | 'right';
 
 export type Phase = 'between' | 'combat' | 'end' | 'menu' | 'shop';
 
@@ -120,7 +134,8 @@ export interface RunEvent {
 // was reached, usually by buying experience. gain, lose: an item arrived or left some other
 // way (rewards, merges). income: gold at the start of a day. gold: any other change in gold.
 // encounter: a character was chosen and their two skills were offered; name is the character.
-export type RunEventType = 'buy' | 'encounter' | 'gain' | 'gold' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade';
+// freeze: an item on the shelf was frozen, to be offered again the next day.
+export type RunEventType = 'buy' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade';
 
 // One reading of the game's state. Every field comes from an allowlisted variable.
 export interface Sample {
@@ -130,6 +145,9 @@ export interface Sample {
     endScreen       : boolean;
     enemy           : HpBar | null;
     enemyName       : null | string;
+    // What fatigue has dealt to each side in the fight under way. The damage totals leave
+    // it out. 0 outside a fight and until fatigue sets in.
+    fatigue         : number;
     gold            : null | number;
     income          : null | number;
     inRun           : boolean;
@@ -164,6 +182,8 @@ export interface Sample {
 }
 
 export interface ShopOffer {
+    // Frozen offers stay on the shelf for the next day.
+    frozen: boolean;
     id    : number;
     item  : string;
     name  : string;

@@ -4,7 +4,7 @@ import type {LiveView} from '@/lib/live';
 
 import {Skeleton} from '@/components/ui/skeleton';
 import {useLive} from '@/lib/live';
-import {healthGone} from '@/lib/stage';
+import {damageDealt} from '@/lib/stage';
 
 import type {Sample} from '../../../shared/live';
 import type {Scene} from './scenery';
@@ -130,9 +130,10 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                     {fighting
                         ? (
                             <DamagePanel
+                                fatigue={sample.fatigue}
                                 items={mine.filter((item) => item.slot > 0)}
                                 title='Your damage'
-                                total={Math.max(sample.totalDamage, healthGone(sample.enemy))}
+                                total={damageDealt(sample).player}
                             />
                         )
                         : (
@@ -143,9 +144,10 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                     {fighting && (
                         <>
                             <DamagePanel
+                                fatigue={sample.fatigue}
                                 items={theirs.filter((item) => item.slot > 0)}
                                 title={`${opponent}'s damage`}
-                                total={Math.max(sample.totalDamageEnemy, healthGone(sample.player))}
+                                total={damageDealt(sample).enemy}
                             />
                             <Tower
                                 items={theirs}
