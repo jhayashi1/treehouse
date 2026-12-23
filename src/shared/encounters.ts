@@ -76,6 +76,12 @@ const SOURCES = new Map<string, SkillSource>([
     }),
 ]);
 
+// The two skills a character offers, in the order the game shows them.
+export const characterSkills = (character: string): string[] => {
+    const known = CHARACTERS.find(([, object]) => object === character);
+    return known ? known.slice(2) : [];
+};
+
 // The key the game's own record of a run uses for a skill, given either way of naming it.
 export const skillKey = (key: string): string => RECORD_KEYS[key] ?? key;
 

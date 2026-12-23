@@ -89,9 +89,9 @@ describe('itemTotals', () => {
 describe('goldSeries', () => {
     it('numbers the points and marks where each day starts', () => {
         const series = goldSeries([
-            {day: 1, gold: 10, t: 0},
-            {day: 1, gold: 4, t: 1},
-            {day: 2, gold: 30, t: 2},
+            {day: 1, gold: 10, lives: 10, t: 0},
+            {day: 1, gold: 4, lives: 10, t: 1},
+            {day: 2, gold: 30, lives: 10, t: 2},
         ]);
 
         expect(series.points.map((point) => point.index)).toEqual([0, 1, 2]);

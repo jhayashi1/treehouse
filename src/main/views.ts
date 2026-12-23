@@ -1,8 +1,9 @@
-import type {RunEvent} from '../shared/live';
-import type {GroupStat, Insights, ItemStat, Named, RunDetail, RunFilter, RunSummary} from '../shared/types';
+import type {RunEvent, Sample} from '../shared/live';
+import type {EncounterInfo, GroupStat, Insights, ItemStat, Named, RunDetail, RunFilter, RunSummary} from '../shared/types';
 import type {Catalog} from './catalog';
 import type {Database, GroupStatRow, StoredRun} from './db';
 
+import {characterSkills} from '../shared/encounters';
 import {prettify} from './catalog';
 
 // Shapes what the database holds into what the screens show, adding display names.
@@ -10,6 +11,11 @@ import {prettify} from './catalog';
 const parseList = (json: null | string): string[] => (json ? JSON.parse(json) as string[] : []);
 
 export const namedPacks = (keys: string[]): Named[] => keys.map((key) => ({key, name: prettify(key)}));
+
+// The live reader has only the names of the skills a character offers, before one is chosen.
+export const offeredSkills = (catalog: Catalog, sample: null | Sample): EncounterInfo[] => (sample?.encounter.characters ?? [])
+    .flatMap((character) => characterSkills(character.key))
+    .map(catalog.encounter);
 
 export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary => ({
     complete    : run.complete === 1,

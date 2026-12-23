@@ -56,9 +56,10 @@ export interface EncounterInfo extends Named {
 }
 
 export interface GoldPoint {
-    day : number;
-    gold: number;
-    t   : number;
+    day  : number;
+    gold : number;
+    lives: number;
+    t    : number;
 }
 
 export interface GroupStat extends Named {
@@ -106,6 +107,8 @@ export interface LiveState {
     perk   : Named | null;
     runId  : null | number;
     sample : null | Sample;
+    // What the game's text file says of the skills offered by the characters on screen.
+    skills : EncounterInfo[];
     status : ReaderStatus;
 }
 

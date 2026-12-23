@@ -9,8 +9,8 @@ import {descendantsOf, entryPointers, locateChunks, OBJECT_PARENT, packKey, read
 import {SPECIAL_SLOT_PARENT, specialSlotKey} from '../reader/tower';
 
 // Item icons, perk pictures, pack plates, the game's own symbols for a run's and an item's
-// figures, the frames it draws around special slots, and the pictures of encounter skills
-// and characters, cut out of the texture pages in the installed game's data.win and kept
+// figures, the frames it draws around special slots, the pictures of encounter skills and
+// characters, and the towers and backdrops behind a run, cut out of the texture pages in the installed game's data.win and kept
 // in the app's own cache. None are bundled with the app.
 //
 // An item is an object with a shop twin: obj_huntersTome and obj_huntersTomeShop. The
@@ -40,6 +40,8 @@ export interface Image {
 
 // Icons are shown at about 20 px; twice that keeps them sharp on dense screens.
 const ICON_SIZE = 40;
+// Items are drawn at up to 80 px on the Live page, so they are kept as the game has them.
+const ITEM_SIZE = 96;
 // Perk pictures hold more detail and are shown at up to 36 px.
 const PERK_SIZE = 72;
 // A pack's plate is kept pixel for pixel: its frame is a pixel or two thick and is drawn
@@ -55,13 +57,13 @@ const PACK_PARENT = 'obj_typeParent';
 // The characters met in an encounter and the skills they offer are objects below these.
 const CHARACTER_PARENT = 'obj_encounterParent';
 const SKILL_PARENT = 'obj_encounterSkillParent';
-// A character is drawn tall and narrow, so it is kept larger to stay recognisable.
-const CHARACTER_SIZE = 96;
+// A character is drawn tall and narrow, and the Live page shows only the head and shoulders.
+const CHARACTER_SIZE = 260;
 const SPRITE_PREFIX = /^spr_/;
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 6;
+const CACHE_VERSION = 7;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -87,14 +89,31 @@ export const SYMBOL_SPRITES: Record<string, string> = {
     'ui:haste'      : 'spr_iconHaste',
     'ui:heal'       : 'spr_iconHeal',
     'ui:income'     : 'spr_iconIncome',
+    'ui:level'      : 'spr_iconXP',
     'ui:lifesteal'  : 'spr_iconLifesteal',
     'ui:lives'      : 'spr_heartNew',
     'ui:multicast'  : 'spr_iconMulticast',
     'ui:poison'     : 'spr_iconPoison',
+    'ui:reroll'     : 'spr_iconRoll',
     'ui:shield'     : 'spr_iconShield',
     'ui:shock'      : 'spr_iconShock',
     'ui:slow'       : 'spr_iconSlow',
     'ui:trophies'   : 'spr_trophyNew',
+};
+
+// What the Live page is staged with: the tower and the scenes the game draws behind it, the
+// frame of a tower cell for each number of stars, and a chest. A player can wear another
+// tower, which the app does not read, so everyone gets the game's usual one.
+const STAGE_SPRITES: Record<string, string> = {
+    'stage:chest'    : 'spr_treasureChest',
+    'stage:encounter': 'spr_bgLavender',
+    'stage:fight'    : 'spr_bgFight',
+    'stage:frame0'   : 'spr_newBorder',
+    'stage:frame1'   : 'spr_newBorder1Star',
+    'stage:frame2'   : 'spr_newBorder2Star',
+    'stage:frame3'   : 'spr_newBorder3Star',
+    'stage:shop'     : 'spr_bgShop',
+    'stage:tower'    : 'spr_towerOaken',
 };
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
 
@@ -320,7 +339,7 @@ interface Cut {
 // Key -> the picture to cut for it. The keys are an item's (huntersTome), a symbol's
 // (ui:lives), a perk's (perk:perk24), a pack's (pack:arcane), a special slot's (slot:night),
 // an encounter skill's (encounter:benediction) and an encounter character's
-// (character:chooseDraven). A symbol whose sprite the game no longer has is left out.
+// (character:chooseDraven), and the Live page's scenery (stage:tower). A symbol whose sprite the game no longer has is left out.
 const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
     const specialSlots = descendantsOf(lineage, SPECIAL_SLOT_PARENT);
     const characters = descendantsOf(lineage, CHARACTER_PARENT);
@@ -361,7 +380,7 @@ const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
             return;
         }
         if (name.startsWith(OBJECT_PREFIX) && name.endsWith(SHOP_SUFFIX)) {
-            keep(name.slice(OBJECT_PREFIX.length, -SHOP_SUFFIX.length), spriteEntry, ICON_SIZE);
+            keep(name.slice(OBJECT_PREFIX.length, -SHOP_SUFFIX.length), spriteEntry, ITEM_SIZE);
         } else if (pack !== null) {
             // A plate is stretched to fit the name written on it, which needs its frame to
             // start at the picture's very edge.
@@ -373,7 +392,12 @@ const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
             // A special slot's sprite is an animation of its frame; the first picture is kept.
             keep(`${SLOT_FRAME_PREFIX}${specialSlotKey(name)}`, spriteEntry, SLOT_FRAME_SIZE);
         } else if (characters.has(name)) {
-            keep(`character:${name.slice(OBJECT_PREFIX.length)}`, spriteEntry, CHARACTER_SIZE);
+            // Some characters stand much lower in their picture than others. Without the empty
+            // edges they all start at the top of the head.
+            const frame = frameOf(spriteEntry);
+            if (frame) {
+                cuts.set(`character:${name.slice(OBJECT_PREFIX.length)}`, {frame: trimmed(frame), size: CHARACTER_SIZE});
+            }
         } else if (skills.has(name)) {
             // The live reader names a skill by its object, and the game's record of a run
             // names it by its picture. A few pictures are named differently (obj_wish uses
@@ -385,12 +409,20 @@ const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
 
     // Each entry of the SPRT chunk starts with a pointer to its name.
     const symbols = new Map(Object.entries(SYMBOL_SPRITES).map(([key, sprite]) => [sprite, key]));
+    const scenery = new Map(Object.entries(STAGE_SPRITES).map(([key, sprite]) => [sprite, key]));
     for (const entry of spriteEntries) {
         const name = spriteName(entry);
         const symbol = symbols.get(name);
+        const stage = scenery.get(name);
         const perk = PERK_SPRITE.exec(name)?.[1];
         if (symbol !== undefined) {
             keep(symbol, entry, ICON_SIZE);
+        } else if (stage !== undefined) {
+            // The cells are placed on the tower by its edges, so it is kept without empty ones.
+            const frame = frameOf(entry);
+            if (frame) {
+                cuts.set(stage, {frame: stage === 'stage:tower' ? trimmed(frame) : frame, size: FULL_SIZE});
+            }
         } else if (perk !== undefined) {
             keep(`perk:${perk}`, entry, PERK_SIZE);
         }

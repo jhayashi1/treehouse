@@ -587,7 +587,7 @@ export const openDatabase = (file: string): Database => {
     };
 
     const runGold = (runId: number): GoldPoint[] => db
-        .prepare('SELECT t, day, gold FROM snapshots WHERE run_id = ? ORDER BY id')
+        .prepare('SELECT t, day, gold, json_extract(data, \'$.lives\') AS lives FROM snapshots WHERE run_id = ? ORDER BY id')
         .all(runId) as unknown as GoldPoint[];
 
     // An item counts once per run, as equipped if any copy sat in a tower slot at the end.
