@@ -1,0 +1,678 @@
+import {DatabaseSync} from 'node:sqlite';
+
+import type {EncounterChoice, FightItem, FightRecord, FightResult, RunEvent, RunEventType} from '../shared/live';
+import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch} from '../shared/types';
+import type {RunEnd, RunProgress, RunSnapshot, RunStart} from './recorder/reduce';
+
+import {WIN_TROPHIES} from '../shared/types';
+
+export interface BuildStatRow {
+    avgStars   : number;
+    avgTrophies: number;
+    item       : string;
+    pouchRuns  : number;
+    runs       : number;
+    wins       : number;
+}
+
+export interface Database {
+    addEvent        : (runId: number, event: RunEvent) => void;
+    addFight        : (runId: number, fight: FightRecord) => void;
+    addSnapshot     : (runId: number, snapshot: RunSnapshot) => void;
+    buildStats      : (filter: RunFilter) => BuildStatRow[];
+    close           : () => void;
+    countRuns       : () => number;
+    endRun          : (runId: number, end: RunEnd) => void;
+    fightStats      : (filter: RunFilter) => FightStatRow[];
+    getRun          : (runId: number) => StoredRun | undefined;
+    groupStats      : (group: StatGroup, filter: RunFilter) => GroupStatRow[];
+    importMatch     : (match: SaveMatch) => ImportOutcome;
+    itemNames       : () => Map<string, string>;
+    listRuns        : (filter: RunFilter) => StoredRun[];
+    rememberItemName: (item: string, name: string) => void;
+    runEvents       : (runId: number) => RunEvent[];
+    runFights       : (runId: number) => FightRecord[];
+    runGold         : (runId: number) => GoldPoint[];
+    saveProgress    : (runId: number, progress: RunProgress) => void;
+    shopStats       : (filter: RunFilter) => ShopStatRow[];
+    startRun        : (start: RunStart, version: null | string) => number;
+    transaction     : <T>(work: () => T) => T;
+}
+
+export interface FightStatRow {
+    avgDamage  : number;
+    avgTriggers: number;
+    fights     : number;
+    item       : string;
+}
+
+export interface GroupStatRow {
+    avgTrophies: number;
+    key        : string;
+    runs       : number;
+    wins       : number;
+}
+
+export type ImportOutcome = 'inserted' | 'known' | 'linked';
+
+export interface RunRow {
+    complete     : number;
+    encounters   : null | string;
+    ended_at     : null | number;
+    favourite    : number;
+    final_day    : null | number;
+    first_day    : null | number;
+    game_version : null | string;
+    gold_gained  : null | number;
+    gold_spent   : null | number;
+    id           : number;
+    income       : null | number;
+    level        : null | number;
+    lives        : null | number;
+    max_hp       : null | number;
+    mode         : RunMode;
+    packs        : null | string;
+    perk         : null | string;
+    played_on    : string;
+    rating_after : null | number;
+    rating_before: null | number;
+    save_hash    : null | string;
+    source       : RunSource;
+    started_at   : null | number;
+    trophies     : null | number;
+}
+
+export interface ShopStatRow {
+    avgBuyDay: null | number;
+    bought   : number;
+    item     : string;
+    offered  : number;
+}
+
+export type StatGroup = 'encounters' | 'packs' | 'perk';
+
+export interface StoredRun {
+    items: BuildItem[];
+    run  : RunRow;
+}
+
+interface BuildItemRow {
+    item  : string;
+    price : number;
+    run_id: number;
+    slot  : number;
+    stars : number;
+    stats : string;
+}
+
+interface EventRow {
+    day    : number;
+    item   : null | string;
+    payload: string;
+    t      : number;
+    type   : RunEventType;
+}
+
+interface FightItemRow {
+    counters: string;
+    fight_id: number;
+    item    : string;
+    slot    : number;
+    stars   : number;
+    team    : number;
+}
+
+interface FightRow {
+    day               : number;
+    duration_ms       : number;
+    enemy_hp_end      : null | number;
+    enemy_max_hp      : null | number;
+    enemy_name        : null | string;
+    id                : number;
+    player_hp_end     : null | number;
+    player_max_hp     : null | number;
+    result            : FightResult;
+    started_at        : number;
+    total_damage      : number;
+    total_damage_enemy: number;
+}
+
+interface Id {
+    id: number;
+}
+
+interface SaveOnlyRun {
+    encounters: null | string;
+    favourite : number;
+    id        : number;
+    perk      : null | string;
+    save_hash : string;
+}
+
+// Each entry upgrades the database by one version. Never edit an entry once it has
+// shipped; add a new one.
+const MIGRATIONS = [
+    `
+    CREATE TABLE runs (
+        id            INTEGER PRIMARY KEY,
+        started_at    INTEGER,
+        ended_at      INTEGER,
+        played_on     TEXT NOT NULL,
+        mode          TEXT NOT NULL DEFAULT 'unknown',
+        perk          TEXT,
+        packs         TEXT,
+        encounters    TEXT,
+        game_version  TEXT,
+        final_day     INTEGER,
+        trophies      INTEGER,
+        lives         INTEGER,
+        level         INTEGER,
+        max_hp        INTEGER,
+        income        INTEGER,
+        rating_before INTEGER,
+        rating_after  INTEGER,
+        gold_gained   INTEGER,
+        gold_spent    INTEGER,
+        source        TEXT NOT NULL,
+        save_hash     TEXT UNIQUE,
+        favourite     INTEGER NOT NULL DEFAULT 0,
+        complete      INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE final_build_items (
+        run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        slot   INTEGER NOT NULL,
+        item   TEXT NOT NULL,
+        stars  INTEGER NOT NULL,
+        price  INTEGER NOT NULL,
+        stats  TEXT NOT NULL
+    );
+    CREATE INDEX final_build_items_run ON final_build_items(run_id);
+    CREATE INDEX final_build_items_item ON final_build_items(item);
+    CREATE TABLE save_matches (
+        hash       TEXT PRIMARY KEY,
+        json       TEXT NOT NULL,
+        first_seen INTEGER NOT NULL
+    );
+    CREATE TABLE snapshots (
+        id     INTEGER PRIMARY KEY,
+        run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        t      INTEGER NOT NULL,
+        day    INTEGER NOT NULL,
+        phase  TEXT NOT NULL,
+        gold   INTEGER NOT NULL,
+        data   TEXT NOT NULL
+    );
+    CREATE INDEX snapshots_run ON snapshots(run_id);
+    CREATE TABLE events (
+        id      INTEGER PRIMARY KEY,
+        run_id  INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        t       INTEGER NOT NULL,
+        day     INTEGER NOT NULL,
+        type    TEXT NOT NULL,
+        item    TEXT,
+        payload TEXT NOT NULL
+    );
+    CREATE INDEX events_run ON events(run_id);
+    CREATE INDEX events_item ON events(item);
+    CREATE TABLE fights (
+        id                 INTEGER PRIMARY KEY,
+        run_id             INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        day                INTEGER NOT NULL,
+        started_at         INTEGER NOT NULL,
+        duration_ms        INTEGER NOT NULL,
+        result             TEXT NOT NULL,
+        player_hp_end      INTEGER,
+        player_max_hp      INTEGER,
+        enemy_hp_end       INTEGER,
+        enemy_max_hp       INTEGER,
+        total_damage       INTEGER,
+        total_damage_enemy INTEGER,
+        enemy_name         TEXT
+    );
+    CREATE INDEX fights_run ON fights(run_id);
+    CREATE TABLE fight_items (
+        fight_id INTEGER NOT NULL REFERENCES fights(id) ON DELETE CASCADE,
+        team     INTEGER NOT NULL,
+        slot     INTEGER NOT NULL,
+        item     TEXT NOT NULL,
+        stars    INTEGER NOT NULL,
+        counters TEXT NOT NULL
+    );
+    CREATE INDEX fight_items_fight ON fight_items(fight_id);
+    CREATE INDEX fight_items_item ON fight_items(item);
+    CREATE TABLE item_names (
+        item TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+    );
+    `,
+    // The day a live recording began on, so a run picked up part-way can be told apart.
+    'ALTER TABLE runs ADD COLUMN first_day INTEGER;',
+];
+
+// A live run left unfinished is picked up again if the same run shows up within this long.
+const RESUME_WINDOW_MS = 12 * 60 * 60 * 1000;
+// A save record is matched to a live run that ended this recently.
+const LINK_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+const PLAYER = 1;
+
+const localDate = (timestamp: number): string => {
+    const date = new Date(timestamp);
+    const pad = (value: number): string => String(value).padStart(2, '0');
+    return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+export const openDatabase = (file: string): Database => {
+    const db = new DatabaseSync(file);
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+
+    const versionRow = db.prepare('PRAGMA user_version').get() as undefined | {user_version: number};
+    for (let version = versionRow?.user_version ?? 0; version < MIGRATIONS.length; version += 1) {
+        db.exec(`BEGIN; ${MIGRATIONS[version]} PRAGMA user_version = ${String(version + 1)}; COMMIT;`);
+    }
+
+    // Savepoints nest, so work that is itself transactional can run inside a larger piece
+    // of work. The outermost one commits.
+    const transaction = <T>(work: () => T): T => {
+        db.exec('SAVEPOINT work');
+        try {
+            const result = work();
+            db.exec('RELEASE work');
+            return result;
+        } catch (error) {
+            db.exec('ROLLBACK TO work; RELEASE work');
+            throw error;
+        }
+    };
+
+    const insertItem = db.prepare(
+        'INSERT INTO final_build_items (run_id, slot, item, stars, price, stats) VALUES (?, ?, ?, ?, ?, ?)'
+    );
+
+    const replaceFinalBuild = (runId: number, items: BuildItem[]): void => {
+        db.prepare('DELETE FROM final_build_items WHERE run_id = ?').run(runId);
+        for (const item of items) {
+            insertItem.run(runId, item.slot, item.item, item.stars, item.price, JSON.stringify(item.stats));
+        }
+    };
+
+    // A finished live run the save file has not been matched to yet. The day can be off
+    // by one, depending on whether the game moved it on before the run closed.
+    const findUnlinkedLiveRun = (match: SaveMatch): number | undefined => {
+        const row = db.prepare(`
+            SELECT id FROM runs
+            WHERE save_hash IS NULL AND source = 'live' AND complete = 1
+              AND trophies = :trophies AND lives = :lives AND ABS(final_day - :day) <= 1
+              AND ended_at >= :since
+            ORDER BY id DESC LIMIT 1
+        `).get({
+            day     : match.day,
+            lives   : match.lives,
+            since   : Date.now() - LINK_WINDOW_MS,
+            trophies: match.trophies,
+        }) as Id | undefined;
+        return row?.id;
+    };
+
+    const importMatch = (match: SaveMatch): ImportOutcome => transaction(() => {
+        db.prepare('INSERT OR IGNORE INTO save_matches (hash, json, first_seen) VALUES (?, ?, ?)')
+            .run(match.hash, match.json, Date.now());
+
+        const known = db.prepare('SELECT id FROM runs WHERE save_hash = ?').get(match.hash) as Id | undefined;
+        if (known) {
+            db.prepare('UPDATE runs SET favourite = ? WHERE id = ?').run(Number(match.favourite), known.id);
+            return 'known';
+        }
+
+        const liveRunId = findUnlinkedLiveRun(match);
+        if (liveRunId !== undefined) {
+            db.prepare(`
+                UPDATE runs
+                SET save_hash = ?, source = 'both', favourite = ?, perk = COALESCE(perk, ?), encounters = ?,
+                    level = ?, max_hp = ?, income = ?
+                WHERE id = ?
+            `).run(
+                match.hash,
+                Number(match.favourite),
+                match.perk,
+                JSON.stringify(match.encounters),
+                match.level,
+                match.maxHp,
+                match.income,
+                liveRunId
+            );
+            replaceFinalBuild(liveRunId, match.items);
+            return 'linked';
+        }
+
+        const inserted = db.prepare(`
+            INSERT INTO runs (played_on, perk, encounters, final_day, trophies, lives, level, max_hp, income,
+                              source, save_hash, favourite)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'save', ?, ?)
+        `).run(
+            match.playedOn,
+            match.perk,
+            JSON.stringify(match.encounters),
+            match.day,
+            match.trophies,
+            match.lives,
+            match.level,
+            match.maxHp,
+            match.income,
+            match.hash,
+            Number(match.favourite)
+        );
+        replaceFinalBuild(Number(inserted.lastInsertRowid), match.items);
+        return 'inserted';
+    });
+
+    const startRun = (start: RunStart, version: null | string): number => {
+        // The same run seen again after a break: same mode, no further back in days or
+        // trophies than it had got to. The perk is not compared, because it can change.
+        const resumable = db.prepare(`
+            SELECT id FROM runs
+            WHERE complete = 0 AND source = 'live' AND mode = :mode
+              AND final_day <= :day AND COALESCE(trophies, 0) <= :trophies AND started_at >= :since
+            ORDER BY id DESC LIMIT 1
+        `).get({
+            day     : start.day,
+            mode    : start.mode,
+            since   : start.startedAt - RESUME_WINDOW_MS,
+            trophies: start.trophies,
+        }) as Id | undefined;
+        if (resumable) {
+            return resumable.id;
+        }
+        const inserted = db.prepare(`
+            INSERT INTO runs (started_at, played_on, mode, perk, packs, game_version, first_day, final_day,
+                              rating_before, source, complete)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'live', 0)
+        `).run(
+            start.startedAt,
+            localDate(start.startedAt),
+            start.mode,
+            start.perk,
+            JSON.stringify(start.packs),
+            version,
+            start.day,
+            start.day,
+            start.rating
+        );
+        return Number(inserted.lastInsertRowid);
+    };
+
+    const saveProgress = (runId: number, progress: RunProgress): void => {
+        db.prepare(`
+            UPDATE runs
+            SET final_day = ?, trophies = ?, lives = ?, level = ?, max_hp = ?, income = ?, perk = COALESCE(?, perk),
+                gold_gained = COALESCE(gold_gained, 0) + ?, gold_spent = COALESCE(gold_spent, 0) + ?
+            WHERE id = ?
+        `).run(
+            progress.day,
+            progress.trophies,
+            progress.lives,
+            progress.level,
+            progress.maxHp,
+            progress.income,
+            progress.perk,
+            progress.goldGained,
+            progress.goldSpent,
+            runId
+        );
+    };
+
+    // The save file can record a finished run before the live recording has closed it. That
+    // record then sits on a row of its own; fold it into the live run it belongs to. Only a
+    // record first seen after the live run began can be this run's.
+    const absorbSaveRun = (runId: number): void => {
+        const save = db.prepare(`
+            SELECT s.id, s.save_hash, s.favourite, s.encounters, s.perk
+            FROM runs s
+            JOIN save_matches m ON m.hash = s.save_hash
+            JOIN runs live ON live.id = :runId
+            WHERE s.source = 'save' AND live.save_hash IS NULL AND m.first_seen >= live.started_at
+              AND s.trophies = live.trophies AND s.lives = live.lives AND ABS(s.final_day - live.final_day) <= 1
+            ORDER BY s.id DESC LIMIT 1
+        `).get({runId}) as SaveOnlyRun | undefined;
+        if (!save) {
+            return;
+        }
+        db.prepare('DELETE FROM final_build_items WHERE run_id = ?').run(runId);
+        db.prepare('UPDATE final_build_items SET run_id = ? WHERE run_id = ?').run(runId, save.id);
+        db.prepare('DELETE FROM runs WHERE id = ?').run(save.id);
+        db.prepare(`
+            UPDATE runs
+            SET save_hash = ?, source = 'both', favourite = ?, encounters = ?, perk = COALESCE(perk, ?)
+            WHERE id = ?
+        `).run(save.save_hash, save.favourite, save.encounters, save.perk, runId);
+    };
+
+    const endRun = (runId: number, end: RunEnd): void => {
+        saveProgress(runId, end);
+        db.prepare('UPDATE runs SET ended_at = ?, rating_after = ?, complete = ? WHERE id = ?')
+            .run(end.endedAt, end.rating, Number(end.complete), runId);
+        if (end.complete) {
+            absorbSaveRun(runId);
+        }
+    };
+
+    const addSnapshot = (runId: number, snapshot: RunSnapshot): void => {
+        db.prepare('INSERT INTO snapshots (run_id, t, day, phase, gold, data) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(runId, snapshot.t, snapshot.day, snapshot.phase, snapshot.gold, JSON.stringify(snapshot.data));
+    };
+
+    const addEvent = (runId: number, event: RunEvent): void => {
+        db.prepare('INSERT INTO events (run_id, t, day, type, item, payload) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(runId, event.t, event.day, event.type, event.item, JSON.stringify({gold: event.gold, name: event.name, options: event.options, stars: event.stars}));
+    };
+
+    const addFight = (runId: number, fight: FightRecord): void => {
+        const inserted = db.prepare(`
+            INSERT INTO fights (run_id, day, started_at, duration_ms, result, player_hp_end, player_max_hp,
+                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+            runId,
+            fight.day,
+            fight.startedAt,
+            fight.durationMs,
+            fight.result,
+            fight.playerHpEnd,
+            fight.playerMaxHp,
+            fight.enemyHpEnd,
+            fight.enemyMaxHp,
+            fight.totalDamage,
+            fight.totalDamageEnemy,
+            fight.enemyName
+        );
+        const insertFightItem = db.prepare(
+            'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters) VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        for (const item of fight.items) {
+            insertFightItem.run(inserted.lastInsertRowid, item.team, item.slot, item.item, item.stars, JSON.stringify(item.counters));
+        }
+    };
+
+    const toStoredRuns = (runs: RunRow[]): StoredRun[] => {
+        const itemRows = db.prepare(
+            'SELECT run_id, slot, item, stars, price, stats FROM final_build_items ORDER BY rowid'
+        ).all() as unknown as BuildItemRow[];
+        const itemsByRun = Map.groupBy(itemRows, (row) => row.run_id);
+        return runs.map((run) => ({
+            items: (itemsByRun.get(run.id) ?? []).map((row) => ({
+                item : row.item,
+                price: row.price,
+                slot : row.slot,
+                stars: row.stars,
+                stats: JSON.parse(row.stats) as Record<string, number>,
+            })),
+            run,
+        }));
+    };
+
+    const listRuns = (filter: RunFilter): StoredRun[] => toStoredRuns(db.prepare(`
+        SELECT * FROM runs
+        WHERE (:mode IS NULL OR mode = :mode)
+        ORDER BY played_on DESC, id DESC
+    `).all({mode: filter.mode ?? null}) as unknown as RunRow[]);
+
+    const getRun = (runId: number): StoredRun | undefined => toStoredRuns(
+        db.prepare('SELECT * FROM runs WHERE id = ?').all(runId) as unknown as RunRow[]
+    ).at(0);
+
+    const runEvents = (runId: number): RunEvent[] => {
+        const rows = db.prepare('SELECT t, day, type, item, payload FROM events WHERE run_id = ? ORDER BY id')
+            .all(runId) as unknown as EventRow[];
+        return rows.map((row) => {
+            // Rows written before encounters were recorded have no options.
+            const payload = JSON.parse(row.payload) as {gold: number; name?: null | string; options?: EncounterChoice[]; stars: number};
+            return {
+                day    : row.day,
+                gold   : payload.gold,
+                item   : row.item,
+                name   : payload.name ?? null,
+                options: payload.options ?? [],
+                stars  : payload.stars,
+                t      : row.t,
+                type   : row.type,
+            };
+        });
+    };
+
+    const runFights = (runId: number): FightRecord[] => {
+        const fights = db.prepare('SELECT * FROM fights WHERE run_id = ? ORDER BY id').all(runId) as unknown as FightRow[];
+        const itemRows = db.prepare(`
+            SELECT fi.fight_id, fi.team, fi.slot, fi.item, fi.stars, fi.counters
+            FROM fight_items fi JOIN fights f ON f.id = fi.fight_id
+            WHERE f.run_id = ? ORDER BY fi.rowid
+        `).all(runId) as unknown as FightItemRow[];
+        const itemsByFight = Map.groupBy(itemRows, (row) => row.fight_id);
+        return fights.map((fight) => ({
+            day       : fight.day,
+            durationMs: fight.duration_ms,
+            enemyHpEnd: fight.enemy_hp_end,
+            enemyMaxHp: fight.enemy_max_hp,
+            enemyName : fight.enemy_name,
+            items     : (itemsByFight.get(fight.id) ?? []).map((row, index): FightItem => ({
+                counters: JSON.parse(row.counters) as Record<string, number>,
+                id      : index,
+                item    : row.item,
+                name    : row.item,
+                slot    : row.slot,
+                stars   : row.stars,
+                team    : row.team,
+            })),
+            playerHpEnd     : fight.player_hp_end,
+            playerMaxHp     : fight.player_max_hp,
+            result          : fight.result,
+            startedAt       : fight.started_at,
+            totalDamage     : fight.total_damage,
+            totalDamageEnemy: fight.total_damage_enemy,
+        }));
+    };
+
+    const runGold = (runId: number): GoldPoint[] => db
+        .prepare('SELECT t, day, gold FROM snapshots WHERE run_id = ? ORDER BY id')
+        .all(runId) as unknown as GoldPoint[];
+
+    // An item counts once per run, as equipped if any copy sat in a tower slot at the end.
+    const buildStats = (filter: RunFilter): BuildStatRow[] => db.prepare(`
+        WITH per_run AS (
+            SELECT run_id, item, MAX(slot > 0) AS equipped, MAX(stars) AS stars
+            FROM final_build_items
+            GROUP BY run_id, item
+        )
+        SELECT p.item AS item,
+               SUM(p.equipped) AS runs,
+               SUM(CASE WHEN p.equipped AND r.trophies >= :win THEN 1 ELSE 0 END) AS wins,
+               COALESCE(AVG(CASE WHEN p.equipped THEN r.trophies END), 0) AS avgTrophies,
+               COALESCE(AVG(CASE WHEN p.equipped THEN p.stars END), 0) AS avgStars,
+               SUM(1 - p.equipped) AS pouchRuns
+        FROM per_run p
+        JOIN runs r ON r.id = p.run_id
+        WHERE r.complete = 1 AND (:mode IS NULL OR r.mode = :mode)
+        GROUP BY p.item
+    `).all({mode: filter.mode ?? null, win: WIN_TROPHIES}) as unknown as BuildStatRow[];
+
+    // What each of the player's tower items did per fight, from the game's own combat log.
+    const fightStats = (filter: RunFilter): FightStatRow[] => db.prepare(`
+        SELECT fi.item AS item,
+               COUNT(*) AS fights,
+               AVG(COALESCE(json_extract(fi.counters, '$.damageLog'), 0)) AS avgDamage,
+               AVG(COALESCE(json_extract(fi.counters, '$.triggersLog'), 0)) AS avgTriggers
+        FROM fight_items fi
+        JOIN fights f ON f.id = fi.fight_id
+        JOIN runs r ON r.id = f.run_id
+        WHERE fi.team = :player AND fi.slot > 0 AND (:mode IS NULL OR r.mode = :mode)
+        GROUP BY fi.item
+    `).all({mode: filter.mode ?? null, player: PLAYER}) as unknown as FightStatRow[];
+
+    const shopStats = (filter: RunFilter): ShopStatRow[] => db.prepare(`
+        SELECT e.item AS item,
+               SUM(e.type = 'offer') AS offered,
+               SUM(e.type = 'buy') AS bought,
+               AVG(CASE WHEN e.type = 'buy' THEN e.day END) AS avgBuyDay
+        FROM events e
+        JOIN runs r ON r.id = e.run_id
+        WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND (:mode IS NULL OR r.mode = :mode)
+        GROUP BY e.item
+    `).all({mode: filter.mode ?? null}) as unknown as ShopStatRow[];
+
+    // Perk is a single value per run; packs and encounters are JSON lists on the run.
+    const groupStats = (group: StatGroup, filter: RunFilter): GroupStatRow[] => {
+        const source = group === 'perk'
+            ? 'FROM runs r WHERE r.perk IS NOT NULL AND'
+            : `FROM runs r, json_each(r.${group}) entry WHERE`;
+        const key = group === 'perk' ? 'r.perk' : 'entry.value';
+        return db.prepare(`
+            SELECT ${key} AS key,
+                   COUNT(*) AS runs,
+                   SUM(r.trophies >= :win) AS wins,
+                   AVG(r.trophies) AS avgTrophies
+            ${source} r.complete = 1 AND (:mode IS NULL OR r.mode = :mode)
+            GROUP BY ${key}
+            ORDER BY runs DESC, wins DESC
+        `).all({mode: filter.mode ?? null, win: WIN_TROPHIES}) as unknown as GroupStatRow[];
+    };
+
+    const countRuns = (): number => {
+        const row = db.prepare('SELECT COUNT(*) AS total FROM runs').get() as undefined | {total: number};
+        return row?.total ?? 0;
+    };
+
+    const itemNames = (): Map<string, string> => {
+        const rows = db.prepare('SELECT item, name FROM item_names').all() as unknown as {item: string; name: string}[];
+        return new Map(rows.map((row) => [row.item, row.name]));
+    };
+
+    const rememberItemName = (item: string, name: string): void => {
+        db.prepare('INSERT INTO item_names (item, name) VALUES (?, ?) ON CONFLICT(item) DO UPDATE SET name = excluded.name')
+            .run(item, name);
+    };
+
+    return {
+        addEvent,
+        addFight,
+        addSnapshot,
+        buildStats,
+        close: (): void => {
+            db.close();
+        },
+        countRuns,
+        endRun,
+        fightStats,
+        getRun,
+        groupStats,
+        importMatch,
+        itemNames,
+        listRuns,
+        rememberItemName,
+        runEvents,
+        runFights,
+        runGold,
+        saveProgress,
+        shopStats,
+        startRun,
+        transaction,
+    };
+};
