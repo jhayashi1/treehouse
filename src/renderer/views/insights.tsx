@@ -1,85 +1,179 @@
 import type {JSX, ReactNode} from 'react';
 
-import {Lightbulb} from 'lucide-react';
+import {Link, useNavigate, useSearch} from '@tanstack/react-router';
+import {ArrowRight, Lightbulb} from 'lucide-react';
 import {useState} from 'react';
+
+import type {Filters} from '@/lib/filters';
+import type {GroupKind, GroupSortKey} from '@/lib/insights';
+import type {Sort} from '@/lib/sort';
 
 import {EncounterName} from '@/components/encounter-chip';
 import {PackBadge} from '@/components/pack-badge';
 import {Page} from '@/components/page';
 import {PerkLabel} from '@/components/perk-icon';
 import {RunFilters} from '@/components/run-filters';
+import {SortHeader} from '@/components/sort-header';
+import {StatIcon} from '@/components/stat-icon';
+import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
+import {Toolbar} from '@/components/toolbar';
+import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {WinRate} from '@/components/win-rate';
+import {isFiltered, keepFilters, toRunFilter, useFilters} from '@/lib/filters';
+import {percent, plural, winRateColor} from '@/lib/format';
+import {groupHighlights, sortGroups} from '@/lib/insights';
 import {useInsights} from '@/lib/queries';
+import {nextSort} from '@/lib/sort';
 
-import type {GroupStat, RunMode} from '../../shared/types';
+import type {EncounterInfo, GroupStat} from '../../shared/types';
 
-interface GroupTableProps<Row extends GroupStat> {
+interface GroupsProps<Row extends GroupStat> {
     empty  : string;
+    // The filter that leaves only the runs behind a row.
+    filter : (key: string) => Filters;
     heading: string;
-    // What stands in the first cell of a row, when it is more than the name.
-    name?  : (row: Row) => ReactNode;
+    // What stands in the first cell of a row.
+    name   : (row: Row) => ReactNode;
     rows   : Row[];
+}
+
+interface HighlightsProps {
+    rows: GroupStat[];
 }
 
 const SUBTITLE = 'How your finished runs went by perk, pack and encounter';
 
-const perkLabel = (row: GroupStat): JSX.Element => (
-    <PerkLabel
-        name={row.name}
-        perk={row.key}
-    />
-);
+const NO_RECORD = 'Needs two runs with the same one';
 
-const packLabel = (row: GroupStat): JSX.Element => (
-    <PackBadge
-        name={row.name}
-        pack={row.key}
-    />
-);
+const Highlights = ({rows}: HighlightsProps): JSX.Element => {
+    const {played, trophies, winning} = groupHighlights(rows);
+    const rate = winning ? Math.round(percent(winning.wins, winning.runs)) : 0;
+    return (
+        <div className='grid grid-cols-3 gap-3'>
+            <StatTile
+                accent={winning ? winRateColor(rate) : undefined}
+                hint={winning ? `Won ${String(winning.wins)} of ${plural(winning.runs, 'run')}, ${String(rate)}%` : NO_RECORD}
+                label='Best win rate'
+                value={winning?.name ?? '-'}
+            />
+            <StatTile
+                hint={played ? `${plural(played.runs, 'run')}, ${played.avgTrophies.toFixed(1)} trophies on average` : undefined}
+                label='Most played'
+                value={played?.name ?? '-'}
+            />
+            <StatTile
+                hint={trophies ? `${trophies.avgTrophies.toFixed(1)} on average over ${plural(trophies.runs, 'run')}` : NO_RECORD}
+                icon={<StatIcon stat='trophies' />}
+                label='Most trophies'
+                value={trophies?.name ?? '-'}
+            />
+        </div>
+    );
+};
 
-const GroupTable = <Row extends GroupStat>({empty, heading, name, rows}: GroupTableProps<Row>): JSX.Element => {
+const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: GroupsProps<Row>): JSX.Element => {
+    const [sort, setSort] = useState<Sort<GroupSortKey>>({descending: true, key: 'winRate'});
+    const onSort = (key: GroupSortKey): void => {
+        setSort((current) => nextSort(current, key, key !== 'name'));
+    };
     if (rows.length === 0) {
-        return <p className='p-4 text-sm text-muted-foreground'>{empty}</p>;
+        return <p className='rounded-xl p-6 text-sm text-muted-foreground surface'>{empty}</p>;
     }
     return (
-        <Table>
-            <TableHeader>
-                <TableRow className='hover:bg-transparent'>
-                    <TableHead>{heading}</TableHead>
-                    <TableHead className='text-right'>Runs</TableHead>
-                    <TableHead>Win rate</TableHead>
-                    <TableHead className='text-right'>Avg trophies</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {rows.map((row) => (
-                    <TableRow key={row.key}>
-                        <TableCell className='font-medium'>{name ? name(row) : row.name}</TableCell>
-                        <TableCell className='text-right tabular-nums'>{row.runs}</TableCell>
-                        <TableCell>
-                            <WinRate
-                                runs={row.runs}
-                                wins={row.wins}
-                            />
-                        </TableCell>
-                        <TableCell className='text-right tabular-nums'>{row.avgTrophies.toFixed(1)}</TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-        </Table>
+        <div className='flex flex-col gap-3'>
+            <Highlights rows={rows} />
+            <div className='overflow-hidden rounded-xl surface'>
+                <Table>
+                    <TableHeader>
+                        <TableRow className='hover:bg-transparent'>
+                            <SortHeader
+                                className='pl-4'
+                                column='name'
+                                onSort={onSort}
+                                sort={sort}
+                            >
+                                {heading}
+                            </SortHeader>
+                            <SortHeader
+                                className='w-2/5'
+                                column='winRate'
+                                onSort={onSort}
+                                sort={sort}
+                            >
+                                Win rate
+                            </SortHeader>
+                            <SortHeader
+                                align='right'
+                                column='runs'
+                                onSort={onSort}
+                                sort={sort}
+                            >
+                                Runs
+                            </SortHeader>
+                            <SortHeader
+                                align='right'
+                                column='avgTrophies'
+                                onSort={onSort}
+                                sort={sort}
+                            >
+                                Avg trophies
+                            </SortHeader>
+                            <TableHead className='pr-4'><span className='sr-only'>Its runs</span></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {sortGroups(rows, sort).map((row) => (
+                            <TableRow
+                                className='h-13'
+                                key={row.key}
+                            >
+                                <TableCell className='pl-4 font-medium'>{name(row)}</TableCell>
+                                <TableCell>
+                                    <WinRate
+                                        className='w-full'
+                                        runs={row.runs}
+                                        wins={row.wins}
+                                    />
+                                </TableCell>
+                                <TableCell className='text-right tabular-nums'>
+                                    {row.runs}
+                                    <span className='block text-xs text-muted-foreground'>{`${String(row.wins)} won, ${String(row.runs - row.wins)} lost`}</span>
+                                </TableCell>
+                                <TableCell className='text-right tabular-nums'>{row.avgTrophies.toFixed(1)}</TableCell>
+                                <TableCell className='pr-4 text-right'>
+                                    <Button
+                                        asChild
+                                        size='sm'
+                                        variant='secondary'
+                                    >
+                                        <Link
+                                            aria-label={`See the runs with ${row.name}`}
+                                            search={(address) => ({...keepFilters(address), ...filter(row.key)})}
+                                            to='/runs'
+                                        >
+                                            See runs
+                                            <ArrowRight />
+                                        </Link>
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+        </div>
     );
 };
 
 export const Insights = (): JSX.Element => {
-    const [mode] = useState<RunMode>();
-    const insights = useInsights({mode});
-    const actions = (
-        <RunFilters />
-    );
+    const {filters} = useFilters();
+    const insights = useInsights(toRunFilter(filters));
+    const {tab = 'perks'} = useSearch({from: '/insights'});
+    const navigate = useNavigate();
 
     if (insights.isPending) {
         return (
@@ -107,7 +201,7 @@ export const Insights = (): JSX.Element => {
     }
 
     const {encounters, packs, perks} = insights.data;
-    if (mode === undefined && perks.length + packs.length + encounters.length === 0) {
+    if (!isFiltered(toRunFilter(filters)) && perks.length + packs.length + encounters.length === 0) {
         return (
             <Page
                 subtitle={SUBTITLE}
@@ -122,44 +216,78 @@ export const Insights = (): JSX.Element => {
         );
     }
 
+    const tabs: {count: number; kind: GroupKind; label: string}[] = [
+        {count: perks.length, kind: 'perks', label: 'Perks'},
+        {count: packs.length, kind: 'packs', label: 'Packs'},
+        {count: encounters.length, kind: 'encounters', label: 'Encounters'},
+    ];
     return (
         <Page
-            actions={actions}
             subtitle={SUBTITLE}
             title='Insights'
         >
-            <Tabs defaultValue='perks'>
-                <TabsList>
-                    <TabsTrigger value='perks'>Perks</TabsTrigger>
-                    <TabsTrigger value='packs'>Packs</TabsTrigger>
-                    <TabsTrigger value='encounters'>Encounters</TabsTrigger>
-                </TabsList>
-                <div className='mt-2 surface rounded-xl p-2'>
-                    <TabsContent value='perks'>
-                        <GroupTable
-                            empty='No finished runs with a known perk match this filter.'
-                            heading='Perk'
-                            name={perkLabel}
-                            rows={perks}
-                        />
-                    </TabsContent>
-                    <TabsContent value='packs'>
-                        <GroupTable
-                            empty='Packs are only known for runs recorded while the tracker was open. None match this filter yet.'
-                            heading='Pack'
-                            name={packLabel}
-                            rows={packs}
-                        />
-                    </TabsContent>
-                    <TabsContent value='encounters'>
-                        <GroupTable
-                            empty="Encounters come from the game's own record of a finished run. None match this filter yet."
-                            heading='Encounter'
-                            name={(row) => <EncounterName skill={row} />}
-                            rows={encounters}
-                        />
-                    </TabsContent>
-                </div>
+            <Tabs
+                className='gap-3'
+                onValueChange={(next) => {
+                    const chosen = tabs.find(({kind}) => kind === next)?.kind;
+                    void navigate({replace: true, search: (address) => ({...address, tab: chosen === 'perks' ? undefined : chosen}), to: '.'});
+                }}
+                value={tab}
+            >
+                <Toolbar
+                    end={(
+                        <TabsList className='h-9! gap-1 well'>
+                            {tabs.map(({count, kind, label}) => (
+                                <TabsTrigger
+                                    className='px-2.5 text-xs data-active:bg-primary! data-active:text-primary-foreground!'
+                                    key={kind}
+                                    value={kind}
+                                >
+                                    {`${label} (${String(count)})`}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    )}
+                >
+                    <RunFilters />
+                </Toolbar>
+                <TabsContent value='perks'>
+                    <Groups
+                        empty='No finished runs with a known perk match these filters.'
+                        filter={(perk) => ({perk})}
+                        heading='Perk'
+                        name={(row) => (
+                            <PerkLabel
+                                name={row.name}
+                                perk={row.key}
+                            />
+                        )}
+                        rows={perks}
+                    />
+                </TabsContent>
+                <TabsContent value='packs'>
+                    <Groups
+                        empty='Packs are only known for runs recorded while the tracker was open. None match these filters yet.'
+                        filter={(pack) => ({pack})}
+                        heading='Pack'
+                        name={(row) => (
+                            <PackBadge
+                                name={row.name}
+                                pack={row.key}
+                            />
+                        )}
+                        rows={packs}
+                    />
+                </TabsContent>
+                <TabsContent value='encounters'>
+                    <Groups
+                        empty="Encounters come from the game's own record of a finished run. None match these filters yet."
+                        filter={(encounter) => ({encounter})}
+                        heading='Encounter'
+                        name={(row: EncounterInfo & GroupStat) => <EncounterName skill={row} />}
+                        rows={encounters}
+                    />
+                </TabsContent>
             </Tabs>
         </Page>
     );
