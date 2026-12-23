@@ -95,7 +95,7 @@ export const describeCounter = (name: string): Counter => ({
 });
 
 // Damage and triggers have columns of their own; every other counter is one of these.
-const isOtherCounter = (name: string): boolean => name !== 'damageLog' && name !== 'triggersLog';
+export const isOtherCounter = (name: string): boolean => name !== 'damageLog' && name !== 'triggersLog';
 
 // Every counter above zero other than damage and triggers.
 export const otherCounters = (counters: Record<string, number>): CounterValue[] => Object.entries(counters)

@@ -2,11 +2,15 @@ import type {JSX} from 'react';
 
 import {Link} from '@tanstack/react-router';
 import {Gamepad2, PowerOff, Radio, TriangleAlert} from 'lucide-react';
+import {useState} from 'react';
+
+import type {Sort} from '@/lib/sort';
 
 import {Inventory} from '@/components/inventory';
 import {ItemIcon} from '@/components/item-icon';
 import {Page} from '@/components/page';
 import {Fact, Section} from '@/components/section';
+import {SortButton, SortHeader} from '@/components/sort-header';
 import {CounterChips, StatFigure} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {EmptyState} from '@/components/state';
@@ -15,11 +19,13 @@ import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Switch} from '@/components/ui/switch';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
-import {describeEvent, formatNumber, formatOptional, MODE_LABELS, stars} from '@/lib/format';
+import {describeCounter, describeEvent, formatNumber, formatOptional, isOtherCounter, MODE_LABELS, stars} from '@/lib/format';
 import {useLive} from '@/lib/live';
+import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
 
 import type {HpBar, LiveItem, Phase, ReaderStatus, RunEvent, Sample, ShopOffer} from '../../shared/live';
 
+import {ITEM_COUNTERS} from '../../shared/live';
 import {WIN_TROPHIES} from '../../shared/types';
 
 interface CaptureSwitchProps {
@@ -66,9 +72,6 @@ const PHASE_LABELS: Record<Phase, string> = {
     menu   : 'In the menu',
     shop   : 'In the shop',
 };
-
-// Tower slots in order, then the pouch.
-const byPlace = (a: LiveItem, b: LiveItem): number => (a.slot > 0 ? a.slot : 1000 - a.slot) - (b.slot > 0 ? b.slot : 1000 - b.slot);
 
 const CaptureSwitch = ({enabled}: CaptureSwitchProps): JSX.Element => (
     <label className='flex items-center gap-2 text-sm text-muted-foreground'>
@@ -230,46 +233,104 @@ const Fight = ({sample}: SampleProps): JSX.Element | null => {
     );
 };
 
-const ItemsTable = ({items}: ItemsTableProps): JSX.Element => (
-    <Table>
-        <TableHeader>
-            <TableRow className='hover:bg-transparent'>
-                <TableHead>Item</TableHead>
-                <TableHead>Place</TableHead>
-                <TableHead className='text-right'>
-                    <StatIcon
-                        className='size-5 align-middle'
-                        stat='damage'
-                    />
-                </TableHead>
-                <TableHead className='text-right'>Triggers</TableHead>
-                <TableHead>Also this fight</TableHead>
-            </TableRow>
-        </TableHeader>
-        <TableBody>
-            {items.toSorted(byPlace).map((item) => (
-                <TableRow key={item.id}>
-                    <TableCell className='font-medium'>
-                        <span className='inline-flex items-center gap-2 align-middle'>
-                            <ItemIcon
-                                className='size-6'
-                                item={item.item}
-                            />
-                            {item.name}
+const ItemsTable = ({items}: ItemsTableProps): JSX.Element => {
+    const [sort, setSort] = useState<Sort>({descending: false, key: 'place'});
+    const onSort = (key: string): void => {
+        // Names and places read best from the top; a counter is asked for its largest first.
+        setSort((current) => nextSort(current, key, key !== 'name' && key !== 'place'));
+    };
+    // A counter stays in the header while the table is sorted by it, even once a new fight has cleared it.
+    const others = ITEM_COUNTERS
+        .filter((name) => isOtherCounter(name) && (sort.key === name || items.some((item) => (item.counters[name] ?? 0) > 0)))
+        .map(describeCounter);
+    return (
+        <Table>
+            <TableHeader>
+                <TableRow className='hover:bg-transparent'>
+                    <SortHeader
+                        column='name'
+                        onSort={onSort}
+                        sort={sort}
+                    >
+                        Item
+                    </SortHeader>
+                    <SortHeader
+                        column='place'
+                        onSort={onSort}
+                        sort={sort}
+                    >
+                        Place
+                    </SortHeader>
+                    <SortHeader
+                        align='right'
+                        column='damageLog'
+                        onSort={onSort}
+                        sort={sort}
+                    >
+                        <StatIcon
+                            className='size-5'
+                            stat='damage'
+                        />
+                    </SortHeader>
+                    <SortHeader
+                        align='right'
+                        column='triggersLog'
+                        onSort={onSort}
+                        sort={sort}
+                    >
+                        Triggers
+                    </SortHeader>
+                    <TableHead aria-sort={ariaSort(sort, others.some((counter) => counter.name === sort.key))}>
+                        {/* With many counters the sort buttons wrap under the label and the table keeps its width. */}
+                        <span className='flex flex-wrap items-center gap-x-1'>
+                            Also this fight
+                            {others.map((counter) => (
+                                <SortButton
+                                    column={counter.name}
+                                    key={counter.name}
+                                    onSort={onSort}
+                                    sort={sort}
+                                >
+                                    {counter.stat
+                                        ? (
+                                            <StatIcon
+                                                className='size-5'
+                                                label={counter.label}
+                                                stat={counter.stat}
+                                            />
+                                        )
+                                        : counter.label}
+                                </SortButton>
+                            ))}
                         </span>
-                        {item.stars > 0 && <span className='ml-1 text-gold'>{stars(item.stars)}</span>}
-                    </TableCell>
-                    <TableCell className='text-muted-foreground'>
-                        {item.slot > 0 ? `Tower ${String(item.slot)}` : 'Pouch'}
-                    </TableCell>
-                    <TableCell className='text-right tabular-nums'>{formatNumber(item.counters.damageLog ?? 0)}</TableCell>
-                    <TableCell className='text-right tabular-nums'>{formatNumber(item.counters.triggersLog ?? 0)}</TableCell>
-                    <TableCell className='text-muted-foreground'><CounterChips counters={item.counters} /></TableCell>
+                    </TableHead>
                 </TableRow>
-            ))}
-        </TableBody>
-    </Table>
-);
+            </TableHeader>
+            <TableBody>
+                {sortLiveItems(items, sort).map((item) => (
+                    <TableRow key={item.id}>
+                        <TableCell className='font-medium'>
+                            <span className='inline-flex items-center gap-2 align-middle'>
+                                <ItemIcon
+                                    className='size-6'
+                                    item={item.item}
+                                />
+                                {item.name}
+                            </span>
+                            {item.stars > 0 && <span className='ml-1 text-gold'>{stars(item.stars)}</span>}
+                        </TableCell>
+                        <TableCell className='text-muted-foreground'>
+                            {item.slot > 0 ? `Tower ${String(item.slot)}` : 'Pouch'}
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>{formatNumber(item.counters.damageLog ?? 0)}</TableCell>
+                        <TableCell className='text-right tabular-nums'>{formatNumber(item.counters.triggersLog ?? 0)}</TableCell>
+                        <TableCell className='text-muted-foreground'><CounterChips counters={item.counters} /></TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    );
+};
 
 const Offers = ({free = false, offers}: OffersProps): JSX.Element => (
     <ul className='flex flex-col gap-2'>

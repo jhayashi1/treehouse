@@ -1,13 +1,15 @@
 import type {JSX} from 'react';
 
-import {ArrowDown, ArrowUp, ArrowUpDown, Search, Swords} from 'lucide-react';
+import {Search, Swords} from 'lucide-react';
 import {useState} from 'react';
 
+import type {Sort} from '@/lib/sort';
 import type {Stat} from '@/lib/symbols';
 
 import {ItemIcon} from '@/components/item-icon';
 import {ModeSelect} from '@/components/mode-select';
 import {Page} from '@/components/page';
+import {SortHeader} from '@/components/sort-header';
 import {StatLabel} from '@/components/stat-icon';
 import {EmptyState, ErrorState} from '@/components/state';
 import {BlurFade} from '@/components/ui/blur-fade';
@@ -15,10 +17,11 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import {Skeleton} from '@/components/ui/skeleton';
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
+import {Table, TableBody, TableCell, TableHeader, TableRow} from '@/components/ui/table';
 import {WinRate} from '@/components/win-rate';
 import {formatNumber, percent} from '@/lib/format';
 import {ALL_MODES, toFilter, useItemStats} from '@/lib/queries';
+import {nextSort} from '@/lib/sort';
 
 import type {ItemStat} from '../../shared/types';
 
@@ -31,17 +34,6 @@ interface Column {
 
 interface ItemRowProps {
     stat: ItemStat;
-}
-
-interface Sort {
-    descending: boolean;
-    key       : SortKey;
-}
-
-interface SortHeaderProps {
-    column: Column;
-    onSort: (key: SortKey) => void;
-    sort  : Sort;
 }
 
 type SortKey = 'avgBuyDay' | 'avgDamage' | 'avgStars' | 'avgTriggers' | 'avgTrophies' | 'name' | 'pickRate' | 'runs' | 'winRate';
@@ -76,34 +68,11 @@ const sortValue = (stat: ItemStat, key: SortKey): number | string => {
     return stat[key] ?? -1;
 };
 
-const compare = (a: ItemStat, b: ItemStat, sort: Sort): number => {
+const compare = (a: ItemStat, b: ItemStat, sort: Sort<SortKey>): number => {
     const left = sortValue(a, sort.key);
     const right = sortValue(b, sort.key);
     const order = typeof left === 'string' ? left.localeCompare(String(right)) : left - Number(right);
     return sort.descending ? -order : order;
-};
-
-const SortHeader = ({column, onSort, sort}: SortHeaderProps): JSX.Element => {
-    const active = sort.key === column.key;
-    const Icon = active ? (sort.descending ? ArrowDown : ArrowUp) : ArrowUpDown;
-    return (
-        <TableHead
-            aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : 'none'}
-            className='whitespace-normal'
-        >
-            <Button
-                className='-ml-2 h-auto min-h-8 px-2 py-1 text-left leading-tight whitespace-normal'
-                onClick={() => {
-                    onSort(column.key);
-                }}
-                size='sm'
-                variant='ghost'
-            >
-                {column.stat ? <StatLabel stat={column.stat}>{column.label}</StatLabel> : column.label}
-                <Icon className={active ? 'size-3 text-primary' : 'size-3 text-muted-foreground'} />
-            </Button>
-        </TableHead>
-    );
 };
 
 const ItemRow = ({stat}: ItemRowProps): JSX.Element => (
@@ -154,10 +123,10 @@ export const Items = (): JSX.Element => {
     const stats = useItemStats(toFilter(mode));
     const [search, setSearch] = useState('');
     const [minRuns, setMinRuns] = useState(ANY_RUNS);
-    const [sort, setSort] = useState<Sort>({descending: true, key: 'runs'});
+    const [sort, setSort] = useState<Sort<SortKey>>({descending: true, key: 'runs'});
 
     const onSort = (key: SortKey): void => {
-        setSort((current) => ({descending: current.key === key ? !current.descending : key !== 'name', key}));
+        setSort((current) => nextSort(current, key, key !== 'name'));
     };
 
     const clearFilters = (): void => {
@@ -265,11 +234,13 @@ export const Items = (): JSX.Element => {
                             <TableRow className='hover:bg-transparent'>
                                 {COLUMNS.map((column) => (
                                     <SortHeader
-                                        column={column}
+                                        column={column.key}
                                         key={column.key}
                                         onSort={onSort}
                                         sort={sort}
-                                    />
+                                    >
+                                        {column.stat ? <StatLabel stat={column.stat}>{column.label}</StatLabel> : column.label}
+                                    </SortHeader>
                                 ))}
                             </TableRow>
                         </TableHeader>
