@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest';
 import type {Frame, Image} from './icons';
 
 import {STAT_LABELS} from '../renderer/lib/symbols';
-import {cutIcon, decodePage, decodeQoi, encodePng, SYMBOL_SPRITES} from './icons';
+import {cutIcon, decodePage, decodeQoi, encodePng, SYMBOL_SPRITES, trimmed} from './icons';
 
 const qoi = (width: number, height: number, codes: number[]): Buffer => {
     const header = Buffer.alloc(12);
@@ -123,6 +123,15 @@ describe('cutIcon', () => {
 describe('SYMBOL_SPRITES', () => {
     it('names a sprite for every symbol the screens draw, and no others', () => {
         expect(Object.keys(SYMBOL_SPRITES).toSorted()).toEqual(Object.keys(STAT_LABELS).map((stat) => `ui:${stat}`).toSorted());
+    });
+});
+
+describe('trimmed', () => {
+    it('drops the empty edges, so the picture starts where its pixels do', () => {
+        const icon = cutIcon(page(), trimmed(frame({})), Number.POSITIVE_INFINITY);
+
+        expect(icon).toMatchObject({height: 2, width: 2});
+        expect(pixels(icon)).toEqual(Array.from({length: 4}, () => [255, 0, 0, 255]));
     });
 });
 

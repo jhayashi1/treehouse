@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import {descendantsOf} from './datawin';
+import {descendantsOf, packKey} from './datawin';
 
 describe('descendantsOf', () => {
     // The same shape as the game: skills descend from a skill parent, which is itself a button.
@@ -28,5 +28,16 @@ describe('descendantsOf', () => {
 
         expect(descendantsOf(broken, 'obj_d').size).toBe(0);
         expect(descendantsOf(broken, 'obj_a')).toEqual(new Set(['obj_a', 'obj_b']));
+    });
+});
+
+describe('packKey', () => {
+    it('names a pack by what follows obj_type, in lower case', () => {
+        expect(packKey('obj_typeMoon')).toBe('moon');
+        expect(packKey('obj_typeLesserPotion')).toBe('lesserpotion');
+    });
+
+    it('gives nothing for an object that is not named like a pack', () => {
+        expect(packKey('obj_huntersTome')).toBeNull();
     });
 });

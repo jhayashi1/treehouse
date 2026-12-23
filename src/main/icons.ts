@@ -5,12 +5,13 @@ import Bunzip from 'seek-bzip';
 
 import type {Chunk} from '../reader/datawin';
 
-import {descendantsOf, entryPointers, locateChunks, readAt, readChunk, readObjects, stringAt} from '../reader/datawin';
+import {descendantsOf, entryPointers, locateChunks, OBJECT_PARENT, packKey, readAt, readChunk, readObjects, stringAt} from '../reader/datawin';
 import {SPECIAL_SLOT_PARENT, specialSlotKey} from '../reader/tower';
 
-// Item icons, the game's own symbols for a run's and an item's figures, and the frames it
-// draws around special slots, cut out of the texture pages in the installed game's
-// data.win and kept in the app's own cache. None are bundled with the app.
+// Item icons, perk pictures, pack plates, the game's own symbols for a run's and an item's
+// figures, and the frames it draws around special slots, cut out of the texture pages in
+// the installed game's data.win and kept in the app's own cache. None are bundled with
+// the app.
 //
 // An item is an object with a shop twin: obj_huntersTome and obj_huntersTomeShop. The
 // object names its sprite, the sprite's first frame names a rectangle on a texture page,
@@ -39,12 +40,22 @@ export interface Image {
 
 // Icons are shown at about 20 px; twice that keeps them sharp on dense screens.
 const ICON_SIZE = 40;
+// Perk pictures hold more detail and are shown at up to 36 px.
+const PERK_SIZE = 72;
+// A pack's plate is kept pixel for pixel: its frame is a pixel or two thick and is drawn
+// at that size, so shrinking would smear it.
+const FULL_SIZE = Number.POSITIVE_INFINITY;
 const OBJECT_PREFIX = 'obj_';
 const SHOP_SUFFIX = 'Shop';
+// A perk's sprite carries the key the game's own record of a run names it by: spr_perk24.
+const PERK_SPRITE = /^spr_(perk\d+)$/;
+// A pack is an object below this one, such as obj_typeArcane. Its sprite is a tinted plate
+// in a thin frame with nothing written on it: the game letters the name on top as it draws.
+const PACK_PARENT = 'obj_typeParent';
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 4;
+const CACHE_VERSION = 5;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -54,7 +65,7 @@ const SLOT_FRAME_SIZE = 140;
 // obj_trophyCounter, obj_dayCounter), of the coin beside the gold earned in a fight, and of
 // the symbols the game draws beside an item's figures (its spr_icon family, named after
 // what each one stands for). The game has none for triggers or max HP. The keys hold a
-// colon, which no item key can.
+// colon, which no item key can; so do perk:perk24, pack:arcane and slot:night.
 export const SYMBOL_SPRITES: Record<string, string> = {
     'ui:bleed'      : 'spr_iconBleed',
     'ui:bleedDamage': 'spr_iconBleedDmg',
@@ -191,6 +202,15 @@ export const decodePage = (bytes: Buffer): Image | null => {
     return decodeQoi(Bunzip.decode(bytes.subarray(stream)));
 };
 
+// The same picture without the empty edges around what is stored.
+export const trimmed = (frame: Frame): Frame => ({
+    ...frame,
+    boundHeight: frame.sourceHeight,
+    boundWidth : frame.sourceWidth,
+    targetX    : 0,
+    targetY    : 0,
+});
+
 // Cuts one sprite out of its page and shrinks it to icon size. Colour is weighted by
 // opacity while shrinking, so transparent pixels do not darken the edges.
 export const cutIcon = (page: Image, frame: Frame, size = ICON_SIZE): Image => {
@@ -285,49 +305,77 @@ const readFrame = (pages: Chunk, pointer: number): Frame => {
     };
 };
 
-// Item key (huntersTome), symbol key (ui:lives) or special slot key (slot:night) -> the
-// frame holding its picture. A symbol whose sprite the game no longer has is left out.
-const readFrames = (file: number, specialSlots: Set<string>): Map<string, Frame> => {
+// One picture to cut: where it is, and the longest side it is shrunk to fit.
+interface Cut {
+    frame: Frame;
+    size : number;
+}
+
+// Key -> the picture to cut for it. The keys are an item's (huntersTome), a symbol's
+// (ui:lives), a perk's (perk:perk24), a pack's (pack:arcane) and a special slot's
+// (slot:night). A symbol whose sprite the game no longer has is left out.
+const readCuts = (file: number, specialSlots: Set<string>): Map<string, Cut> => {
     const chunks = locateChunks(file);
     const [objectsAt, spritesAt, pagesAt, stringsAt] = ['OBJT', 'SPRT', 'TPAG', 'STRG'].map((name) => chunks.get(name));
-    const frames = new Map<string, Frame>();
+    const cuts = new Map<string, Cut>();
     if (!objectsAt || !spritesAt || !pagesAt || !stringsAt) {
-        return frames;
+        return cuts;
     }
     const objects = readChunk(file, objectsAt);
     const sprites = readChunk(file, spritesAt);
     const pages = readChunk(file, pagesAt);
     const strings = readChunk(file, stringsAt);
     const spriteEntries = entryPointers(sprites);
-    const keep = (key: string, spriteEntry: number): void => {
+    const frameOf = (spriteEntry: number): Frame | null => {
         const pointer = firstFramePointer(sprites, spriteEntry);
-        if (pointer !== null) {
-            frames.set(key, readFrame(pages, pointer));
+        return pointer === null ? null : readFrame(pages, pointer);
+    };
+    const keep = (key: string, spriteEntry: number, size: number): void => {
+        const frame = frameOf(spriteEntry);
+        if (frame) {
+            cuts.set(key, {frame, size});
         }
     };
 
-    for (const entry of entryPointers(objects)) {
-        const at = entry - objects.start;
-        const name = stringAt(strings, objects.data.readUInt32LE(at));
+    // Each entry of the OBJT chunk starts with a pointer to its name, then its sprite's index.
+    const objectEntries = entryPointers(objects).map((entry) => entry - objects.start);
+    const objectNames = objectEntries.map((at) => stringAt(strings, objects.data.readUInt32LE(at)));
+    const packParent = objectNames.indexOf(PACK_PARENT);
+    objectEntries.forEach((at, index) => {
+        const name = objectNames[index];
         const spriteEntry = spriteEntries.at(objects.data.readInt32LE(at + 4));
-        if (name.startsWith(OBJECT_PREFIX) && name.endsWith(SHOP_SUFFIX) && spriteEntry !== undefined) {
-            keep(name.slice(OBJECT_PREFIX.length, -SHOP_SUFFIX.length), spriteEntry);
+        const pack = objects.data.readInt32LE(at + OBJECT_PARENT) === packParent ? packKey(name) : null;
+        if (spriteEntry === undefined) {
+            return;
         }
-        // A special slot's sprite is an animation of its frame; the first picture is kept.
-        if (specialSlots.has(name) && spriteEntry !== undefined) {
-            keep(`${SLOT_FRAME_PREFIX}${specialSlotKey(name)}`, spriteEntry);
+        if (name.startsWith(OBJECT_PREFIX) && name.endsWith(SHOP_SUFFIX)) {
+            keep(name.slice(OBJECT_PREFIX.length, -SHOP_SUFFIX.length), spriteEntry, ICON_SIZE);
+        } else if (pack !== null) {
+            // A plate is stretched to fit the name written on it, which needs its frame to
+            // start at the picture's very edge.
+            const frame = frameOf(spriteEntry);
+            if (frame) {
+                cuts.set(`pack:${pack}`, {frame: trimmed(frame), size: FULL_SIZE});
+            }
+        } else if (specialSlots.has(name)) {
+            // A special slot's sprite is an animation of its frame; the first picture is kept.
+            keep(`${SLOT_FRAME_PREFIX}${specialSlotKey(name)}`, spriteEntry, SLOT_FRAME_SIZE);
         }
-    }
+    });
 
     // Each entry of the SPRT chunk starts with a pointer to its name.
     const symbols = new Map(Object.entries(SYMBOL_SPRITES).map(([key, sprite]) => [sprite, key]));
     for (const entry of spriteEntries) {
-        const key = symbols.get(stringAt(strings, sprites.data.readUInt32LE(entry - sprites.start)));
-        if (key !== undefined) {
-            keep(key, entry);
+        const name = stringAt(strings, sprites.data.readUInt32LE(entry - sprites.start));
+        const symbol = symbols.get(name);
+        const perk = PERK_SPRITE.exec(name)?.[1];
+        if (symbol !== undefined) {
+            keep(symbol, entry, ICON_SIZE);
+        } else if (perk !== undefined) {
+            keep(`perk:${perk}`, entry, PERK_SIZE);
         }
     }
-    return frames;
+    return cuts;
 };
 
 // Where each texture page's image data starts and ends. The entry's layout changes between
@@ -349,23 +397,22 @@ const locatePages = (file: number, texturesAt: {size: number; start: number}): {
     }));
 };
 
-// Item, symbol or special slot key -> PNG picture as a data URL. Decoding a page takes a
-// moment, so the work steps aside between pages to let other things run.
+// Key -> PNG picture as a data URL. Decoding a page takes a moment, so the work steps
+// aside between pages to let other things run.
 export const extractIcons = async (dataWinPath: string): Promise<Record<string, string>> => {
     const specialSlots = descendantsOf(readObjects(dataWinPath), SPECIAL_SLOT_PARENT);
     const file = openSync(dataWinPath, 'r');
     try {
         const texturesAt = locateChunks(file).get('TXTR');
-        const byPage = Map.groupBy(readFrames(file, specialSlots), ([, frame]) => frame.page);
+        const byPage = Map.groupBy(readCuts(file, specialSlots), ([, cut]) => cut.frame.page);
         const pages = texturesAt ? locatePages(file, texturesAt) : [];
         const icons: Record<string, string> = {};
 
-        for (const [pageIndex, frames] of byPage) {
+        for (const [pageIndex, cuts] of byPage) {
             const location = pages.at(pageIndex);
             const page = location?.start ? decodePage(readAt(file, location.start, location.end - location.start)) : null;
             if (page) {
-                for (const [key, frame] of frames) {
-                    const size = key.startsWith(SLOT_FRAME_PREFIX) ? SLOT_FRAME_SIZE : ICON_SIZE;
+                for (const [key, {frame, size}] of cuts) {
                     icons[key] = `data:image/png;base64,${encodePng(cutIcon(page, frame, size)).toString('base64')}`;
                 }
             }

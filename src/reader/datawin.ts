@@ -57,8 +57,15 @@ export interface GameObjects {
     parents: number[];
 }
 
-const OBJECT_PARENT = 28;
+export const OBJECT_PARENT = 28;
 const MAX_LINEAGE = 16;
+const PACK_PREFIX = 'obj_type';
+
+// The key a pack goes by everywhere in the app: obj_typeMoon -> moon. Null for an object
+// that is not named like a pack.
+export const packKey = (objectName: string): null | string => (objectName.startsWith(PACK_PREFIX)
+    ? objectName.slice(PACK_PREFIX.length).toLowerCase()
+    : null);
 
 // Each entry of the OBJT chunk starts with a pointer to its name and holds its parent's index.
 export const readObjects = (dataWinPath: string): GameObjects => {

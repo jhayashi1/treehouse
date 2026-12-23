@@ -5,7 +5,7 @@ import type {Region} from './win32';
 
 import {ITEM_COUNTERS, ITEM_STATS} from '../shared/live';
 import {calibrate, resolveRuntimeNames} from './calibrate';
-import {descendantsOf} from './datawin';
+import {descendantsOf, packKey} from './datawin';
 import {KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
 import {heapRegions, pointerBytes, scan} from './scan';
 import {SPECIAL_SLOT_PARENT, specialSlotKey, towerSlot} from './tower';
@@ -72,7 +72,6 @@ const OFFER_NAME = /^obj_(.+)Shop$/;
 const OBJECT_PREFIX = /^obj_/;
 const CHARACTER_PARENT = 'obj_encounterParent';
 const SKILL_PARENT = 'obj_encounterSkillParent';
-const PACK_PREFIX = 'obj_type';
 const OPPONENT = 2;
 
 const describePhase = (inRun: boolean, endScreen: boolean, inCombat: boolean, shopOpen: boolean): Phase => {
@@ -357,9 +356,8 @@ export const attach = (): null | Session => {
         // Packs are stored as references to objects named obj_typeMoon, obj_typeWitch and so on.
         const packs = readArray(read, globals?.get(slot('packs') ?? -1))
             .filter((entry) => entry.kind === KIND.ref && entry.number !== null)
-            .map((entry) => calibration.objectNames.at(entry.number ?? -1) ?? '')
-            .filter((name) => name.startsWith(PACK_PREFIX))
-            .map((name) => name.slice(PACK_PREFIX.length).toLowerCase());
+            .map((entry) => packKey(calibration.objectNames.at(entry.number ?? -1) ?? ''))
+            .filter((key) => key !== null);
         const perk = numberIn(globals, 'perkSelected');
 
         // A change of phase usually spawns objects in fresh memory, so look everywhere next time.
