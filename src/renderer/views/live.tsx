@@ -26,6 +26,7 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/c
 import {storyOfEvent} from '@/lib/encounters';
 import {describeCounter, describeEvent, formatNumber, formatOptional, isOtherCounter, MODE_LABELS, stars} from '@/lib/format';
 import {useLive} from '@/lib/live';
+import {useIcons} from '@/lib/queries';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
 
 import type {HpBar, LiveItem, Phase, ReaderStatus, RunEvent, Sample, ShopOffer} from '../../shared/live';
@@ -386,19 +387,41 @@ const Offers = ({free = false, offers}: OffersProps): JSX.Element => (
     </ul>
 );
 
-// What happened, in words. An encounter says what was on offer when it is hovered or focused.
-const FeedLine = ({event, text}: FeedLineProps): JSX.Element => (event.type === 'encounter'
-    ? (
-        <EncounterTooltip story={storyOfEvent(event)}>
+// What happened, in words. An item's picture stands where its name would be, and an
+// encounter says what was on offer when it is hovered or focused.
+const FeedLine = ({event, text}: FeedLineProps): JSX.Element => {
+    const {data: icons} = useIcons();
+    if (event.type === 'encounter') {
+        return (
+            <EncounterTooltip story={storyOfEvent(event)}>
+                <span
+                    className='rounded-sm underline decoration-muted-foreground decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                    tabIndex={0}
+                >
+                    {text.label}
+                </span>
+            </EncounterTooltip>
+        );
+    }
+    if (text.verb === null || event.item === null || !icons || !(event.item in icons)) {
+        return <span>{text.label}</span>;
+    }
+    const name = event.name ?? event.item;
+    return (
+        <span className='inline-flex items-center gap-1'>
+            {text.verb}
             <span
-                className='rounded-sm underline decoration-muted-foreground decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                tabIndex={0}
+                aria-label={name}
+                className='inline-flex'
+                role='img'
+                title={name}
             >
-                {text.label}
+                <ItemIcon item={event.item} />
             </span>
-        </EncounterTooltip>
-    )
-    : <span>{text.label}</span>);
+            {text.suffix}
+        </span>
+    );
+};
 
 const Feed = ({events}: FeedProps): JSX.Element => {
     if (events.length === 0) {

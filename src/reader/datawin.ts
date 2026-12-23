@@ -68,7 +68,7 @@ export const packKey = (objectName: string): null | string => (objectName.starts
     : null);
 
 // Each entry of the OBJT chunk starts with a pointer to its name and holds its parent's index.
-export const parseObjects = (objects: Chunk, strings: Chunk): GameObjects => {
+const parseObjects = (objects: Chunk, strings: Chunk): GameObjects => {
     const entries = entryPointers(objects).map((entry) => entry - objects.start);
     return {
         names  : entries.map((entry) => stringAt(strings, objects.data.readUInt32LE(entry))),
