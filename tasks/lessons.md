@@ -1,0 +1,47 @@
+# Lessons
+
+## Read the scaffold before choosing a stack
+- **What happened**: I picked pnpm, TypeScript 7 and my own code style, then had to redo the setup when pointed at the scaffold templates.
+- **Rule**: Before installing anything in a new JS/TS project, read the scaffold templates and match their package manager, pinned versions, ESLint config, tsconfig and script names.
+- **Rule**: If the project has a frontend, confirm the UI kit before building. For this project it is shadcn/ui and Magic UI, not the Material UI the scaffold lists.
+
+## Do not launch the app window unasked
+- **What happened**: I launched the Electron app five times in a row to take screenshots while the game was running, and was told "stop launching".
+- **Rule**: Do not open the app (or any window) on this machine without asking first. Check work with tests, lint, type-check and builds. If a visual check is needed, ask, and do it in one launch.
+
+## Electron could not run from the session's scratch folder (the project has since moved)
+- **What happened**: Electron 45 exits at startup here because the folder's permissions carry an app-private entry that Chromium's sandbox cannot read through. `--no-sandbox` does not help.
+- **Rule**: From this folder, point `ELECTRON_OVERRIDE_DIST_PATH` at a copy of `node_modules/electron/dist` kept in a normal folder. In a normal project folder none of this is needed.
+- **Rule**: In an ESM main process, never `await app.whenReady()` at the top level. Electron waits for the module to finish loading before it fires ready, so it deadlocks. Use `app.whenReady().then(...)`.
+
+## The session's scratch folder was virtualized (the project has since moved)
+- **What happened**: pnpm's default linked `node_modules` broke because the session folder under `%APPDATA%` is redirected by Windows app virtualization, so directory junctions point at paths that do not resolve.
+- **Rule**: In this folder use a flat `node_modules` (bun's default, or pnpm `node-linker=hoisted`). Expect long paths: tools without long-path support can fail.
+
+## A catch-all hid a real failure
+- **What happened**: Importing the game's match record ran inside the recorder's transaction and tried to open its own. The error was swallowed by a `try/catch` meant only for records that fail to decode, so a finished live run was silently never joined to its save record. An integration test caught it.
+- **Rule**: Catch only the one failure that is expected, around the one call that can raise it. Never wrap database work in a catch that exists for parsing.
+- **Rule**: Anything that writes to the database gets a test that runs the real SQL (`openDatabase(':memory:')`), not only tests of the pure logic around it.
+
+## Look at the screens without opening a window
+- **What happened**: Type-check, lint and unit tests all passed while your own items showed 0 damage in recorded fights and the Items table ran off the right edge. Both only showed up in pictures of the screens.
+- **Rule**: After changing a screen, run `bun run build` then `bun run shots` and read the pictures in `out/shots`. It renders every screen in a headless browser with data from the real main-process code, and opens no window.
+- **Rule**: When merging readings over time, a field missing from the newer reading keeps its old value. Test with a reading that lacks the field, not only one that has it at zero.
+
+## Rules guessed from one example were mostly wrong
+- **What happened**: The recorder's rules for purchases, rerolls and upgrades were written from a single observed purchase. A real run broke nearly all of them: offers linger or leave differently than assumed, potions never join the tower, upgrades replace the copies with a new item, rerolls can be free, and experience is bought with gold.
+- **Rule**: Before trusting rules about another program's behaviour, record a real session (`bun run capture`), replay it (`bun run replay <file>`), and read the raw changes next to what the rules made of them. Turn each surprise into a test taken from the real readings.
+- **Rule**: When a whole class of readings looks odd at once (offers piling up, a health bar that never moves), suspect the reader before the rules. Here the game keeps destroyed objects in memory and the reader was counting them.
+
+## A value with the right name can be the wrong value
+- **What happened**: `enemy_fake_name` looked like the opponent's name and was recorded for every fight. It was an unused placeholder; the real name sits in the opponent's own record.
+- **Rule**: Check a value against something that should make it change (here, 13 different opponents) before showing it to the user.
+
+## Totals kept only in memory do not survive a restart
+- **What happened**: Gold gained and spent were tallied in the recorder's memory and written as totals, so resuming a run part-way overwrote them with the second half's figures.
+- **Rule**: Report changes since the last save and let the database add them up.
+
+## Parallel helpers need their own folders
+- **What happened**: Several helpers edited one folder at once. They had to be told which files to leave alone, saw each other's half-finished changes as failures, and one build could trip another.
+- **Rule**: Give each parallel piece of work its own git worktree and branch, and merge when it passes its checks.
+- **Rule**: Agree the shared types first, in one commit, before the pieces that depend on them start.
