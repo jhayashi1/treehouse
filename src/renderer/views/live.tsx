@@ -350,7 +350,7 @@ export const Live = (): JSX.Element => {
                                 />
                             </Section>
                             {theirs.length > 0 && (
-                                <Section title={'\'s tower'}>
+                                <Section title={`${sample.enemyName ?? 'Opponent'}'s tower`}>
                                     <Inventory
                                         firstSlot={OPPONENT_FIRST_SLOT}
                                         items={theirs}

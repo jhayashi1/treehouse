@@ -79,13 +79,15 @@ const describePhase = (inRun: boolean, endScreen: boolean, inCombat: boolean, sh
     if (!inRun) {
         return 'menu';
     }
-    if (endScreen) {
-        return 'end';
-    }
     if (inCombat) {
         return 'combat';
     }
-    return shopOpen ? 'shop' : 'between';
+    if (shopOpen) {
+        return 'shop';
+    }
+    // The end-screen flag stays set when the player carries on after the run is decided,
+    // so a fight or an open shop comes first.
+    return endScreen ? 'end' : 'between';
 };
 
 const describeMode = (duos: boolean, endless: boolean, ranked: boolean): RunMode => {
