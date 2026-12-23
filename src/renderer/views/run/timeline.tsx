@@ -177,7 +177,7 @@ const Day = ({fights, onToggle, open, row}: DayProps): JSX.Element => {
     const taken = fights.reduce((sum, fight) => sum + fight.totalDamageEnemy, 0);
     return (
         <li
-            className={cn('scroll-my-4 rounded-lg well', open && 'border-primary/35')}
+            className={cn('scroll-my-4 rounded-lg well', open && 'border-primary/35!')}
             // A link to one day of a run lands on that day.
             ref={open
                 ? (element): void => {
