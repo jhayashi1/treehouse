@@ -28,7 +28,8 @@ The app was also launched once for real: see "Run for real".
 - [x] Items: damage and triggers per fight, pick rate, average day bought, mode filter
 - [x] Insights: perk, pack, encounter win rates
 - [x] Settings: live capture switch, file locations, copy diagnostics
-- [ ] Filters by date, game version, perk and pack (only the mode filter exists)
+- [x] Filters by mode, perk, pack and encounter, kept between screens
+- [ ] Filters by date and game version
 
 ## Phase 5: polish
 - [x] Item icons from `data.win` (296 icons, cached per game version)
@@ -37,7 +38,9 @@ The app was also launched once for real: see "Run for real".
 - [x] Inventory view: the build as the game's 2x3 tower grid, with the pouch
 - [x] The game's own symbols for lives, trophies, day and gold
 - [x] Encounters recorded as they happen (character met, skills offered, skill taken)
-- [ ] Perk pictures, pack names in the game's lettering, encounter tooltips
+- [x] Perk pictures, pack names in the game's lettering, encounter tooltips
+- [x] Redesign: new look on every screen, and Live staged like the game (`design/`)
+- [ ] See the staged Live page during a real run: the shop, a chest, an encounter, a fight
 - [ ] Tray icon
 
 ## Phase 6: releases
