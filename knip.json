@@ -1,0 +1,11 @@
+{
+    "$schema": "https://unpkg.com/knip@latest/schema.json",
+    "entry": [
+        "src/renderer/main.tsx",
+        "scripts/*.{ts,mjs}"
+    ],
+    "project": ["src/**/*.{ts,tsx}", "scripts/**/*.{ts,mjs}"],
+    "ignore": ["src/renderer/components/ui/**"],
+    "ignoreDependencies": ["shadcn", "tw-animate-css", "@fontsource-variable/geist", "tailwindcss"],
+    "ignoreExportsUsedInFile": {"interface": true, "type": true}
+}
