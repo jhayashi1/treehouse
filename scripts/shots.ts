@@ -1,15 +1,21 @@
+import type {Page} from 'playwright-core';
+
 // Saves a picture of every screen without opening a window. The built screens are loaded
 // in a headless browser and fed by the real main-process code: the save file is imported
 // into a throwaway in-memory database, and a short scripted run is recorded on top so the
 // screens that need a live recording have one. Nothing is written to your real stats.
+// Each picture is taken at the window's usual width and again, under out/shots/narrow, at
+// the narrowest the window goes; anything that runs off the side is reported.
 //   bun run build && bun run shots        pictures land in out/shots
+//   bun run shots --only=04               only the pictures whose names start with 04
 import {existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
 import {chromium} from 'playwright-core';
 
+import type {Handlers} from '../src/main/ipc';
 import type {EncounterCharacter, EncounterSkill, LiveItem, Sample, ShopOffer, SpecialSlot} from '../src/shared/live';
-import type {Api, AppStatus, Insights, ItemStat, LiveState, RunDetail, RunSummary} from '../src/shared/types';
+import type {Api, LiveState} from '../src/shared/types';
 
 import {loadCatalog} from '../src/main/catalog';
 import {openDatabase} from '../src/main/db';
@@ -18,30 +24,22 @@ import {extractIcons} from '../src/main/icons';
 import {createRecorder} from '../src/main/recorder';
 import {importSave} from '../src/main/save/watcher';
 import {insights, itemStats, namedPacks, runDetail, toSummary} from '../src/main/views';
-
-interface Payload {
-    icons    : Record<string, string>;
-    insights : Insights;
-    itemStats: ItemStat[];
-    live     : LiveState;
-    runs     : RunSummary[];
-    runsById : Record<number, null | RunDetail>;
-    status   : AppStatus;
-}
+import {API_METHODS} from '../src/shared/types';
 
 interface Shot {
     height?: number;
     live?  : LiveState;
     name   : string;
-    // Text of a button to press before the picture is taken.
-    press? : string;
     route  : string;
+    // What to do on the page before the picture is taken.
+    steps? : (page: Page) => Promise<void>;
 }
 
 const RENDERER = join(import.meta.dirname, '..', 'out', 'renderer');
 const OUTPUT = join(import.meta.dirname, '..', 'out', 'shots');
 const VERSION = '0.6.5.2';
-const SIZE = {height: 820, width: 1304};
+const HEIGHT = 820;
+const WIDTHS = [{folder: '', width: 1304}, {folder: 'narrow', width: 1024}];
 
 const MIME: Record<string, string> = {
     '.css'  : 'text/css',
@@ -65,21 +63,40 @@ const NAMES: Record<string, string> = {
     wildfire    : 'Wildfire',
 };
 
+const RARITIES: Record<string, string> = {
+    bloodPact   : 'Epic',
+    crescentshot: 'Rare',
+    crystalFlare: 'Epic',
+    huntersTome : 'Rare',
+    nobleSpear  : 'Rare',
+    petalStaff  : 'Epic',
+    poisonDagger: 'Rare',
+    runicShield : 'Legendary',
+    wildfire    : 'Rare',
+};
+
+const STATS: Record<string, Record<string, number>> = {
+    huntersTome : {cooldown: 6},
+    nobleSpear  : {cooldown: 3.1, crit: 15, damage: 26},
+    petalStaff  : {cooldown: 2.4, damage: 18, poison: 4},
+    sturdyShield: {cooldown: 2.8, shield: 24},
+};
+
 const item = (id: number, key: string, slot: number, overrides: Partial<LiveItem> = {}): LiveItem => ({
     counters: {},
     id,
     item    : key,
     name    : NAMES[key],
     price   : 30,
-    rarity  : 'Common',
+    rarity  : RARITIES[key] ?? 'Common',
     slot,
     stars   : 0,
-    stats   : {},
+    stats   : STATS[key] ?? {},
     team    : 1,
     ...overrides,
 });
 
-const offer = (id: number, key: string, price: number, sale = 0): ShopOffer => ({id, item: key, name: NAMES[key], price, rarity: 'Common', sale});
+const offer = (id: number, key: string, price: number, sale = 0): ShopOffer => ({id, item: key, name: NAMES[key], price, rarity: RARITIES[key] ?? 'Common', sale});
 
 const staff = item(100, 'petalStaff', 1);
 const shield = item(101, 'sturdyShield', 2);
@@ -136,7 +153,7 @@ const fighting = (sample: Partial<Sample>, mine: LiveItem[], dealt: number, take
     enemyName: opponent,
     items    : [
         ...mine.map((owned, index) => (owned.slot > 0
-            ? {...owned, counters: {damageLog: Math.round(dealt / (index + 1.5)), poisonLog: index === 0 ? Math.round(dealt / 9) : 0, triggersLog: Math.round(dealt / 40)}}
+            ? {...owned, counters: {damageLog: Math.round(dealt / (index + 1.5)), poisonLog: index === 0 ? Math.round(dealt / 9) : 0, shieldLog: owned.item === 'sturdyShield' ? Math.round(taken * 0.6) : 0, triggersLog: Math.round(dealt / 40)}}
             : owned)),
         {...dagger, counters: {damageLog: Math.round(taken * 0.7), poisonLog: Math.round(taken / 12), triggersLog: Math.round(taken / 30)}},
         {...whip, counters: {bleedLog: Math.round(taken / 20), damageLog: Math.round(taken * 0.3), triggersLog: Math.round(taken / 45)}},
@@ -150,6 +167,7 @@ const fighting = (sample: Partial<Sample>, mine: LiveItem[], dealt: number, take
 const firstShop = [offer(1, 'petalStaff', 35), offer(2, 'sturdyShield', 15), offer(3, 'wildfire', 20)];
 const secondShop = [offer(4, 'brewToday', 35), offer(5, 'crystalFlare', 30), offer(6, 'runicShield', 25)];
 const rerolledShop = [offer(7, 'crescentshot', 25), offer(8, 'nobleSpear', 25, 1), offer(9, 'bloodPact', 35)];
+const chest = [offer(20, 'runicShield', 0), offer(21, 'huntersTome', 0), offer(22, 'bloodPact', 0)];
 const thirdShop = [offer(10, 'wildfire', 20), offer(11, 'crystalFlare', 30), offer(12, 'brewToday', 35)];
 
 const day1 = {day: 1, gold: 10, items: [staff, shield], phase: 'between'} satisfies Partial<Sample>;
@@ -190,13 +208,16 @@ const SCRIPT: [number, Partial<Sample>][] = [
     [105, day3Start],
     [106, {...day3Start, encounter: {characters: [vlado, lyra, celestia], skills: []}}],
     [107, {...day3Start, encounter: {characters: [lyra, celestia], skills: vladoSkills}}],
+    [107.5, {...day3Start, rewards: chest}],
     [108, {...day3, items: [staff, shield, blade, tome], phase: 'between'}],
     [112, {...day3, phase: 'between'}],
     [116, {...day3, offers: thirdShop}],
 ];
 
 // Given a database file, the pictures show what is in it, and nothing is added to it.
-const [databaseFile] = process.argv.slice(2) as (string | undefined)[];
+const args = process.argv.slice(2);
+const databaseFile = args.find((arg) => !arg.startsWith('--')) as string | undefined;
+const only = args.find((arg) => arg.startsWith('--only='))?.slice('--only='.length) ?? '';
 const db = openDatabase(databaseFile ?? ':memory:');
 const observedNames = db.itemNames();
 const gameDir = findGameDir();
@@ -212,14 +233,14 @@ if (databaseFile === undefined) {
     }
 }
 
-const catalog = loadCatalog(gameDir, observedNames);
+const catalog = loadCatalog(gameDir, observedNames, db.itemRarities());
+const icons = gameDir ? await extractIcons(join(gameDir, 'data.win')) : {};
 const runs = db.listRuns({}).map((stored) => toSummary(catalog, stored));
 const liveRunId = databaseFile === undefined
     ? recorder.runId()
     : runs.find((run) => run.source !== 'save' && run.complete)?.id ?? null;
 const saveRun = runs.find((run) => run.source === 'save');
 const lastSample = samples[samples.length - 1];
-const midFight = samples[14];
 const status = {detail: 'Reading the running game', gameDir, state: 'attached', version: VERSION} as const;
 const live: LiveState = {
     enabled: true,
@@ -231,73 +252,93 @@ const live: LiveState = {
     status,
 };
 
-const payload: Payload = {
-    icons    : gameDir ? await extractIcons(join(gameDir, 'data.win')) : {},
-    insights : insights(db, catalog, {}),
-    itemStats: itemStats(db, catalog, {}),
-    live,
-    runs,
-    runsById : Object.fromEntries(runs.map((run) => [run.id, runDetail(db, catalog, run.id)])),
-    status   : {
+// The live state at the first reading of the script that fits.
+const liveAt = (fits: (sample: Sample) => boolean): LiveState => ({...live, sample: samples.find(fits) ?? lastSample});
+
+const press = (name: string, role: 'button' | 'radio' | 'tab' = 'button') => async (page: Page): Promise<void> => {
+    await page.getByRole(role, {name}).first().click();
+};
+
+const runRoute = `/runs/${String(liveRunId)}`;
+
+const SHOTS: Shot[] = databaseFile === undefined ? [
+    {name: '01-live-shop', route: '/live'},
+    {live: liveAt((sample) => sample.phase === 'combat' && sample.day === 2), name: '02-live-fight', route: '/live'},
+    {live: liveAt((sample) => sample.phase === 'combat' && sample.day === 2), name: '02-live-fight-theirs', route: '/live', steps: press('Maelle', 'radio')},
+    {live: liveAt((sample) => sample.encounter.characters.length > 0), name: '03-live-visitors', route: '/live'},
+    {live: liveAt((sample) => sample.encounter.skills.length > 0), name: '03-live-encounter', route: '/live'},
+    {live: liveAt((sample) => sample.rewards.length > 0), name: '03-live-chest', route: '/live'},
+    {live: {...live, runId: null, sample: null, status: {...status, detail: 'Waiting for Oaken Tower to start', state: 'waiting'}}, name: '03-live-waiting', route: '/live'},
+    {live: {...live, enabled: false, runId: null, sample: null, status: {...status, detail: 'Live capture is turned off', state: 'off', version: null}}, name: '03-live-off', route: '/live'},
+    {name: '04-runs', route: '/runs'},
+    {name: '04-runs-filtered', route: '/runs?result=win&source=save&search=dream'},
+    {name: '04-runs-no-match', route: '/runs?search=nothing%20like%20this'},
+    {height: 1500, name: '05-run-recorded', route: `${runRoute}?day=2`},
+    {height: 1500, name: '05-run-shield', route: runRoute, steps: press('Shield', 'radio')},
+    {height: 1500, name: '05-run-triggers', route: runRoute, steps: press('Triggers', 'radio')},
+    {name: '06-run-from-save', route: `/runs/${String(saveRun?.id ?? 0)}`},
+    {name: '07-items', route: '/items'},
+    {name: '07-items-build', route: '/items', steps: press('Build', 'radio')},
+    {name: '07-items-combat', route: '/items', steps: press('Combat', 'radio')},
+    {name: '07-items-drawer', route: '/items?item=dreamCatcher'},
+    {name: '08-insights-perks', route: '/insights'},
+    {name: '08-insights-packs', route: '/insights', steps: press('Packs', 'tab')},
+    {name: '08-insights-encounters', route: '/insights', steps: press('Encounters', 'tab')},
+    {name: '09-settings', route: '/settings'},
+    {height: 1100, name: '09-settings-diagnostics', route: '/settings', steps: press('Show the details')},
+    {name: '10-sidebar-collapsed', route: '/runs', steps: press('Toggle Sidebar')},
+] : [
+    {name: 'real-runs', route: '/runs'},
+    {height: 2700, name: 'real-run', route: `${runRoute}?day=2`},
+    {name: 'real-items', route: '/items'},
+    {name: 'real-insights', route: '/insights'},
+];
+
+const nothing = (): void => undefined;
+
+// The same answers the app gives, apart from the ones that would act on this computer.
+const handlersFor = (shot: Shot): Handlers => ({
+    checkForUpdates: nothing,
+    icons          : () => icons,
+    insights       : (filter) => insights(db, catalog, filter),
+    installUpdate  : nothing,
+    itemStats      : (filter) => itemStats(db, catalog, filter),
+    live           : () => shot.live ?? live,
+    openPath       : nothing,
+    run            : (runId) => runDetail(db, catalog, runId),
+    runs           : (filter) => db.listRuns(filter).map((stored) => toSummary(catalog, stored)),
+    setLiveCapture : nothing,
+    status         : () => ({
         databasePath: join('C:', 'Users', 'you', 'AppData', 'Roaming', 'oaken-tracker', 'tracker.db'),
         gameDir,
         lastImport  : Date.now(),
         runs        : db.countRuns(),
         saveFound   : existsSync(saveFile),
         savePath    : saveFile,
-    },
-};
-
-const SHOTS: Shot[] = databaseFile === undefined ? [
-    {name: '01-live-shop', route: '/live'},
-    {height: 1400, live: {...payload.live, sample: midFight}, name: '02-live-fight', route: '/live'},
-    {live: {...payload.live, runId: null, sample: null, status: {...status, detail: 'Waiting for Oaken Tower to start', state: 'waiting'}}, name: '03-live-waiting', route: '/live'},
-    {name: '04-runs', route: '/runs'},
-    {height: 1900, name: '05-run-recorded', press: 'Show the items in this fight', route: `/runs/${String(liveRunId)}`},
-    {name: '06-run-from-save', route: `/runs/${String(saveRun?.id ?? 0)}`},
-    {name: '07-items', route: '/items'},
-    {name: '08-insights', route: '/insights'},
-    {name: '09-settings', route: '/settings'},
-] : [
-    {name: 'real-runs', route: '/runs'},
-    {height: 2700, name: 'real-run', press: 'Show the items in this fight', route: `/runs/${String(liveRunId)}`},
-    {name: 'real-items', route: '/items'},
-    {name: 'real-insights', route: '/insights'},
-];
+    }),
+    updates: () => ({
+        currentVersion: '0.0.1',
+        detail        : 'Version 0.0.2 has been downloaded. Restart to install it.',
+        newVersion    : '0.0.2',
+        status        : 'ready',
+    }),
+});
 
 // Runs inside the page before the app starts, in place of the Electron preload.
-const install = (data: Payload): void => {
-    const api: Api = {
-        checkForUpdates: async () => {
-            await Promise.resolve();
-        },
-        icons        : async () => await Promise.resolve(data.icons),
-        insights     : async () => await Promise.resolve(data.insights),
-        installUpdate: async () => {
-            await Promise.resolve();
-        },
-        itemStats: async () => await Promise.resolve(data.itemStats),
-        live     : async () => await Promise.resolve(data.live),
-        openPath : async () => {
-            await Promise.resolve();
-        },
-        run           : async (runId) => await Promise.resolve(data.runsById[runId] ?? null),
-        runs          : async (filter) => await Promise.resolve(data.runs.filter((run) => !filter.mode || run.mode === filter.mode)),
-        setLiveCapture: async () => {
-            await Promise.resolve();
-        },
-        status : async () => await Promise.resolve(data.status),
-        updates: async () => await Promise.resolve({
-            currentVersion: '0.0.1',
-            detail        : 'Version 0.0.2 has been downloaded. Restart to install it.',
-            newVersion    : '0.0.2',
-            status        : 'ready',
-        }),
-    };
-    window.api = api;
+const install = (methods: readonly (keyof Api)[]): void => {
+    const {ask} = window as unknown as {ask: (method: string, args: unknown[]) => Promise<unknown>};
+    window.api = Object.fromEntries(methods.map((method) => [
+        method,
+        async (...args: unknown[]): Promise<unknown> => await ask(method, args),
+    ])) as unknown as Api;
     const listen = (): (() => void) => () => undefined;
     window.events = {onDataChanged: listen, onLive: listen};
 };
+
+// Runs inside the page: what is wider than the space it has, scrolling areas included.
+const findOverflow = (): string[] => [...document.querySelectorAll('main, main *')]
+    .filter((element) => element.scrollWidth > element.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(element).overflowX))
+    .map((element) => `${element.getAttribute('data-slot') ?? element.className.slice(0, 40)} needs ${String(element.scrollWidth)} of ${String(element.clientWidth)}`);
 
 const server = createServer((request, response) => {
     // The browser asks for an icon the app does not have.
@@ -318,41 +359,46 @@ await new Promise<void>((resolve) => {
 const address = server.address();
 const port = typeof address === 'object' && address ? address.port : 0;
 
-mkdirSync(OUTPUT, {recursive: true});
 const browser = await chromium.launch({channel: 'msedge', headless: true});
 const problems: string[] = [];
 
-const shoot = async (shot: Shot): Promise<void> => {
-    const page = await browser.newPage({viewport: {...SIZE, height: shot.height ?? SIZE.height}});
-    page.on('pageerror', (error) => problems.push(`${shot.name}: ${error.message}`));
+const shoot = async (shot: Shot, folder: string, width: number): Promise<void> => {
+    const name = join(folder, shot.name);
+    const page = await browser.newPage({viewport: {height: shot.height ?? HEIGHT, width}});
+    page.on('pageerror', (error) => problems.push(`${name}: ${error.message}`));
     page.on('console', (message) => {
         if (message.type() === 'error') {
-            problems.push(`${shot.name}: ${message.text()}`);
+            problems.push(`${name}: ${message.text()}`);
         }
     });
+    const handlers = handlersFor(shot) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    await page.exposeFunction('ask', (method: string, args: unknown[]) => handlers[method](...args));
     // tsx wraps functions in a __name() helper that does not exist inside the page.
     await page.addInitScript('globalThis.__name = (value) => value;');
-    await page.addInitScript(install, {...payload, live: shot.live ?? payload.live});
+    await page.addInitScript(install, API_METHODS);
     await page.goto(`http://127.0.0.1:${String(port)}/index.html#${shot.route}`);
     const rendered = await page.waitForSelector('h1', {timeout: 10_000}).then(() => true, () => false);
-    if (rendered && shot.press) {
-        await page.getByRole('button', {name: shot.press}).first().click();
+    if (rendered) {
+        await shot.steps?.(page);
     }
     // Entrance animations and counting numbers settle within this.
     await page.waitForTimeout(900);
-    await page.screenshot({path: join(OUTPUT, `${shot.name}.png`)});
+    await page.screenshot({path: join(OUTPUT, `${name}.png`)});
     if (rendered) {
-        console.log(`${shot.name}: "${await page.locator('h1').innerText()}"`);
+        const overflow = await page.evaluate(findOverflow);
+        console.log([`${name}: "${await page.locator('h1').innerText()}"`, ...overflow].join('\n    '));
     } else {
-        problems.push(`${shot.name}: the screen did not render`);
+        problems.push(`${name}: the screen did not render`);
     }
     await page.close();
 };
 
-await SHOTS.reduce(async (previous, shot) => {
-    await previous;
-    await shoot(shot);
-}, Promise.resolve());
+for (const {folder, width} of WIDTHS) {
+    mkdirSync(join(OUTPUT, folder), {recursive: true});
+    for (const shot of SHOTS.filter(({name}) => name.startsWith(only))) {
+        await shoot(shot, folder, width);
+    }
+}
 
 await browser.close();
 server.close();
