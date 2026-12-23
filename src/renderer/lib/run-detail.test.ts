@@ -1,8 +1,9 @@
 import {describe, expect, it} from 'vitest';
 
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
+import type {Lens} from './run-detail';
 
-import {dayRows, goldSeries, itemTotals} from './run-detail';
+import {dayRows, goldSeries, itemTotals, rankItems} from './run-detail';
 
 const event = (day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
     day,
@@ -70,7 +71,7 @@ describe('dayRows', () => {
 });
 
 describe('itemTotals', () => {
-    it('adds up the player\'s tower items across fights, most damage first', () => {
+    it('adds up the player\'s tower items across fights', () => {
         const totals = itemTotals([
             fight(1, 'win', [
                 fightItem('wasps', {damageLog: 100, triggersLog: 4}),
@@ -78,11 +79,25 @@ describe('itemTotals', () => {
                 fightItem('poisonDagger', {damageLog: 999}, {team: 2}),
                 fightItem('goblet', {damageLog: 5}, {slot: -2}),
             ]),
-            fight(2, 'win', [fightItem('wasps', {damageLog: 250, triggersLog: 6}), fightItem('wasps', {damageLog: 50})]),
+            fight(2, 'win', [fightItem('wasps', {damageLog: 250, triggersLog: 6}), fightItem('wasps', {damageLog: 50}, {stars: 1})]),
         ]);
 
         expect(totals.map((total) => total.item)).toEqual(['wasps', 'airBlast']);
-        expect(totals[0]).toMatchObject({counters: {damageLog: 400, triggersLog: 10}, fights: 2});
+        expect(totals[0]).toMatchObject({counters: {damageLog: 400, triggersLog: 10}, fights: 2, stars: 1});
+    });
+});
+
+describe('rankItems', () => {
+    it('ranks by what the lens looks at, so an item that only shields can come first', () => {
+        const totals = itemTotals([fight(1, 'win', [
+            fightItem('wasps', {damageLog: 100, shieldLog: 5, triggersLog: 4}),
+            fightItem('stormguard', {healLog: 20, shieldLog: 300, triggersLog: 9}),
+        ])]);
+        const ranked = (lens: Lens): [string, number][] => rankItems(totals, lens).map((total) => [total.item, total.value]);
+
+        expect(ranked('damage')).toEqual([['wasps', 100], ['stormguard', 0]]);
+        expect(ranked('shield')).toEqual([['stormguard', 320], ['wasps', 5]]);
+        expect(ranked('triggers')).toEqual([['stormguard', 9], ['wasps', 4]]);
     });
 });
 
@@ -96,5 +111,6 @@ describe('goldSeries', () => {
 
         expect(series.points.map((point) => point.index)).toEqual([0, 1, 2]);
         expect(series.dayStarts).toEqual([0, 2]);
+        expect(series.peak).toMatchObject({day: 2, gold: 30});
     });
 });

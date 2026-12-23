@@ -355,7 +355,7 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '04-runs-filtered', route: '/runs?result=win&source=save&search=dream'},
     {name: '04-runs-no-match', route: '/runs?search=nothing%20like%20this'},
     {height: 1500, name: '05-run-recorded', route: `${runRoute}?day=2`},
-    {height: 1500, name: '05-run-shield', route: runRoute, steps: press('Shield', 'radio')},
+    {height: 1500, name: '05-run-shield', route: runRoute, steps: press('Shield and healing', 'radio')},
     {height: 1500, name: '05-run-triggers', route: runRoute, steps: press('Triggers', 'radio')},
     {name: '06-run-from-save', route: `/runs/${String(saveRun?.id ?? 0)}`},
     {name: '07-items', route: '/items'},

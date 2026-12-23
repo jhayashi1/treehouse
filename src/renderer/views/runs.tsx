@@ -128,7 +128,7 @@ const Totals = ({runs}: RunsProps): JSX.Element => {
             />
             <StatTile
                 glow
-                hint='Won without losing a life'
+                hint='Won with all 10 lives left'
                 icon={<StatIcon stat='lives' />}
                 label='Flawless wins'
                 value={<NumberTicker value={flawless} />}

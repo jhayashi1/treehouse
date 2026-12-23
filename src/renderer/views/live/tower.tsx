@@ -1,6 +1,5 @@
 import type {JSX, ReactNode} from 'react';
 
-import {SlotDetails} from '@/components/inventory';
 import {ItemDetails} from '@/components/item-details';
 import {ItemIcon} from '@/components/item-icon';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
@@ -56,7 +55,12 @@ const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const Details = ({item, special}: Pick<CellProps, 'item' | 'special'>): JSX.Element => (
     <div className='flex flex-col gap-2'>
         {item && <ItemDetails {...item} />}
-        {special && <SlotDetails slot={special} />}
+        {special && (
+            <div className={cn(item && 'border-t border-border pt-2')}>
+                <p className='font-medium'>{special.name}</p>
+                {special.text !== null && <p className='text-muted-foreground'>{special.text}</p>}
+            </div>
+        )}
     </div>
 );
 

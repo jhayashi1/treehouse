@@ -1,0 +1,220 @@
+import type {JSX} from 'react';
+
+import {Link, useParams} from '@tanstack/react-router';
+import {ArrowLeft, HeartPulse, Info, SearchX} from 'lucide-react';
+
+import {Page} from '@/components/page';
+import {Pill} from '@/components/pill';
+import {ResultBadge} from '@/components/result-badge';
+import {StatIcon} from '@/components/stat-icon';
+import {StatTile} from '@/components/stat-tile';
+import {EmptyState, ErrorState} from '@/components/state';
+import {Button} from '@/components/ui/button';
+import {Skeleton} from '@/components/ui/skeleton';
+import {keepFilters} from '@/lib/filters';
+import {formatDate, formatNumber, formatOptional, MODE_LABELS, percent, plural, runResult} from '@/lib/format';
+import {useRun} from '@/lib/queries';
+
+import type {FightRecord, RunEvent} from '../../../shared/live';
+import type {RunSummary} from '../../../shared/types';
+
+import {WIN_TROPHIES} from '../../../shared/types';
+import {Build} from './build';
+import {Contribution} from './contribution';
+import {Gold} from './gold';
+import {Timeline} from './timeline';
+
+interface FactsProps {
+    fights : FightRecord[];
+    rerolls: number;
+    run    : RunSummary;
+}
+
+const countRerolls = (events: RunEvent[]): number => events.filter((event) => event.type === 'reroll').length;
+
+const BackLink = (): JSX.Element => (
+    <Button
+        asChild
+        variant='secondary'
+    >
+        <Link
+            search={keepFilters}
+            to='/runs'
+        >
+            <ArrowLeft />
+            All runs
+        </Link>
+    </Button>
+);
+
+const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
+    const won = fights.filter((fight) => fight.result === 'win').length;
+    const lost = fights.filter((fight) => fight.result === 'loss').length;
+    const recorded = run.source !== 'save';
+    return (
+        <div className='grid grid-cols-3 gap-3 xl:grid-cols-6'>
+            <StatTile
+                accent='var(--gold)'
+                hint={run.ratingBefore !== null && run.ratingAfter !== null
+                    ? `Rating ${formatNumber(run.ratingBefore)} to ${formatNumber(run.ratingAfter)}`
+                    : undefined}
+                icon={<StatIcon stat='trophies' />}
+                label='Trophies'
+                progress={percent(run.trophies ?? 0, WIN_TROPHIES)}
+                value={`${formatOptional(run.trophies)} / ${String(WIN_TROPHIES)}`}
+            />
+            <StatTile
+                icon={<StatIcon stat='lives' />}
+                label='Lives left'
+                value={formatOptional(run.lives)}
+            />
+            <StatTile
+                hint={fights.length > 0 ? `${plural(won, 'fight')} won, ${String(lost)} lost` : undefined}
+                icon={<StatIcon stat='day' />}
+                label='Last day'
+                value={formatOptional(run.finalDay)}
+            />
+            <StatTile
+                icon={<StatIcon stat='level' />}
+                label='Level'
+                value={formatOptional(run.level)}
+            />
+            <StatTile
+                icon={<HeartPulse className='text-success' />}
+                label='Max health'
+                value={formatOptional(run.maxHp)}
+            />
+            {recorded
+                ? (
+                    <StatTile
+                        hint={`${formatOptional(run.goldSpent)} spent, ${plural(rerolls, 'reroll')}`}
+                        icon={<StatIcon stat='gold' />}
+                        label='Gold gained'
+                        value={formatOptional(run.goldGained)}
+                    />
+                )
+                : (
+                    <StatTile
+                        hint='Gold each day'
+                        icon={<StatIcon stat='income' />}
+                        label='Income'
+                        value={formatOptional(run.income)}
+                    />
+                )}
+        </div>
+    );
+};
+
+const SaveOnly = (): JSX.Element => (
+    <p className='flex items-center gap-2.5 rounded-xl px-4 py-3 text-xs text-muted-foreground surface'>
+        <Info className='size-4 shrink-0 text-chart-1' />
+        <span>
+            {'This run was read from the save file, which keeps only how it ended. Runs you play while the tracker is open also get their gold, fights and purchases. '}
+            <Link
+                className='rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring'
+                search={keepFilters}
+                to='/live'
+            >
+                Go to Live
+            </Link>
+        </span>
+    </p>
+);
+
+export const RunDetail = (): JSX.Element => {
+    const {runId} = useParams({from: '/runs/$runId'});
+    const detail = useRun(Number(runId));
+
+    if (detail.isPending) {
+        return (
+            <Page
+                actions={<BackLink />}
+                subtitle='Loading this run'
+                title='Run'
+            >
+                <Skeleton className='h-96 rounded-xl' />
+            </Page>
+        );
+    }
+
+    if (detail.isError) {
+        return (
+            <Page
+                actions={<BackLink />}
+                subtitle='One run in detail'
+                title='Run'
+            >
+                <ErrorState
+                    message={detail.error.message}
+                    onRetry={() => void detail.refetch()}
+                />
+            </Page>
+        );
+    }
+
+    if (!detail.data) {
+        return (
+            <Page
+                actions={<BackLink />}
+                subtitle='One run in detail'
+                title='Run'
+            >
+                <EmptyState
+                    description="This run is no longer on record. It may have been joined with the game's own record of the same run."
+                    icon={SearchX}
+                    title='Run not found'
+                />
+            </Page>
+        );
+    }
+
+    const {events, fights, gold, run} = detail.data;
+    const recorded = run.source !== 'save';
+    const rerolls = countRerolls(events);
+    const build = (
+        <Build
+            events={events}
+            run={run}
+        />
+    );
+    return (
+        <Page
+            actions={<BackLink />}
+            before={<ResultBadge result={runResult(run)} />}
+            subtitle={recorded ? 'Recorded live, day by day' : 'From the game\'s save file'}
+            tags={run.mode !== 'unknown' && <Pill tone='muted'>{MODE_LABELS[run.mode]}</Pill>}
+            title={`Run on ${formatDate(run.playedOn)}`}
+        >
+            <div className='flex flex-col gap-4'>
+                <RunFacts
+                    fights={fights}
+                    rerolls={rerolls}
+                    run={run}
+                />
+                {!recorded && (
+                    <>
+                        <SaveOnly />
+                        {build}
+                    </>
+                )}
+                {recorded && (
+                    <>
+                        <div className='grid grid-cols-[2fr_3fr] gap-4'>
+                            {build}
+                            <Gold
+                                firstDay={run.firstDay}
+                                gold={gold}
+                                rerolls={rerolls}
+                            />
+                        </div>
+                        {fights.length > 0 && <Contribution fights={fights} />}
+                        <Timeline
+                            events={events}
+                            fights={fights}
+                        />
+                    </>
+                )}
+            </div>
+        </Page>
+    );
+};

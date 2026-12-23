@@ -1,4 +1,4 @@
-import type {JSX} from 'react';
+import type {JSX, ReactNode} from 'react';
 
 import type {Stat} from '@/lib/symbols';
 
@@ -10,6 +10,12 @@ interface CounterChipsProps {
     className?: string;
     // The game's combat-log counters for one item, e.g. poisonLog.
     counters  : Record<string, number>;
+}
+
+interface GoldProps {
+    // The amount, already written the way it should read.
+    children  : ReactNode;
+    className?: string;
 }
 
 interface StatFigureProps {
@@ -35,6 +41,14 @@ const StatFigure = ({label, stat, suffix, value}: StatFigureProps): JSX.Element 
             : label}
         <span className='tabular-nums'>{formatNumber(value)}</span>
         {suffix}
+    </span>
+);
+
+// An amount of gold, followed by the game's coin.
+export const Gold = ({children, className}: GoldProps): JSX.Element => (
+    <span className={cn('inline-flex shrink-0 items-center gap-1 tabular-nums', className)}>
+        {children}
+        <StatIcon stat='gold' />
     </span>
 );
 

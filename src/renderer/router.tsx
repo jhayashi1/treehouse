@@ -5,7 +5,7 @@ import {readFilters} from '@/lib/filters';
 import {Insights} from '@/views/insights';
 import {Items} from '@/views/items';
 import {Live} from '@/views/live';
-import {RunDetail} from '@/views/run-detail';
+import {RunDetail} from '@/views/run';
 import {Runs} from '@/views/runs';
 import {Settings} from '@/views/settings';
 

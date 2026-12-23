@@ -150,7 +150,7 @@ export const DamagePanel = ({items, title, total}: DamagePanelProps): JSX.Elemen
             title={title}
         >
             <Table className='table-fixed'>
-                <TableHeader className='[&_button]:mx-0 [&_button]:min-h-6 [&_button]:px-1 [&_button]:text-xs [&_tr]:border-0'>
+                <TableHeader className='[&_button]:mx-0 [&_button]:min-h-6 [&_tr:first-child_button]:px-1 [&_button]:text-xs [&_tr]:border-0'>
                     <TableRow className='hover:bg-transparent'>
                         <SortHeader
                             className='h-7 p-0 pl-9.5'
@@ -189,7 +189,7 @@ export const DamagePanel = ({items, title, total}: DamagePanelProps): JSX.Elemen
                                 <span className='sr-only text-xs font-normal @min-[56rem]:not-sr-only @min-[56rem]:mr-1'>Effects</span>
                                 {others.map((counter) => (
                                     <SortButton
-                                        className='gap-0.5'
+                                        className='gap-0.5 px-0.5 @min-[56rem]:px-1'
                                         column={counter.name}
                                         key={counter.name}
                                         onSort={onSort}

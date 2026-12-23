@@ -16,6 +16,8 @@ export interface DayRow {
 export interface GoldSeries {
     // Where each day begins on the x axis.
     dayStarts: number[];
+    // The most gold held at once, or null for a run with no readings.
+    peak     : GoldSeriesPoint | null;
     points   : GoldSeriesPoint[];
 }
 
@@ -30,7 +32,12 @@ export interface ItemTotal {
     fights  : number;
     item    : string;
     name    : string;
+    // The most stars it had in any of the fights.
+    stars   : number;
 }
+
+// What the items are compared by.
+export type Lens = 'damage' | 'shield' | 'triggers';
 
 const PLAYER = 1;
 
@@ -58,7 +65,8 @@ export const itemTotals = (fights: FightRecord[]): ItemTotal[] => {
     for (const fight of fights) {
         const seen = new Set<string>();
         for (const item of fight.items.filter((entry) => entry.team === PLAYER && entry.slot > 0)) {
-            const total = totals.get(item.item) ?? {counters: {}, fights: 0, item: item.item, name: item.name};
+            const total = totals.get(item.item) ?? {counters: {}, fights: 0, item: item.item, name: item.name, stars: 0};
+            total.stars = Math.max(total.stars, item.stars);
             for (const [name, value] of Object.entries(item.counters)) {
                 total.counters[name] = (total.counters[name] ?? 0) + value;
             }
@@ -70,12 +78,24 @@ export const itemTotals = (fights: FightRecord[]): ItemTotal[] => {
             totals.set(item.item, total);
         }
     }
-    return [...totals.values()].sort((a, b) => (b.counters.damageLog ?? 0) - (a.counters.damageLog ?? 0));
+    return [...totals.values()];
 };
+
+const LENS_COUNTERS: Record<Lens, string[]> = {
+    damage  : ['damageLog'],
+    shield  : ['shieldLog', 'healLog'],
+    triggers: ['triggersLog'],
+};
+
+// The items ranked by one of the lenses, each with what it amounts to.
+export const rankItems = (totals: ItemTotal[], lens: Lens): (ItemTotal & {value: number})[] => totals
+    .map((total) => ({...total, value: LENS_COUNTERS[lens].reduce((sum, name) => sum + (total.counters[name] ?? 0), 0)}))
+    .toSorted((a, b) => b.value - a.value || b.fights - a.fights || a.name.localeCompare(b.name));
 
 export const goldSeries = (gold: GoldPoint[]): GoldSeries => {
     const points = gold.map((point, index) => ({day: point.day, gold: point.gold, index}));
     const dayStarts = points.filter((point, index) => index === 0 || point.day !== points[index - 1].day)
         .map((point) => point.index);
-    return {dayStarts, points};
+    const peak = points.reduce<GoldSeriesPoint | null>((best, point) => (best === null || point.gold > best.gold ? point : best), null);
+    return {dayStarts, peak, points};
 };
