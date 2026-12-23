@@ -29,7 +29,7 @@ interface HealthProps {
     // Null in the moments when the game is setting the fight up.
     bar  : HpBar | null;
     name : string;
-    // Health lost each second, once there is enough of the fight to tell.
+    // The damage this side deals each second of the fight, once there is enough of it to tell.
     pace : null | number;
     theirs?: boolean;
 }
@@ -39,17 +39,20 @@ interface ItemRowProps {
     most: number;
 }
 
-const describePace = (pace: number): string => (pace < 0
-    ? `gaining ${formatFull(-pace)} a second`
-    : `losing ${formatFull(pace)} a second`);
-
 // One side's health in the game's color for it. The bar is not animated: the reading
 // changes several times a second, and a bar that eases is always behind.
 export const Health = ({bar, name, pace, theirs = false}: HealthProps): JSX.Element => (
     <div className='min-w-0 flex-1'>
         <div className={cn('flex h-7 items-baseline gap-3', theirs && 'flex-row-reverse')}>
             <h2 className='truncate px-1 text-lg game-lettering'>{name}</h2>
-            {pace !== null && <span className='shrink-0 px-1 text-xs tabular-nums game-lettering'>{describePace(pace)}</span>}
+            {pace !== null && (
+                <span
+                    className='shrink-0 px-1 text-xs tabular-nums game-lettering'
+                    title='Damage dealt each second of the fight, over the last few seconds'
+                >
+                    {`${formatFull(Math.round(pace))} DPS`}
+                </span>
+            )}
         </div>
         <div
             aria-label={`${name}, health`}

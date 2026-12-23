@@ -391,6 +391,7 @@ export const attach = (): null | Session => {
             reroll          : phase === 'shop' ? rerollOf(named('obj_reroll')) : null,
             rewards,
             slots           : slots.sort((a, b) => a.slot - b.slot),
+            speed           : Math.max(1, numberIn(globals, 'speedup') ?? 1),
             t               : now,
             totalDamage     : numberIn(globals, 'totalDamage') ?? 0,
             totalDamageEnemy: numberIn(globals, 'totalDamageEnemy') ?? 0,

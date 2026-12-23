@@ -153,6 +153,8 @@ export interface Sample {
     rewards         : ShopOffer[];
     // The special slots on both towers. Empty when there are none.
     slots           : SpecialSlot[];
+    // How fast the game is running: 1, or 2 when the player has doubled the speed.
+    speed           : number;
     t               : number;
     totalDamage     : number;
     totalDamageEnemy: number;

@@ -5,8 +5,8 @@ import {percent, plural} from './format';
 
 // Works out what the Live page says beyond the figures the game gives it.
 
-export interface HealthPace {
-    // Health lost each second. Negative while more is healed than lost.
+export interface DamagePace {
+    // Damage dealt each second of the fight: by the opponent, and by the player.
     enemy : number;
     player: number;
 }
@@ -24,18 +24,24 @@ export const recentReadings = (readings: Sample[], next: null | Sample): Sample[
     ? [...readings.filter((sample) => sample.day === next.day && sample.enemyName === next.enemyName && next.t - sample.t <= PACE_WINDOW_MS), next]
     : []);
 
-// How fast each side is losing health across those readings, or null while they span too
-// little time to say.
-export const healthPace = (readings: Sample[]): HealthPace | null => {
+// How much of a health bar is gone. The game's running damage totals leave out poison,
+// burn and bleed, so in a fight this is the lower bound on what the other side has dealt.
+export const healthGone = (bar: HpBar | null): number => (bar ? bar.maxHp - bar.hp : 0);
+
+// The damage each side is dealing a second across those readings, or null while they span
+// too little time to say. The seconds are the fight's own: at double speed a second of the
+// fight passes in half a second, so the time between two readings counts twice.
+export const damagePace = (readings: Sample[]): DamagePace | null => {
     const first = readings.at(0) ?? null;
     const last = readings.at(-1) ?? null;
     if (!isFighting(first) || !isFighting(last) || last.t - first.t < PACE_MIN_MS) {
         return null;
     }
-    const seconds = (last.t - first.t) / 1000;
+    const seconds = readings.slice(1).reduce((sum, sample, index) => sum + (sample.t - readings[index].t) * sample.speed, 0) / 1000;
+    const perSecond = (before: number, after: number): number => Math.max(0, after - before) / seconds;
     return {
-        enemy : (first.enemy.hp - last.enemy.hp) / seconds,
-        player: (first.player.hp - last.player.hp) / seconds,
+        enemy : perSecond(Math.max(first.totalDamageEnemy, healthGone(first.player)), Math.max(last.totalDamageEnemy, healthGone(last.player))),
+        player: perSecond(Math.max(first.totalDamage, healthGone(first.enemy)), Math.max(last.totalDamage, healthGone(last.enemy))),
     };
 };
 
@@ -90,6 +96,3 @@ export const livesLost = (points: GoldPoint[]): Map<number, number> => {
         .filter(([, lost]) => lost > 0));
 };
 
-// How much of a health bar is gone. The game's running damage totals leave out poison,
-// burn and bleed, so in a fight this is the lower bound on what the other side has dealt.
-export const healthGone = (bar: HpBar | null): number => (bar ? bar.maxHp - bar.hp : 0);

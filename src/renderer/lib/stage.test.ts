@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
 
-import {describeFight, healthPace, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {damagePace, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -31,6 +31,7 @@ const reading = (t: number, player: number, enemy: number, overrides: Partial<Sa
     reroll          : null,
     rewards         : [],
     slots           : [],
+    speed           : 1,
     t,
     totalDamage     : 0,
     totalDamageEnemy: 0,
@@ -42,20 +43,34 @@ const reading = (t: number, player: number, enemy: number, overrides: Partial<Sa
 
 const collect = (samples: Sample[]): Sample[] => samples.reduce<Sample[]>(recentReadings, []);
 
-describe('healthPace', () => {
-    it('measures how fast each side loses health', () => {
-        expect(healthPace(collect([reading(0, 1000, 1000), reading(2000, 800, 1100)]))).toEqual({enemy: -50, player: 100});
+describe('damagePace', () => {
+    it('measures the damage each side deals a second, from the health the other side loses', () => {
+        expect(damagePace(collect([reading(0, 1000, 1000), reading(2000, 800, 900)]))).toEqual({enemy: 100, player: 50});
+    });
+
+    it('counts the fight\'s own seconds, which pass twice as fast at double speed', () => {
+        expect(damagePace(collect([reading(0, 1000, 1000, {speed: 2}), reading(2000, 800, 900, {speed: 2})]))).toEqual({enemy: 50, player: 25});
+    });
+
+    it('takes the game\'s own total when it is the larger, as when a shield soaks the damage', () => {
+        const samples = [reading(0, 1000, 1000), reading(2000, 1000, 1000, {totalDamage: 300, totalDamageEnemy: 80})];
+
+        expect(damagePace(collect(samples))).toEqual({enemy: 40, player: 150});
+    });
+
+    it('never goes below zero while a side heals', () => {
+        expect(damagePace(collect([reading(0, 800, 900), reading(2000, 900, 1000)]))).toEqual({enemy: 0, player: 0});
     });
 
     it('looks no further back than a few seconds, and not into another fight', () => {
         const samples = [reading(0, 1000, 1000), reading(5000, 500, 900), reading(7000, 400, 700)];
 
-        expect(healthPace(collect(samples))).toEqual({enemy: 100, player: 50});
-        expect(healthPace(collect([samples[1], reading(7000, 1000, 1000, {day: 3})]))).toBeNull();
+        expect(damagePace(collect(samples))).toEqual({enemy: 50, player: 100});
+        expect(damagePace(collect([samples[1], reading(7000, 1000, 1000, {day: 3})]))).toBeNull();
     });
 
     it('says nothing until there is a second to measure, or outside a fight', () => {
-        expect(healthPace(collect([reading(0, 1000, 1000), reading(400, 900, 1000)]))).toBeNull();
+        expect(damagePace(collect([reading(0, 1000, 1000), reading(400, 900, 1000)]))).toBeNull();
         expect(collect([reading(0, 1000, 1000), reading(2000, 900, 900, {phase: 'shop'})])).toEqual([]);
     });
 });

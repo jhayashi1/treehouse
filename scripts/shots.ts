@@ -140,6 +140,7 @@ const base: Sample = {
     reroll          : {price: 3, rolls: 0},
     rewards         : [],
     slots           : SPECIAL_SLOTS,
+    speed           : 1,
     t               : start,
     totalDamage     : 0,
     totalDamageEnemy: 0,

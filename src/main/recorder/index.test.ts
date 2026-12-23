@@ -34,6 +34,7 @@ const base: Sample = {
     reroll          : {price: 3, rolls: 0},
     rewards         : [],
     slots           : [],
+    speed           : 1,
     t               : 0,
     totalDamage     : 0,
     totalDamageEnemy: 0,

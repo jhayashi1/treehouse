@@ -2,16 +2,16 @@ import {useSyncExternalStore} from 'react';
 
 import type {Sample} from '../../shared/live';
 import type {LiveState} from '../../shared/types';
-import type {HealthPace} from './stage';
+import type {DamagePace} from './stage';
 
-import {healthPace, isOutOfSight, recentReadings} from './stage';
+import {damagePace, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
 export interface LiveView extends LiveState {
     // The game has the run covered, so the items shown are the ones last seen.
     outOfSight: boolean;
-    pace      : HealthPace | null;
+    pace      : DamagePace | null;
 }
 
 let state: LiveView | null = null;
@@ -26,7 +26,7 @@ const publish = (next: LiveState): void => {
     state = {
         ...next,
         outOfSight,
-        pace  : healthPace(readings),
+        pace  : damagePace(readings),
         sample: sample && outOfSight ? {...sample, items: seen.items, slots: seen.slots} : sample,
     };
     for (const listener of listeners) {
