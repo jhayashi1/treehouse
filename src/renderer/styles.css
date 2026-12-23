@@ -27,6 +27,8 @@
     --color-destructive: var(--destructive);
     --color-success: var(--success);
     --color-gold: var(--gold);
+    --color-violet: var(--violet);
+    --color-well: var(--well);
     --color-accent-foreground: var(--accent-foreground);
     --color-accent: var(--accent);
     --color-muted-foreground: var(--muted-foreground);
@@ -51,52 +53,103 @@
 }
 
 /*
- * The app is dark only. Neutrals are tinted toward warm oak (hue 70) rather than pure
- * black or white. Amber is the single brand color, kept for the active nav item, primary
- * actions and focus. Green and red are reserved for wins and losses.
+ * Carved oak and burnished amber. The app is dark only: charred oak behind, a darker timber
+ * rail, walnut cards that catch a little light on their top edge, and wells cut into them.
+ * Amber is the single brand color, kept for the active nav item, primary actions and focus.
+ * Green, amber and red also grade win rates, always beside the number they stand for.
  */
 :root,
 .dark {
     color-scheme: dark;
-    --background: oklch(0.17 0.006 70);
-    --foreground: oklch(0.96 0.005 80);
-    --card: oklch(0.21 0.007 70);
-    --card-foreground: oklch(0.96 0.005 80);
-    --popover: oklch(0.24 0.008 70);
-    --popover-foreground: oklch(0.96 0.005 80);
-    --primary: oklch(0.8 0.14 78);
-    --primary-foreground: oklch(0.2 0.03 70);
-    --secondary: oklch(0.26 0.008 70);
-    --secondary-foreground: oklch(0.96 0.005 80);
-    --muted: oklch(0.25 0.007 70);
-    --muted-foreground: oklch(0.7 0.012 75);
-    --accent: oklch(0.27 0.01 70);
-    --accent-foreground: oklch(0.96 0.005 80);
-    --destructive: oklch(0.68 0.19 25);
+    --background: oklch(0.145 0.01 62);
+    --foreground: oklch(0.955 0.012 80);
+    --card: oklch(0.195 0.013 65);
+    --card-foreground: oklch(0.955 0.012 80);
+    --popover: oklch(0.225 0.015 65);
+    --popover-foreground: oklch(0.955 0.012 80);
+    --well: oklch(0.155 0.01 62);
+    --primary: oklch(0.79 0.145 76);
+    --primary-foreground: oklch(0.19 0.03 70);
+    --secondary: oklch(0.255 0.016 67);
+    --secondary-foreground: oklch(0.955 0.012 80);
+    --muted: oklch(0.245 0.015 66);
+    --muted-foreground: oklch(0.7 0.026 75);
+    --accent: oklch(0.265 0.018 67);
+    --accent-foreground: oklch(0.955 0.012 80);
+    --destructive: oklch(0.67 0.18 25);
     --success: oklch(0.74 0.15 152);
     --gold: oklch(0.82 0.14 85);
-    --border: oklch(1 0 0 / 8%);
-    --input: oklch(1 0 0 / 12%);
-    --ring: oklch(0.8 0.14 78 / 60%);
+    --border: oklch(0.85 0.05 75 / 9%);
+    --border-strong: oklch(0.85 0.05 75 / 18%);
+    --input: oklch(0.85 0.05 75 / 14%);
+    --ring: oklch(0.79 0.145 76 / 60%);
     /*
      * Chart series, in this fixed order. Checked for colorblind separation and contrast
-     * against the card surface (#1a1815). A series keeps its color everywhere:
-     * 1 your side, 2 the opponent, 4 gold.
+     * against the card surface (#1b1712). A series keeps its color everywhere:
+     * 1 your side, 2 the opponent, 3 shields and healing, 4 gold. Violet is for triggers.
      */
     --chart-1: #338ced;
     --chart-2: #e76624;
     --chart-3: #00a888;
     --chart-4: #d28e05;
     --chart-5: #e24d8b;
+    --violet: #8f6fe8;
     --radius: 0.625rem;
-    --sidebar: oklch(0.15 0.006 70);
-    --sidebar-foreground: oklch(0.96 0.005 80);
-    --sidebar-primary: oklch(0.8 0.14 78);
-    --sidebar-primary-foreground: oklch(0.2 0.03 70);
-    --sidebar-accent: oklch(0.23 0.009 70);
-    --sidebar-accent-foreground: oklch(0.96 0.005 80);
-    --sidebar-border: oklch(1 0 0 / 8%);
-    --sidebar-ring: oklch(0.8 0.14 78 / 60%);
+    --sidebar: oklch(0.128 0.009 62);
+    --sidebar-foreground: oklch(0.955 0.012 80);
+    --sidebar-primary: oklch(0.79 0.145 76);
+    --sidebar-primary-foreground: oklch(0.19 0.03 70);
+    --sidebar-accent: oklch(0.2 0.014 65);
+    --sidebar-accent-foreground: oklch(0.955 0.012 80);
+    --sidebar-border: oklch(0.85 0.05 75 / 9%);
+    --sidebar-ring: oklch(0.79 0.145 76 / 60%);
+}
+
+/* A raised walnut card: a hairline edge and a lit top bevel. */
+@utility surface {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 oklch(0.95 0.04 80 / 4%), 0 8px 24px -16px oklch(0 0 0 / 70%);
+}
+
+/* A recess cut into a card, for rows, tracks and empty tower cells. */
+@utility well {
+    background-color: var(--well);
+    border: 1px solid oklch(0.85 0.05 75 / 6%);
+}
+
+/* An item's setting, rimmed and tinted by its rarity. The rarity is in data-rarity, in
+ * lower case, and an item whose rarity is not known gets the plain rim. */
+@utility socket {
+    --rarity: #baafa0;
+    --rim: 22%;
+    background-image: linear-gradient(180deg, color-mix(in srgb, var(--rarity) calc(var(--rim) * 0.45), transparent), transparent);
+    background-color: var(--well);
+    border: 1px solid color-mix(in srgb, var(--rarity) var(--rim), transparent);
+    &[data-rarity='rare'] {
+        --rarity: #4da3ff;
+        --rim: 38%;
+    }
+    &[data-rarity='epic'] {
+        --rarity: #a855f7;
+        --rim: 48%;
+    }
+    &[data-rarity='legendary'] {
+        --rarity: #f59e0b;
+        --rim: 52%;
+    }
+    &[data-rarity='cursed'] {
+        --rarity: #e24d8b;
+        --rim: 48%;
+    }
+    &[data-rarity='forged'] {
+        --rarity: #e76624;
+        --rim: 48%;
+    }
+    &[data-rarity='special'] {
+        --rarity: #00a888;
+        --rim: 48%;
+    }
 }
 
 /*
@@ -115,7 +168,7 @@
 @layer base {
     * {
         @apply border-border outline-ring/50;
-        scrollbar-color: oklch(1 0 0 / 16%) transparent;
+        scrollbar-color: oklch(0.85 0.05 75 / 18%) transparent;
         scrollbar-width: thin;
     }
     html {
@@ -123,6 +176,7 @@
     }
     body {
         @apply bg-background text-foreground antialiased;
+        background-image: radial-gradient(900px 320px at 55% -120px, oklch(0.79 0.145 76 / 7%), transparent 70%);
     }
     html,
     body,

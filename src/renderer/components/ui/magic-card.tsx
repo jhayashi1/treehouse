@@ -131,7 +131,7 @@ export function MagicCard(props: MagicCardProps) {
   const orbVisible = useSpring(0, { stiffness: 300, damping: 35 })
 
   const borderBackground = useMotionTemplate`
-    linear-gradient(var(--color-background) 0 0) padding-box,
+    linear-gradient(var(--color-card) 0 0) padding-box,
     radial-gradient(${gradientSize}px circle at ${mouseX}px ${mouseY}px,
       ${gradientFrom},
       ${gradientTo},
@@ -288,7 +288,7 @@ export function MagicCard(props: MagicCardProps) {
     >
       <div
         aria-hidden="true"
-        className="bg-background absolute inset-px z-20 rounded-[inherit]"
+        className="bg-card absolute inset-px z-20 rounded-[inherit]"
       />
 
       {mode === "gradient" && (

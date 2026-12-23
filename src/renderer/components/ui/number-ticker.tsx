@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react"
-import { useInView, useMotionValue, useSpring } from "motion/react"
+import { useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react"
 
 import { cn } from "@/lib/utils"
 
@@ -17,7 +17,7 @@ interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
 }
 
 function formatNumber(value: number, decimalPlaces: number) {
-  return Intl.NumberFormat("en-US", {
+  return Intl.NumberFormat(undefined, {
     minimumFractionDigits: decimalPlaces,
     maximumFractionDigits: decimalPlaces,
   }).format(Number(value.toFixed(decimalPlaces)))
@@ -33,7 +33,13 @@ export function NumberTicker({
   ...props
 }: NumberTickerProps) {
   const ref = useRef<HTMLSpanElement>(null)
-  const initialValue = direction === "down" ? value : startValue
+  const prefersReducedMotion = useReducedMotion()
+  const finalValue = direction === "down" ? startValue : value
+  const initialValue = prefersReducedMotion
+    ? finalValue
+    : direction === "down"
+      ? value
+      : startValue
   const motionValue = useMotionValue(initialValue)
   const springValue = useSpring(motionValue, {
     // Tuned from the registry default (60 / 100) so a stat settles in about 300ms
@@ -46,9 +52,13 @@ export function NumberTicker({
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null
 
-    if (isInView) {
+    if (prefersReducedMotion) {
+      // jump() moves the spring along with it, so nothing is seen counting.
+      motionValue.jump(finalValue)
+      springValue.jump(finalValue)
+    } else if (isInView) {
       timer = setTimeout(() => {
-        motionValue.set(direction === "down" ? startValue : value)
+        motionValue.set(finalValue)
       }, delay * 1000)
     }
 
@@ -57,7 +67,7 @@ export function NumberTicker({
         clearTimeout(timer)
       }
     }
-  }, [motionValue, isInView, delay, value, direction, startValue])
+  }, [motionValue, springValue, isInView, delay, finalValue, prefersReducedMotion])
 
   useEffect(
     () =>
@@ -73,7 +83,7 @@ export function NumberTicker({
     <span
       ref={ref}
       className={cn(
-        "inline-block tracking-wider text-black tabular-nums dark:text-white",
+        "inline-block tracking-wider tabular-nums",
         className
       )}
       {...props}
