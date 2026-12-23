@@ -8,8 +8,8 @@ import type {Chunk} from '../reader/datawin';
 import {descendantsOf, entryPointers, locateChunks, readAt, readChunk, readObjects, stringAt} from '../reader/datawin';
 import {SPECIAL_SLOT_PARENT, specialSlotKey} from '../reader/tower';
 
-// Item icons, the game's own symbols for lives, trophies, gold and the day, and the frames
-// it draws around special slots, cut out of the texture pages in the installed game's
+// Item icons, the game's own symbols for a run's and an item's figures, and the frames it
+// draws around special slots, cut out of the texture pages in the installed game's
 // data.win and kept in the app's own cache. None are bundled with the app.
 //
 // An item is an object with a shop twin: obj_huntersTome and obj_huntersTomeShop. The
@@ -44,20 +44,40 @@ const SHOP_SUFFIX = 'Shop';
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
 const SLOT_FRAME_SIZE = 140;
 
 // The sprites of the counters along the top of the game's screen (obj_lifeCounter,
-// obj_trophyCounter, obj_dayCounter) and of the coin beside the gold earned in a fight.
-// The keys hold a colon, which no item key can.
-const SYMBOL_SPRITES: Record<string, string> = {
-    'ui:day'     : 'spr_dayNew',
-    'ui:gold'    : 'spr_coin',
-    'ui:lives'   : 'spr_heartNew',
-    'ui:trophies': 'spr_trophyNew',
+// obj_trophyCounter, obj_dayCounter), of the coin beside the gold earned in a fight, and of
+// the symbols the game draws beside an item's figures (its spr_icon family, named after
+// what each one stands for). The game has none for triggers or max HP. The keys hold a
+// colon, which no item key can.
+export const SYMBOL_SPRITES: Record<string, string> = {
+    'ui:bleed'      : 'spr_iconBleed',
+    'ui:bleedDamage': 'spr_iconBleedDmg',
+    'ui:burn'       : 'spr_iconBurn',
+    'ui:charges'    : 'spr_iconCharges',
+    'ui:cleansed'   : 'spr_iconCleanse',
+    'ui:cooldown'   : 'spr_iconCooldown',
+    'ui:crit'       : 'spr_iconCrit',
+    'ui:damage'     : 'spr_iconSword',
+    'ui:day'        : 'spr_dayNew',
+    'ui:generated'  : 'spr_iconGenerated',
+    'ui:gold'       : 'spr_coin',
+    'ui:haste'      : 'spr_iconHaste',
+    'ui:heal'       : 'spr_iconHeal',
+    'ui:income'     : 'spr_iconIncome',
+    'ui:lifesteal'  : 'spr_iconLifesteal',
+    'ui:lives'      : 'spr_heartNew',
+    'ui:multicast'  : 'spr_iconMulticast',
+    'ui:poison'     : 'spr_iconPoison',
+    'ui:shield'     : 'spr_iconShield',
+    'ui:shock'      : 'spr_iconShock',
+    'ui:slow'       : 'spr_iconSlow',
+    'ui:trophies'   : 'spr_trophyNew',
 };
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
 

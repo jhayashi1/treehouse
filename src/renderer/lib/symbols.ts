@@ -1,0 +1,31 @@
+// The figures the game draws its own symbol for, with the word each symbol stands in for.
+// The game has no sprite named for triggers, shock damage or max HP, so those stay as words.
+export const STAT_LABELS = {
+    bleed      : 'Bleed',
+    bleedDamage: 'Bleed damage',
+    burn       : 'Burn',
+    charges    : 'Charges',
+    cleansed   : 'Cleansed',
+    cooldown   : 'Cooldown',
+    crit       : 'Crit',
+    damage     : 'Damage',
+    day        : 'Day',
+    generated  : 'Generated',
+    gold       : 'Gold',
+    haste      : 'Haste',
+    heal       : 'Heal',
+    income     : 'Income',
+    lifesteal  : 'Lifesteal',
+    lives      : 'Lives',
+    multicast  : 'Multicast',
+    poison     : 'Poison',
+    shield     : 'Shield',
+    shock      : 'Shock',
+    slow       : 'Slow',
+    trophies   : 'Trophies',
+} as const;
+
+export type Stat = keyof typeof STAT_LABELS;
+
+// An item's stats are named the way the symbols are, so a stat's name says whether it has one.
+export const isStat = (name: string): name is Stat => Object.hasOwn(STAT_LABELS, name);
