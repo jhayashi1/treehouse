@@ -19,6 +19,8 @@ export interface Api {
     installUpdate  : () => Promise<void>;
     itemStats      : (filter: RunFilter) => Promise<ItemStat[]>;
     live           : () => Promise<LiveState>;
+    // Shows one of the app's own files in Explorer.
+    openPath       : (which: KnownPath) => Promise<void>;
     run            : (runId: number) => Promise<null | RunDetail>;
     runs           : (filter: RunFilter) => Promise<RunSummary[]>;
     setLiveCapture : (enabled: boolean) => Promise<void>;
@@ -78,9 +80,14 @@ export interface ItemStat {
     offered    : number;
     // Runs where the item only sat in the pouch at the end.
     pouchRuns  : number;
+    // Null until the item has been seen in a recorded shop.
+    rarity     : null | string;
     runs       : number;
     wins       : number;
 }
+
+// The places named on Settings. The screen says which one; only the main process knows where.
+export type KnownPath = 'database' | 'game' | 'save';
 
 export interface LiveState {
     enabled: boolean;
@@ -106,12 +113,18 @@ export interface RunDetail {
     run   : RunSummary;
 }
 
+// Only runs that match every part given. Perk, pack and encounter are keys, not names.
 export interface RunFilter {
-    mode?: RunMode;
+    encounter?: string;
+    mode?     : RunMode;
+    pack?     : string;
+    perk?     : string;
 }
 
 export interface RunItem extends BuildItem {
-    name: string;
+    name  : string;
+    // Null until the item has been seen in a recorded shop.
+    rarity: null | string;
 }
 
 export interface RunSummary {
@@ -174,6 +187,7 @@ export const API_METHODS = [
     'installUpdate',
     'itemStats',
     'live',
+    'openPath',
     'run',
     'runs',
     'setLiveCapture',

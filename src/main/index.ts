@@ -1,9 +1,9 @@
-import {app, BrowserWindow} from 'electron';
+import {app, BrowserWindow, shell} from 'electron';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
 
 import type {ReaderMessage, ReaderStatus, Sample} from '../shared/live';
-import type {LiveState} from '../shared/types';
+import type {KnownPath, LiveState} from '../shared/types';
 
 import {loadCatalog} from './catalog';
 import {openDatabase} from './db';
@@ -20,7 +20,7 @@ import {insights, itemStats, namedPacks, runDetail, toSummary} from './views';
 const createWindow = (): BrowserWindow => {
     const window = new BrowserWindow({
         autoHideMenuBar: true,
-        backgroundColor: '#1c1a17',
+        backgroundColor: '#0d0906',
         height         : 860,
         minHeight      : 640,
         minWidth       : 1024,
@@ -61,10 +61,11 @@ const start = (): void => {
     const db = openDatabase(databasePath);
     const settings = loadSettings(settingsFile);
     const observedNames = db.itemNames();
+    const rarities = db.itemRarities();
     const recorder = createRecorder(db, observedNames);
 
     let gameDir = findGameDir();
-    let catalog = loadCatalog(gameDir, observedNames);
+    let catalog = loadCatalog(gameDir, observedNames, rarities);
     let icons: Record<string, string> = {};
     let lastImport: null | number = null;
     let sample: null | Sample = null;
@@ -116,12 +117,17 @@ const start = (): void => {
             // The running game is the best evidence of where it is installed.
             if (status.gameDir && status.gameDir !== gameDir) {
                 ({gameDir} = status);
-                catalog = loadCatalog(gameDir, observedNames);
+                catalog = loadCatalog(gameDir, observedNames, rarities);
                 refreshIcons();
             }
         }
         if (message.sample) {
             ({sample} = message);
+            for (const offer of [...message.sample.offers, ...message.sample.rewards]) {
+                if (offer.rarity) {
+                    rarities.set(offer.item, offer.rarity);
+                }
+            }
             if (recorder.push(message.sample, status.version)) {
                 broadcast('data-changed');
             }
@@ -134,6 +140,12 @@ const start = (): void => {
         broadcast('data-changed');
     });
 
+    const knownPaths = (): Record<KnownPath, null | string> => ({
+        database: databasePath,
+        game    : gameDir,
+        save    : saveFile,
+    });
+
     registerIpc({
         checkForUpdates: updates.check,
         icons          : () => icons,
@@ -141,9 +153,15 @@ const start = (): void => {
         installUpdate  : updates.install,
         itemStats      : (filter) => itemStats(db, catalog, filter),
         live           : liveState,
-        run            : (runId) => runDetail(db, catalog, runId),
-        runs           : (filter) => db.listRuns(filter).map((stored) => toSummary(catalog, stored)),
-        setLiveCapture : (enabled) => {
+        openPath       : (which) => {
+            const path = knownPaths()[which];
+            if (path) {
+                shell.showItemInFolder(path);
+            }
+        },
+        run           : (runId) => runDetail(db, catalog, runId),
+        runs          : (filter) => db.listRuns(filter).map((stored) => toSummary(catalog, stored)),
+        setLiveCapture: (enabled) => {
             settings.liveCapture = enabled;
             saveSettings(settingsFile, settings);
             reader.setEnabled(enabled);

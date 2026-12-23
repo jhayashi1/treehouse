@@ -28,6 +28,7 @@ export interface Database {
     groupStats      : (group: StatGroup, filter: RunFilter) => GroupStatRow[];
     importMatch     : (match: SaveMatch) => ImportOutcome;
     itemNames       : () => Map<string, string>;
+    itemRarities    : () => Map<string, string>;
     listRuns        : (filter: RunFilter) => StoredRun[];
     rememberItemName: (item: string, name: string) => void;
     runEvents       : (runId: number) => RunEvent[];
@@ -255,6 +256,20 @@ const RESUME_WINDOW_MS = 12 * 60 * 60 * 1000;
 const LINK_WINDOW_MS = 6 * 60 * 60 * 1000;
 
 const PLAYER = 1;
+
+// Narrows a query over runs r to the ones a filter asks for. A run without packs or
+// encounters on record matches no pack and no encounter.
+const MATCHES_FILTER = `(:mode IS NULL OR r.mode = :mode)
+    AND (:perk IS NULL OR r.perk = :perk)
+    AND (:pack IS NULL OR EXISTS (SELECT 1 FROM json_each(r.packs) WHERE value = :pack))
+    AND (:encounter IS NULL OR EXISTS (SELECT 1 FROM json_each(r.encounters) WHERE value = :encounter))`;
+
+const filterValues = (filter: RunFilter): Record<string, null | string> => ({
+    encounter: filter.encounter ?? null,
+    mode     : filter.mode ?? null,
+    pack     : filter.pack ?? null,
+    perk     : filter.perk ?? null,
+});
 
 const localDate = (timestamp: number): string => {
     const date = new Date(timestamp);
@@ -511,10 +526,10 @@ export const openDatabase = (file: string): Database => {
     };
 
     const listRuns = (filter: RunFilter): StoredRun[] => toStoredRuns(db.prepare(`
-        SELECT * FROM runs
-        WHERE (:mode IS NULL OR mode = :mode)
-        ORDER BY played_on DESC, id DESC
-    `).all({mode: filter.mode ?? null}) as unknown as RunRow[]);
+        SELECT * FROM runs r
+        WHERE ${MATCHES_FILTER}
+        ORDER BY r.played_on DESC, r.id DESC
+    `).all(filterValues(filter)) as unknown as RunRow[]);
 
     const getRun = (runId: number): StoredRun | undefined => toStoredRuns(
         db.prepare('SELECT * FROM runs WHERE id = ?').all(runId) as unknown as RunRow[]
@@ -590,9 +605,9 @@ export const openDatabase = (file: string): Database => {
                SUM(1 - p.equipped) AS pouchRuns
         FROM per_run p
         JOIN runs r ON r.id = p.run_id
-        WHERE r.complete = 1 AND (:mode IS NULL OR r.mode = :mode)
+        WHERE r.complete = 1 AND ${MATCHES_FILTER}
         GROUP BY p.item
-    `).all({mode: filter.mode ?? null, win: WIN_TROPHIES}) as unknown as BuildStatRow[];
+    `).all({...filterValues(filter), win: WIN_TROPHIES}) as unknown as BuildStatRow[];
 
     // What each of the player's tower items did per fight, from the game's own combat log.
     const fightStats = (filter: RunFilter): FightStatRow[] => db.prepare(`
@@ -603,9 +618,9 @@ export const openDatabase = (file: string): Database => {
         FROM fight_items fi
         JOIN fights f ON f.id = fi.fight_id
         JOIN runs r ON r.id = f.run_id
-        WHERE fi.team = :player AND fi.slot > 0 AND (:mode IS NULL OR r.mode = :mode)
+        WHERE fi.team = :player AND fi.slot > 0 AND ${MATCHES_FILTER}
         GROUP BY fi.item
-    `).all({mode: filter.mode ?? null, player: PLAYER}) as unknown as FightStatRow[];
+    `).all({...filterValues(filter), player: PLAYER}) as unknown as FightStatRow[];
 
     const shopStats = (filter: RunFilter): ShopStatRow[] => db.prepare(`
         SELECT e.item AS item,
@@ -614,9 +629,9 @@ export const openDatabase = (file: string): Database => {
                AVG(CASE WHEN e.type = 'buy' THEN e.day END) AS avgBuyDay
         FROM events e
         JOIN runs r ON r.id = e.run_id
-        WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND (:mode IS NULL OR r.mode = :mode)
+        WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND ${MATCHES_FILTER}
         GROUP BY e.item
-    `).all({mode: filter.mode ?? null}) as unknown as ShopStatRow[];
+    `).all(filterValues(filter)) as unknown as ShopStatRow[];
 
     // Perk is a single value per run; packs and encounters are JSON lists on the run.
     const groupStats = (group: StatGroup, filter: RunFilter): GroupStatRow[] => {
@@ -629,10 +644,10 @@ export const openDatabase = (file: string): Database => {
                    COUNT(*) AS runs,
                    SUM(r.trophies >= :win) AS wins,
                    AVG(r.trophies) AS avgTrophies
-            ${source} r.complete = 1 AND (:mode IS NULL OR r.mode = :mode)
+            ${source} r.complete = 1 AND ${MATCHES_FILTER}
             GROUP BY ${key}
             ORDER BY runs DESC, wins DESC
-        `).all({mode: filter.mode ?? null, win: WIN_TROPHIES}) as unknown as GroupStatRow[];
+        `).all({...filterValues(filter), win: WIN_TROPHIES}) as unknown as GroupStatRow[];
     };
 
     const countRuns = (): number => {
@@ -643,6 +658,16 @@ export const openDatabase = (file: string): Database => {
     const itemNames = (): Map<string, string> => {
         const rows = db.prepare('SELECT item, name FROM item_names').all() as unknown as {item: string; name: string}[];
         return new Map(rows.map((row) => [row.item, row.name]));
+    };
+
+    // Rarities are only written down as part of what a recorded shop had on offer.
+    const itemRarities = (): Map<string, string> => {
+        const rows = db.prepare(`
+            SELECT DISTINCT json_extract(offer.value, '$.item') AS item, json_extract(offer.value, '$.rarity') AS rarity
+            FROM snapshots s, json_each(s.data, '$.offers') offer
+            WHERE json_extract(offer.value, '$.rarity') IS NOT NULL
+        `).all() as unknown as {item: string; rarity: string}[];
+        return new Map(rows.map((row) => [row.item, row.rarity]));
     };
 
     const rememberItemName = (item: string, name: string): void => {
@@ -665,6 +690,7 @@ export const openDatabase = (file: string): Database => {
         groupStats,
         importMatch,
         itemNames,
+        itemRarities,
         listRuns,
         rememberItemName,
         runEvents,

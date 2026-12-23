@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {describe, expect, it} from 'vitest';
 
-import type {FightItem, FightRecord, RunEvent, RunEventType} from '../shared/live';
+import type {FightItem, FightRecord, RunEvent, RunEventType, ShopOffer} from '../shared/live';
 import type {Database} from './db';
 import type {RunEnd, RunStart} from './recorder/reduce';
 
@@ -376,5 +376,59 @@ describe('item names', () => {
         db.rememberItemName('huntersTome', 'Hunter\'s Tome');
 
         expect(db.itemNames()).toEqual(new Map([['huntersTome', 'Hunter\'s Tome']]));
+    });
+});
+
+describe('filters', () => {
+    // Two recorded runs that differ in every part a filter can ask for.
+    const twoRuns = (): {db: Database; other: number; storm: number} => {
+        const db = open();
+        const storm = db.startRun(startOf({mode: 'casual', packs: ['storm', 'arcane'], perk: 'perk1'}), null);
+        db.addEvent(storm, event('offer', 'brewToday', 0));
+        db.addFight(storm, fight([fightItem('petalStaff', {damageLog: 100})]));
+        db.endRun(storm, endOf({perk: 'perk1'}));
+        const other = db.startRun(startOf({packs: ['moon'], perk: 'perk2'}), null);
+        db.addEvent(other, event('offer', 'wildfire', 0));
+        db.addFight(other, fight([fightItem('sturdyShield', {damageLog: 5})]));
+        db.endRun(other, endOf({perk: 'perk2', trophies: 3}));
+        return {db, other, storm};
+    };
+
+    it('narrows every list to the runs with a perk or a pack', () => {
+        const {db, other, storm} = twoRuns();
+
+        for (const filter of [{perk: 'perk1'}, {pack: 'arcane'}, {mode: 'casual', pack: 'storm', perk: 'perk1'}] as const) {
+            expect(db.listRuns(filter).map(({run}) => run.id)).toEqual([storm]);
+            expect(db.fightStats(filter).map((row) => row.item)).toEqual(['petalStaff']);
+            expect(db.shopStats(filter).map((row) => row.item)).toEqual(['brewToday']);
+            expect(db.groupStats('perk', filter).map((row) => row.key)).toEqual(['perk1']);
+        }
+        expect(db.listRuns({pack: 'moon'}).map(({run}) => run.id)).toEqual([other]);
+        expect(db.listRuns({pack: 'moon', perk: 'perk1'})).toEqual([]);
+        // A pack's own row and the packs it was played with, all from the one matching run.
+        expect(db.groupStats('packs', {pack: 'storm'}).map((row) => row.key).sort()).toEqual(['arcane', 'storm']);
+    });
+
+    it('narrows to runs that took an encounter, and leaves out runs with none on record', () => {
+        const {db} = twoRuns();
+        db.importMatch({...win, hash: 'unmatched', lives: 1});
+        const [taken] = win.encounters;
+
+        expect(db.listRuns({encounter: taken}).map(({run}) => run.source)).toEqual(['save']);
+        expect(db.buildStats({encounter: taken}).length).toBeGreaterThan(0);
+        expect(db.listRuns({encounter: 'neverTaken'})).toEqual([]);
+    });
+});
+
+describe('item rarities', () => {
+    it('learns them from what recorded shops had on offer', () => {
+        const db = open();
+        const runId = db.startRun(startOf(), null);
+        const offer = (item: string, rarity: null | string): ShopOffer => ({id: 1, item, name: item, price: 20, rarity, sale: 0});
+        const offers = [offer('wildfire', 'Rare'), offer('brewToday', null)];
+        db.addSnapshot(runId, {data: {items: [], lives: 10, offers, rolls: 0}, day: 1, gold: 60, phase: 'shop', t: 1});
+        db.addSnapshot(runId, {data: {items: [], lives: 10, offers, rolls: 0}, day: 1, gold: 50, phase: 'shop', t: 2});
+
+        expect([...db.itemRarities()]).toEqual([['wildfire', 'Rare']]);
     });
 });

@@ -21,7 +21,7 @@ export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary
     goldSpent   : run.gold_spent,
     id          : run.id,
     income      : run.income,
-    items       : items.map((item) => ({...item, name: catalog.item(item.item)})),
+    items       : items.map((item) => ({...item, name: catalog.item(item.item), rarity: catalog.rarity(item.item)})),
     level       : run.level,
     lives       : run.lives,
     maxHp       : run.max_hp,
@@ -92,6 +92,7 @@ export const itemStats = (db: Database, catalog: Catalog, filter: RunFilter): It
             name       : catalog.item(item),
             offered    : offers?.offered ?? 0,
             pouchRuns  : build?.pouchRuns ?? 0,
+            rarity     : catalog.rarity(item),
             runs       : build?.runs ?? 0,
             wins       : build?.wins ?? 0,
         };

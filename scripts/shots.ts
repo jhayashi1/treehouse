@@ -276,8 +276,11 @@ const install = (data: Payload): void => {
         installUpdate: async () => {
             await Promise.resolve();
         },
-        itemStats     : async () => await Promise.resolve(data.itemStats),
-        live          : async () => await Promise.resolve(data.live),
+        itemStats: async () => await Promise.resolve(data.itemStats),
+        live     : async () => await Promise.resolve(data.live),
+        openPath : async () => {
+            await Promise.resolve();
+        },
         run           : async (runId) => await Promise.resolve(data.runsById[runId] ?? null),
         runs          : async (filter) => await Promise.resolve(data.runs.filter((run) => !filter.mode || run.mode === filter.mode)),
         setLiveCapture: async () => {
