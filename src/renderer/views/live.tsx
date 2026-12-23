@@ -4,8 +4,10 @@ import {Link} from '@tanstack/react-router';
 import {Gamepad2, PowerOff, Radio, TriangleAlert} from 'lucide-react';
 import {useState} from 'react';
 
+import type {EventText} from '@/lib/format';
 import type {Sort} from '@/lib/sort';
 
+import {EncounterTooltip} from '@/components/encounter-chip';
 import {Inventory} from '@/components/inventory';
 import {ItemIcon} from '@/components/item-icon';
 import {PackBadges} from '@/components/pack-badge';
@@ -21,6 +23,7 @@ import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Switch} from '@/components/ui/switch';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
+import {storyOfEvent} from '@/lib/encounters';
 import {describeCounter, describeEvent, formatNumber, formatOptional, isOtherCounter, MODE_LABELS, stars} from '@/lib/format';
 import {useLive} from '@/lib/live';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
@@ -38,6 +41,11 @@ interface CaptureSwitchProps {
 interface ChoicesProps {
     packs: Named[];
     perk : Named | null;
+}
+
+interface FeedLineProps {
+    event: RunEvent;
+    text : EventText;
 }
 
 interface FeedProps {
@@ -378,6 +386,20 @@ const Offers = ({free = false, offers}: OffersProps): JSX.Element => (
     </ul>
 );
 
+// What happened, in words. An encounter says what was on offer when it is hovered or focused.
+const FeedLine = ({event, text}: FeedLineProps): JSX.Element => (event.type === 'encounter'
+    ? (
+        <EncounterTooltip story={storyOfEvent(event)}>
+            <span
+                className='rounded-sm underline decoration-muted-foreground decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                tabIndex={0}
+            >
+                {text.label}
+            </span>
+        </EncounterTooltip>
+    )
+    : <span>{text.label}</span>);
+
 const Feed = ({events}: FeedProps): JSX.Element => {
     if (events.length === 0) {
         return (
@@ -395,7 +417,10 @@ const Feed = ({events}: FeedProps): JSX.Element => {
                         className='flex items-baseline justify-between gap-4 text-sm'
                         key={`${String(event.t)}:${event.type}:${event.item ?? ''}:${String(event.gold)}`}
                     >
-                        <span>{text.label}</span>
+                        <FeedLine
+                            event={event}
+                            text={text}
+                        />
                         <span className='inline-flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums'>
                             {text.amount ?? event.day}
                             <StatIcon stat={text.amount ? 'gold' : 'day'} />
