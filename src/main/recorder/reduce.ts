@@ -581,6 +581,16 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
         return {actions: matchActions, state: {ended: true, lastMatch, outSince: null, run: null}};
     }
 
+    // The day and the trophies never go down within a run. If they have, the old run was
+    // left and another begun without the game being seen outside a run in between.
+    if (state.run && (sample.day < state.run.last.day || sample.trophies < state.run.last.trophies)) {
+        const started = startRun(sample);
+        return {
+            actions: [...endRun(state.run, {...sample, inRun: false}, false), ...started.actions, ...matchActions],
+            state  : {ended: false, lastMatch, outSince: null, run: started.run},
+        };
+    }
+
     const stepped = state.run ? stepRun(state.run, sample) : startRun(sample);
     if (sample.endScreen) {
         return {

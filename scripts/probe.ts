@@ -29,6 +29,7 @@ const describe = (sample: Sample): string[] => [
         + ` damage=${String(sample.totalDamage)}/${String(sample.totalDamageEnemy)} reroll=${JSON.stringify(sample.reroll)}`,
     `items: ${sample.items.map(describeItem).join(' | ')}`,
     `offers: ${sample.offers.map((offer) => `${offer.name} ${String(offer.price)}g`).join(', ')}`,
+    `rewards: ${sample.rewards.map((offer) => offer.name).join(', ')}`,
     `encounter: ${describeEncounter(sample.encounter)}`,
     `lastMatch: ${sample.lastMatch ? `${String(sample.lastMatch.length)} chars` : 'none'}`,
 ];

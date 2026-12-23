@@ -141,6 +141,7 @@ export interface Sample {
     luck            : null | number;
     maxHp           : null | number;
     mode            : RunMode;
+    // What is on the shop's shelves. Items offered by a chest or as a reward are in rewards.
     offers          : ShopOffer[];
     packs           : string[];
     perk            : null | string;
@@ -148,6 +149,8 @@ export interface Sample {
     player          : HpBar | null;
     rating          : null | number;
     reroll          : null | RerollState;
+    // The items a chest or a reward lets the player choose from. Empty when none is open.
+    rewards         : ShopOffer[];
     t               : number;
     totalDamage     : number;
     totalDamageEnemy: number;

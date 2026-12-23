@@ -44,6 +44,8 @@ interface ItemsTableProps {
 }
 
 interface OffersProps {
+    // Chest and reward choices cost nothing, so no price is shown for them.
+    free? : boolean;
     offers: ShopOffer[];
 }
 
@@ -248,7 +250,7 @@ const ItemsTable = ({items}: ItemsTableProps): JSX.Element => (
     </Table>
 );
 
-const Offers = ({offers}: OffersProps): JSX.Element => (
+const Offers = ({free = false, offers}: OffersProps): JSX.Element => (
     <ul className='flex flex-col gap-2'>
         {offers.map((offer) => (
             <li
@@ -258,12 +260,14 @@ const Offers = ({offers}: OffersProps): JSX.Element => (
                 <span className='flex items-center gap-2'>
                     <ItemIcon item={offer.item} />
                     {offer.name}
-                    {offer.sale > 0 && <Badge className='bg-success/15 text-success'>Sale</Badge>}
+                    {!free && offer.sale > 0 && <Badge className='bg-success/15 text-success'>Sale</Badge>}
                 </span>
-                <span className='inline-flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums'>
-                    {formatNumber(offer.price)}
-                    <StatIcon stat='gold' />
-                </span>
+                {!free && (
+                    <span className='inline-flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums'>
+                        {formatNumber(offer.price)}
+                        <StatIcon stat='gold' />
+                    </span>
+                )}
             </li>
         ))}
     </ul>
@@ -364,6 +368,17 @@ export const Live = (): JSX.Element => {
                         )}
                     </div>
                     <div className='flex flex-col gap-4'>
+                        {sample.rewards.length > 0 && (
+                            <Section
+                                description='Pick one in the game. It costs nothing.'
+                                title='Chest'
+                            >
+                                <Offers
+                                    free
+                                    offers={sample.rewards}
+                                />
+                            </Section>
+                        )}
                         {sample.offers.length > 0 && (
                             <Section title='In the shop'>
                                 <Offers offers={sample.offers} />

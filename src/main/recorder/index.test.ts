@@ -32,6 +32,7 @@ const base: Sample = {
     player          : {hp: 500, maxHp: 500},
     rating          : 6521,
     reroll          : {price: 3, rolls: 0},
+    rewards         : [],
     t               : 0,
     totalDamage     : 0,
     totalDamageEnemy: 0,

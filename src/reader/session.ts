@@ -51,6 +51,16 @@ const MAX_INSTANCE_ID = 100_000_000;
 
 const FULL_SCAN_INTERVAL_MS = 8000;
 const NAME_RETRY_MS = 5000;
+// The game unloads its run controller while the battle preparation window is up, and
+// loads it again when the fight starts. Unless the main menu has loaded, the run counts as
+// still going for this long after the controller was last seen.
+const RUN_HOLD_MS = 30_000;
+// Where an instance keeps its vertical position on screen, as a 32-bit float.
+const INSTANCE_Y = 0xF0;
+// Shop items stand on a shelf, a little above the shelf's own position. Items offered
+// anywhere else are the choices from a chest or a reward.
+const SHELVES = ['obj_shelf', 'obj_shelfSmall'];
+const SHELF_REACH = 90;
 
 // The only global variables this reader touches. The game also keeps sign-in tokens in
 // its globals, and those are never read.
@@ -120,6 +130,7 @@ export const attach = (): null | Session => {
     let lastInstanceCount = 0;
     let lastPhase = '';
     let nextNameRetry = 0;
+    let runSeenAt = Number.NEGATIVE_INFINITY;
 
     const slot = (name: string): number | undefined => calibration.slots.get(name);
 
@@ -260,12 +271,22 @@ export const attach = (): null | Session => {
         };
 
         const named = (name: string): Instance | undefined => instances.find((instance) => instance.name === name);
-        const inRun = named('obj_ctrlGame') !== undefined;
+        if (named('obj_ctrlGame')) {
+            runSeenAt = now;
+        }
+        const inRun = runSeenAt === now || (now - runSeenAt < RUN_HOLD_MS && named('obj_ctrlMenu') === undefined);
         const endScreen = flag('endScreen');
         const phase = describePhase(inRun, endScreen, flag('incombat'), flag('shopOpen'));
 
         const items: LiveItem[] = [];
         const offers: ShopOffer[] = [];
+        const rewards: ShopOffer[] = [];
+        const yOf = (instance: Instance): number => read(instance.address + INSTANCE_Y, 4)?.readFloatLE(0) ?? Number.NaN;
+        const shelves = instances.filter((instance) => SHELVES.includes(instance.name)).map(yOf);
+        const onShelf = (instance: Instance): boolean => {
+            const y = yOf(instance);
+            return shelves.some((shelf) => shelf - y > 0 && shelf - y < SHELF_REACH);
+        };
         const characters: EncounterCharacter[] = [];
         const skills: EncounterSkill[] = [];
         const damageLog = slot('damageLog');
@@ -281,7 +302,7 @@ export const attach = (): null | Session => {
             } else if (skillObjects.has(instance.name)) {
                 skills.push(skillOf(instance, vars));
             } else if (offer && priceSlot !== undefined && vars.has(priceSlot)) {
-                offers.push({
+                (onShelf(instance) ? offers : rewards).push({
                     id   : instance.id,
                     item : offer[1],
                     ...labelOf(instance, vars, offer[1]),
@@ -347,6 +368,7 @@ export const attach = (): null | Session => {
             player          : inRun ? hpBar(named('obj_playerHp')) : null,
             rating          : masked('rating'),
             reroll          : phase === 'shop' ? rerollOf(named('obj_reroll')) : null,
+            rewards,
             t               : now,
             totalDamage     : numberIn(globals, 'totalDamage') ?? 0,
             totalDamageEnemy: numberIn(globals, 'totalDamageEnemy') ?? 0,

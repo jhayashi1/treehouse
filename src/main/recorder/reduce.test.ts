@@ -31,6 +31,7 @@ const base: Sample = {
     player          : {hp: 500, maxHp: 500},
     rating          : 6521,
     reroll          : {price: 3, rolls: 0},
+    rewards         : [],
     t               : 0,
     totalDamage     : 0,
     totalDamageEnemy: 0,
@@ -257,7 +258,7 @@ describe('star upgrades', () => {
         const rewards = [offer(31, 'bock', 50), offer(32, 'soulsplitter', 50), offer(33, 'trigem', 50)];
         const actions = play([
             {gold: 8, items: [staff], offers: shop},
-            {gold: 8, items: [staff], offers: [...shop, ...rewards]},
+            {gold: 8, items: [staff], offers: shop, rewards},
             {gold: 8, items: [staff, item(600, 'bock', {slot: -2})], offers: shop},
             {gold: 33, items: [staff], offers: shop},
         ]);
@@ -446,6 +447,17 @@ describe('run end', () => {
 
         expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
         expect(ends(actions)).toEqual([]);
+    });
+
+    it('closes a run and opens another when the day or the trophies go backwards', () => {
+        const actions = play([
+            {day: 6, lives: 5, trophies: 3},
+            {day: 1, gold: 55, lives: 10, phase: 'between', trophies: 0},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(2);
+        expect(ends(actions)).toHaveLength(1);
+        expect(ends(actions)[0]).toMatchObject({complete: false, day: 6, lives: 5, trophies: 3});
     });
 
     it('leaves a run unfinished when the player goes back to the menu mid-run', () => {
