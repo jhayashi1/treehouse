@@ -7,8 +7,8 @@ import type {Sort} from '@/lib/sort';
 import type {Stat} from '@/lib/symbols';
 
 import {ItemIcon} from '@/components/item-icon';
-import {ModeSelect} from '@/components/mode-select';
 import {Page} from '@/components/page';
+import {RunFilters} from '@/components/run-filters';
 import {SortHeader} from '@/components/sort-header';
 import {StatLabel} from '@/components/stat-icon';
 import {EmptyState, ErrorState} from '@/components/state';
@@ -200,10 +200,7 @@ export const Items = (): JSX.Element => {
                             value={search}
                         />
                     </div>
-                    <ModeSelect
-                        onChange={setMode}
-                        value={mode}
-                    />
+                    <RunFilters />
                     <Select
                         onValueChange={setMinRuns}
                         value={minRuns}

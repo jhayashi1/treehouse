@@ -67,7 +67,7 @@ const Option = ({option, passedUp}: OptionProps): JSX.Element => (
             <p className='flex items-center gap-2'>
                 <span className={option.picked ? 'font-semibold' : 'font-medium'}>{option.name}</span>
                 {option.picked && (
-                    <span className='inline-flex items-center gap-0.5 rounded-sm bg-background/10 px-1 font-medium'>
+                    <span className='inline-flex items-center gap-0.5 rounded-sm bg-success/15 px-1 font-medium text-success'>
                         <Check className='size-3' />
                         Taken
                     </span>

@@ -4,10 +4,10 @@ import {Lightbulb} from 'lucide-react';
 import {useState} from 'react';
 
 import {EncounterName} from '@/components/encounter-chip';
-import {ModeSelect} from '@/components/mode-select';
 import {PackBadge} from '@/components/pack-badge';
 import {Page} from '@/components/page';
 import {PerkLabel} from '@/components/perk-icon';
+import {RunFilters} from '@/components/run-filters';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
@@ -75,13 +75,10 @@ const GroupTable = <Row extends GroupStat>({empty, heading, name, rows}: GroupTa
 };
 
 export const Insights = (): JSX.Element => {
-    const [mode, setMode] = useState<RunMode>();
+    const [mode] = useState<RunMode>();
     const insights = useInsights({mode});
     const actions = (
-        <ModeSelect
-            onChange={setMode}
-            value={mode}
-        />
+        <RunFilters />
     );
 
     if (insights.isPending) {

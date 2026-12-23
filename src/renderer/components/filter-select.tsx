@@ -1,39 +1,41 @@
 import type {JSX} from 'react';
 
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
-import {RUN_MODES} from '@/lib/filters';
-import {MODE_LABELS} from '@/lib/format';
+import {cn} from '@/lib/utils';
 
-import type {RunMode} from '../../shared/types';
-
-interface ModeSelectProps {
-    onChange: (mode?: RunMode) => void;
-    value?  : RunMode;
+interface FilterSelectProps<Value extends string> {
+    // What the choice of no filter is called, e.g. "All modes".
+    all     : string;
+    // What is being filtered by, for screen readers.
+    label   : string;
+    onChange: (value?: Value) => void;
+    options : {label: string; value: Value}[];
+    value?  : Value;
 }
 
-const ALL = 'all';
+const ALL = '*';
 
-export const ModeSelect = ({onChange, value}: ModeSelectProps): JSX.Element => (
+export const FilterSelect = <Value extends string>({all, label, onChange, options, value}: FilterSelectProps<Value>): JSX.Element => (
     <Select
         onValueChange={(choice) => {
-            onChange(RUN_MODES.find((mode) => mode === choice));
+            onChange(options.find((option) => option.value === choice)?.value);
         }}
         value={value ?? ALL}
     >
         <SelectTrigger
-            aria-label='Game mode'
-            className='w-34'
+            aria-label={label}
+            className={cn('w-30 bg-well text-xs dark:bg-well', value !== undefined && 'border-primary/40 text-primary')}
         >
             <SelectValue />
         </SelectTrigger>
         <SelectContent>
-            <SelectItem value={ALL}>All modes</SelectItem>
-            {RUN_MODES.map((mode) => (
+            <SelectItem value={ALL}>{all}</SelectItem>
+            {options.map((option) => (
                 <SelectItem
-                    key={mode}
-                    value={mode}
+                    key={option.value}
+                    value={option.value}
                 >
-                    {MODE_LABELS[mode]}
+                    {option.label}
                 </SelectItem>
             ))}
         </SelectContent>

@@ -30,3 +30,11 @@ void window.api.live().then((initial) => {
 });
 
 export const useLive = (): LiveState | null => useSyncExternalStore(subscribe, () => state);
+
+const recording = (): LiveState | null => (state?.status.state === 'attached' && state.sample?.inRun ? state : null);
+
+// The run being recorded and the day it is on, or null when none is. A screen that needs
+// only one of these is not drawn again with every reading.
+export const useLiveRunId = (): null | number => useSyncExternalStore(subscribe, () => recording()?.runId ?? null);
+
+export const useLiveDay = (): null | number => useSyncExternalStore(subscribe, () => recording()?.sample?.day ?? null);

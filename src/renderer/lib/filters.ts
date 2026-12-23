@@ -1,3 +1,5 @@
+import {useNavigate, useSearch} from '@tanstack/react-router';
+
 import type {RunFilter, RunMode} from '../../shared/types';
 
 // What the lists are narrowed down to. It is kept in the address, so it stays as you move
@@ -14,6 +16,12 @@ export interface Filters extends RunFilter {
 export type ResultFilter = 'loss' | 'win';
 
 export type SourceFilter = 'live' | 'save';
+
+interface FiltersControl {
+    clear     : () => void;
+    filters   : Filters;
+    setFilters: (changes: Filters) => void;
+}
 
 export const RUN_MODES: RunMode[] = ['ranked', 'casual', 'duos', 'endless', 'unknown'];
 
@@ -39,3 +47,21 @@ export const toRunFilter = ({encounter, mode, pack, perk}: Filters): RunFilter =
 
 // Everything but what one screen adds for itself, for links from one screen to another.
 export const keepFilters = (address: Filters): Filters => readFilters({...address});
+
+export const isFiltered = (filters: Filters): boolean => Object.values(filters).some((value) => value !== undefined);
+
+// The filters in the address, and ways to change them that leave the rest of it alone.
+export const useFilters = (): FiltersControl => {
+    const filters = readFilters(useSearch({strict: false}));
+    const navigate = useNavigate();
+    const setFilters = (changes: Filters): void => {
+        void navigate({replace: true, search: (address) => ({...address, ...changes}), to: '.'});
+    };
+    return {
+        clear: (): void => {
+            setFilters(readFilters({}));
+        },
+        filters,
+        setFilters,
+    };
+};

@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/sidebar';
 import {keepFilters} from '@/lib/filters';
 import {formatTime, plural} from '@/lib/format';
-import {useLive} from '@/lib/live';
+import {useLive, useLiveDay} from '@/lib/live';
 import {useStatus, useUpdates} from '@/lib/queries';
 import {cn} from '@/lib/utils';
 
@@ -64,14 +64,8 @@ const READER: Record<ReaderState, {dot: string; title: string}> = {
 // collapsed to icons.
 const BADGE = 'ml-auto shrink-0 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1 group-data-[collapsible=icon]:right-1';
 
-// The day of the run being recorded, or null when none is.
-const useRecordingDay = (): null | number => {
-    const live = useLive();
-    return live?.status.state === 'attached' && live.sample?.inRun ? live.sample.day : null;
-};
-
 const LiveBadge = (): JSX.Element | null => {
-    const day = useRecordingDay();
+    const day = useLiveDay();
     return day === null
         ? null
         : (
@@ -143,7 +137,7 @@ const StatusLink = ({active = false, detail, dot, title, to}: StatusLinkProps): 
 
 const ReaderStatus = (): JSX.Element | null => {
     const live = useLive();
-    const day = useRecordingDay();
+    const day = useLiveDay();
     if (!live) {
         return null;
     }

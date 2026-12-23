@@ -12,7 +12,7 @@ interface PerkProps {
     perk      : string;
 }
 
-const PICTURE = 'size-7 shrink-0 rounded-sm';
+const PICTURE = 'size-7 align-middle shrink-0 rounded-sm';
 
 const usePerkPicture = (perk: string): null | string => {
     const {data: icons} = useIcons();

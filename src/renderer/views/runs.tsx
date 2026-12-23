@@ -2,105 +2,212 @@ import type {JSX} from 'react';
 
 import {Link, useNavigate} from '@tanstack/react-router';
 import {History, Star} from 'lucide-react';
-import {useState} from 'react';
 
-import {ItemChip, PouchChip} from '@/components/item-chip';
-import {ModeSelect} from '@/components/mode-select';
+import type {ResultFilter, SourceFilter} from '@/lib/filters';
+
+import {BuildStrip} from '@/components/build-strip';
 import {Page} from '@/components/page';
 import {PerkIcon} from '@/components/perk-icon';
+import {Pill} from '@/components/pill';
 import {ResultBadge} from '@/components/result-badge';
+import {RunFilters} from '@/components/run-filters';
+import {SearchInput} from '@/components/search-input';
+import {Segmented} from '@/components/segmented';
 import {StatIcon} from '@/components/stat-icon';
 import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
+import {Toolbar} from '@/components/toolbar';
 import {BlurFade} from '@/components/ui/blur-fade';
 import {Button} from '@/components/ui/button';
 import {NumberTicker} from '@/components/ui/number-ticker';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
-import {formatDate, isWin, MODE_LABELS, percent, runResult, winRateColor} from '@/lib/format';
+import {isFiltered, keepFilters, toRunFilter, useFilters} from '@/lib/filters';
+import {formatDate, formatTime, MODE_LABELS, percent, plural, RESULT_LABELS, runResult, winRateColor} from '@/lib/format';
+import {useLive, useLiveRunId} from '@/lib/live';
 import {useRuns, useStatus} from '@/lib/queries';
+import {matchRuns, runTotals} from '@/lib/runs';
+import {cn} from '@/lib/utils';
 
-import type {RunMode, RunSummary} from '../../shared/types';
+import type {RunSummary} from '../../shared/types';
+
+import {WIN_TROPHIES} from '../../shared/types';
+
+type Choice<Value extends string> = 'all' | Value;
+
+interface FormProps {
+    form: ('loss' | 'win')[];
+}
 
 interface RunRowProps {
-    run: RunSummary;
+    isLive: boolean;
+    run   : RunSummary;
 }
 
 interface RunsProps {
     runs: RunSummary[];
 }
 
+const PLAYER = 1;
+
 const FULL_LIVES = 10;
 
-const RunTotals = ({runs}: RunsProps): JSX.Element => {
-    const finished = runs.filter((run) => run.complete);
-    const wins = finished.filter(isWin);
-    const trophies = finished.reduce((sum, run) => sum + (run.trophies ?? 0), 0);
-    const winRate = Math.round(percent(wins.length, finished.length));
-    const flawless = wins.filter((run) => run.lives === FULL_LIVES);
+const RESULTS: {label: string; value: Choice<ResultFilter>}[] = [
+    {label: 'All results', value: 'all'},
+    {label: 'Wins', value: 'win'},
+    {label: 'Losses', value: 'loss'},
+];
+
+const SOURCES: {label: string; value: Choice<SourceFilter>}[] = [
+    {label: 'All sources', value: 'all'},
+    {label: 'Recorded live', value: 'live'},
+    {label: 'Save file only', value: 'save'},
+];
+
+const RecentForm = ({form}: FormProps): JSX.Element => (
+    <div className='flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs surface'>
+        <span className='text-muted-foreground'>{`Last ${String(form.length)}, newest first`}</span>
+        <ol className='flex items-center gap-1'>
+            {form.map((result, index) => (
+                <li
+                    className={cn(
+                        'flex size-4 items-center justify-center rounded-sm text-[0.625rem] font-bold',
+                        result === 'win' ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
+                    )}
+                    key={`:${String(index)}`}
+                >
+                    <span aria-hidden>{RESULT_LABELS[result].charAt(0)}</span>
+                    <span className='sr-only'>{RESULT_LABELS[result]}</span>
+                </li>
+            ))}
+        </ol>
+    </div>
+);
+
+const Totals = ({runs}: RunsProps): JSX.Element => {
+    const liveRunId = useLiveRunId();
+    const {finished, flawless, trophies, wins} = runTotals(runs);
+    const winRate = Math.round(percent(wins, finished));
+    const open = runs.length - finished;
+    const recording = runs.some((run) => run.id === liveRunId);
     return (
-        <div className='grid grid-cols-4 gap-4'>
+        <div className='grid grid-cols-4 gap-3'>
             <StatTile
                 glow
-                hint='Finished runs on record'
-                label='Runs'
-                value={<NumberTicker value={finished.length} />}
+                hint={open === 0 ? 'On record' : `+${String(open)} ${recording ? 'being recorded now' : 'left unfinished'}`}
+                label='Finished runs'
+                value={<NumberTicker value={finished} />}
             />
             <StatTile
-                accent={winRateColor(winRate)}
+                accent={finished === 0 ? undefined : winRateColor(winRate)}
                 glow
-                hint={`${String(wins.length)} of ${String(finished.length)} reached 10 trophies`}
+                hint={`${String(wins)} of ${String(finished)} won`}
                 label='Win rate'
                 progress={winRate}
-                value={(
-                    <>
-                        <NumberTicker value={winRate} />
-                        %
-                    </>
-                )}
+                value={finished === 0
+                    ? '-'
+                    : (
+                        <>
+                            <NumberTicker value={winRate} />
+                            %
+                        </>
+                    )}
             />
             <StatTile
+                accent='var(--gold)'
                 glow
-                hint='Out of 10 per run'
+                hint={`Out of ${String(WIN_TROPHIES)} per run`}
+                icon={<StatIcon stat='trophies' />}
                 label='Average trophies'
                 value={(
                     <NumberTicker
                         decimalPlaces={1}
-                        value={finished.length === 0 ? 0 : trophies / finished.length}
+                        value={trophies}
                     />
                 )}
             />
             <StatTile
                 glow
-                hint='Wins without losing a life'
+                hint='Won without losing a life'
+                icon={<StatIcon stat='lives' />}
                 label='Flawless wins'
-                value={<NumberTicker value={flawless.length} />}
+                value={<NumberTicker value={flawless} />}
             />
         </div>
     );
 };
 
-const RunRow = ({run}: RunRowProps): JSX.Element => {
+const RunsToolbar = ({runs}: RunsProps): JSX.Element => {
+    const {filters, setFilters} = useFilters();
+    return (
+        <>
+            <Toolbar
+                end={(
+                    <p className='text-xs text-muted-foreground tabular-nums'>
+                        {`Showing ${String(matchRuns(runs, filters).length)} of ${plural(runs.length, 'run')}`}
+                    </p>
+                )}
+            >
+                <Segmented
+                    label='Result'
+                    onChange={(result) => {
+                        setFilters({result: result === 'all' ? undefined : result});
+                    }}
+                    options={RESULTS}
+                    value={filters.result ?? 'all'}
+                />
+                <Segmented
+                    label='Source'
+                    onChange={(source) => {
+                        setFilters({source: source === 'all' ? undefined : source});
+                    }}
+                    options={SOURCES}
+                    value={filters.source ?? 'all'}
+                />
+            </Toolbar>
+            <Toolbar>
+                <SearchInput
+                    label='Search items and perks'
+                    onChange={(search) => {
+                        setFilters({search: search || undefined});
+                    }}
+                    value={filters.search ?? ''}
+                />
+                <RunFilters />
+            </Toolbar>
+        </>
+    );
+};
+
+// The game adds the final build when the run is over, so until then the tower comes from
+// the running game.
+const LiveBuild = (): JSX.Element => {
+    const live = useLive();
+    return <BuildStrip items={(live?.sample?.items ?? []).filter((item) => item.team === PLAYER)} />;
+};
+
+const SourceBadge = ({run}: {run: RunSummary}): JSX.Element => (
+    <Pill tone={run.source === 'save' ? 'muted' : 'azure'}>{run.source === 'save' ? 'Build only' : 'Full log'}</Pill>
+);
+
+const RunRow = ({isLive, run}: RunRowProps): JSX.Element => {
     const navigate = useNavigate();
-    const tower = run.items.filter((item) => item.slot > 0);
-    const pouch = run.items.filter((item) => item.slot <= 0);
-    const params = {runId: String(run.id)};
+    const link = {params: {runId: String(run.id)}, search: keepFilters, to: '/runs/$runId'} as const;
     return (
         <TableRow
-            className='cursor-pointer'
+            className='h-13 cursor-pointer has-[a:focus-visible]:bg-muted/50'
             onClick={(event) => {
-                // The link and the chips in the row look after their own clicks.
-                if (!(event.target as Element).closest('a, [tabindex]')) {
-                    void navigate({params, to: '/runs/$runId'});
+                // The link looks after its own clicks, and the build is there to be looked at.
+                if (!(event.target as Element).closest('a, ul')) {
+                    void navigate(link);
                 }
             }}
         >
-            <TableCell className='whitespace-nowrap'>
-                <span className='inline-flex items-center gap-2'>
+            <TableCell className='pl-4'>
+                <span className='flex items-center gap-1.5'>
                     <Link
-                        className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-                        params={params}
-                        to='/runs/$runId'
+                        className='rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+                        {...link}
                     >
                         {formatDate(run.playedOn)}
                     </Link>
@@ -111,25 +218,34 @@ const RunRow = ({run}: RunRowProps): JSX.Element => {
                         />
                     )}
                 </span>
+                {run.startedAt !== null && <span className='block text-xs text-muted-foreground'>{formatTime(run.startedAt)}</span>}
             </TableCell>
-            <TableCell><ResultBadge result={runResult(run)} /></TableCell>
-            <TableCell className='tabular-nums'>
-                <span className='inline-flex items-center gap-1'>
-                    <StatIcon stat='trophies' />
-                    {run.trophies ?? '-'}
+            <TableCell>
+                {isLive
+                    ? (
+                        <Pill
+                            dot='pulse'
+                            tone='amber'
+                        >
+                            Live
+                        </Pill>
+                    )
+                    : <ResultBadge result={runResult(run)} />}
+            </TableCell>
+            <TableCell className={cn('text-right font-semibold tabular-nums', run.trophies === WIN_TROPHIES && 'text-gold')}>
+                {`${String(run.trophies ?? '-')}/${String(WIN_TROPHIES)}`}
+            </TableCell>
+            <TableCell className={cn('text-right tabular-nums', run.lives === FULL_LIVES && 'text-success', run.lives === 0 && 'text-destructive')}>
+                {run.lives ?? '-'}
+            </TableCell>
+            <TableCell className='text-right text-muted-foreground tabular-nums'>{run.finalDay ?? '-'}</TableCell>
+            <TableCell>
+                <span className='flex gap-x-2 gap-y-0.5 max-xl:flex-col xl:items-center'>
+                    {run.mode !== 'unknown' && MODE_LABELS[run.mode]}
+                    <SourceBadge run={run} />
                 </span>
             </TableCell>
-            <TableCell className='tabular-nums'>
-                <span className='inline-flex items-center gap-1'>
-                    <StatIcon stat='lives' />
-                    {run.lives ?? '-'}
-                </span>
-            </TableCell>
-            <TableCell className='tabular-nums'>{run.finalDay ?? '-'}</TableCell>
-            <TableCell className='whitespace-nowrap text-muted-foreground'>
-                {run.mode === 'unknown' ? '-' : MODE_LABELS[run.mode]}
-            </TableCell>
-            <TableCell className='whitespace-nowrap text-muted-foreground'>
+            <TableCell className='text-muted-foreground'>
                 {run.perk
                     ? (
                         <PerkIcon
@@ -139,54 +255,66 @@ const RunRow = ({run}: RunRowProps): JSX.Element => {
                     )
                     : '-'}
             </TableCell>
-            <TableCell>
-                <div className='flex flex-wrap gap-1'>
-                    {tower.map((item) => (
-                        <ItemChip
-                            item={item}
-                            key={item.slot}
-                        />
-                    ))}
-                    {pouch.length > 0 && <PouchChip items={pouch} />}
-                </div>
-            </TableCell>
+            <TableCell className='pr-4'>{isLive && run.items.length === 0 ? <LiveBuild /> : <BuildStrip items={run.items} />}</TableCell>
         </TableRow>
     );
 };
 
-const RunTable = ({runs}: RunsProps): JSX.Element => (
-    <div className='mt-6 surface rounded-xl p-2'>
-        <Table>
-            <TableHeader>
-                <TableRow className='hover:bg-transparent'>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Result</TableHead>
-                    <TableHead><StatIcon stat='trophies' /></TableHead>
-                    <TableHead><StatIcon stat='lives' /></TableHead>
-                    <TableHead><StatIcon stat='day' /></TableHead>
-                    <TableHead>Mode</TableHead>
-                    <TableHead>Perk</TableHead>
-                    <TableHead>Final build</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {runs.map((run) => (
-                    <RunRow
-                        key={run.id}
-                        run={run}
-                    />
-                ))}
-            </TableBody>
-        </Table>
-    </div>
-);
+const RunTable = ({runs}: RunsProps): JSX.Element => {
+    const {clear, filters} = useFilters();
+    const liveRunId = useLiveRunId();
+    const visible = matchRuns(runs, filters);
+    return (
+        <div className='overflow-hidden rounded-xl surface'>
+            <Table>
+                <TableHeader>
+                    <TableRow className='hover:bg-transparent'>
+                        <TableHead className='pl-4'>Played</TableHead>
+                        <TableHead>Result</TableHead>
+                        <TableHead className='text-right'>Trophies</TableHead>
+                        <TableHead className='text-right'>Lives</TableHead>
+                        <TableHead className='text-right'>Day</TableHead>
+                        <TableHead>Mode</TableHead>
+                        <TableHead>Perk</TableHead>
+                        <TableHead className='pr-4'>Final tower</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {visible.map((run) => (
+                        <RunRow
+                            isLive={run.id === liveRunId}
+                            key={run.id}
+                            run={run}
+                        />
+                    ))}
+                </TableBody>
+            </Table>
+            {visible.length === 0 && (
+                <div className='flex flex-col items-center gap-4 py-16 text-center'>
+                    <div>
+                        <p className='text-sm font-medium'>No runs match these filters</p>
+                        <p className='mt-1 max-w-[60ch] text-xs text-balance text-muted-foreground'>
+                            The mode and the packs are only known for runs recorded while the tracker was open.
+                        </p>
+                    </div>
+                    <Button
+                        onClick={clear}
+                        variant='secondary'
+                    >
+                        Clear filters
+                    </Button>
+                </div>
+            )}
+        </div>
+    );
+};
 
 const RunsSkeleton = (): JSX.Element => (
-    <div className='flex flex-col gap-6'>
-        <div className='grid grid-cols-4 gap-4'>
+    <div className='flex flex-col gap-5'>
+        <div className='grid grid-cols-4 gap-3'>
             {['runs', 'win-rate', 'trophies', 'flawless'].map((tile) => (
                 <Skeleton
-                    className='h-32 rounded-xl'
+                    className='h-28 rounded-xl'
                     key={tile}
                 />
             ))}
@@ -195,16 +323,16 @@ const RunsSkeleton = (): JSX.Element => (
     </div>
 );
 
+const countRuns = (runs: RunSummary[]): string => {
+    const {finished} = runTotals(runs);
+    const open = runs.length - finished;
+    return `${plural(finished, 'finished run')}${open === 0 ? '' : ` and ${String(open)} unfinished`}, newest first. Open one for its gold, fights and purchases.`;
+};
+
 export const Runs = (): JSX.Element => {
-    const [mode, setMode] = useState<RunMode>();
-    const runs = useRuns({mode});
+    const {filters} = useFilters();
+    const runs = useRuns(toRunFilter(filters));
     const {data: status} = useStatus();
-    const actions = (
-        <ModeSelect
-            onChange={setMode}
-            value={mode}
-        />
-    );
 
     if (runs.isPending) {
         return (
@@ -231,32 +359,7 @@ export const Runs = (): JSX.Element => {
         );
     }
 
-    if (runs.data.length === 0 && mode !== undefined) {
-        return (
-            <Page
-                actions={actions}
-                subtitle='Your run history'
-                title='Runs'
-            >
-                <EmptyState
-                    action={(
-                        <Button
-                            onClick={() => {
-                                setMode(undefined);
-                            }}
-                        >
-                            Show all modes
-                        </Button>
-                    )}
-                    description='The mode is only known for runs recorded while the tracker was open. Runs read from the save file are listed under their own entry.'
-                    icon={History}
-                    title='No runs in this mode yet'
-                />
-            </Page>
-        );
-    }
-
-    if (runs.data.length === 0) {
+    if (runs.data.length === 0 && !isFiltered(filters)) {
         return (
             <Page
                 subtitle='Your run history'
@@ -273,15 +376,22 @@ export const Runs = (): JSX.Element => {
         );
     }
 
+    const {form} = runTotals(runs.data);
     return (
         <Page
-            actions={actions}
-            subtitle={`${String(runs.data.length)} runs, newest first. Open one for its gold, fights and purchases.`}
+            actions={form.length > 0 && <RecentForm form={form} />}
+            subtitle={countRuns(runs.data)}
             title='Runs'
         >
-            <BlurFade duration={0.25}>
-                <RunTotals runs={runs.data} />
-                <RunTable runs={runs.data} />
+            <BlurFade
+                className='flex flex-col gap-5'
+                duration={0.25}
+            >
+                <Totals runs={runs.data} />
+                <div className='flex flex-col gap-3'>
+                    <RunsToolbar runs={runs.data} />
+                    <RunTable runs={runs.data} />
+                </div>
             </BlurFade>
         </Page>
     );
