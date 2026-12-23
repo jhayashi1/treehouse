@@ -1,0 +1,75 @@
+import {createHashHistory, createRootRoute, createRoute, createRouter, redirect} from '@tanstack/react-router';
+
+import {AppShell} from '@/components/app-shell';
+import {Insights} from '@/views/insights';
+import {Items} from '@/views/items';
+import {Live} from '@/views/live';
+import {RunDetail} from '@/views/run-detail';
+import {Runs} from '@/views/runs';
+import {Settings} from '@/views/settings';
+
+const rootRoute = createRootRoute({component: AppShell});
+
+const indexRoute = createRoute({
+    beforeLoad: () => {
+        throw redirect({to: '/runs'});
+    },
+    getParentRoute: () => rootRoute,
+    path          : '/',
+});
+
+const liveRoute = createRoute({
+    component     : Live,
+    getParentRoute: () => rootRoute,
+    path          : '/live',
+});
+
+const runsRoute = createRoute({
+    component     : Runs,
+    getParentRoute: () => rootRoute,
+    path          : '/runs',
+});
+
+const runDetailRoute = createRoute({
+    component     : RunDetail,
+    getParentRoute: () => rootRoute,
+    path          : '/runs/$runId',
+});
+
+const itemsRoute = createRoute({
+    component     : Items,
+    getParentRoute: () => rootRoute,
+    path          : '/items',
+});
+
+const insightsRoute = createRoute({
+    component     : Insights,
+    getParentRoute: () => rootRoute,
+    path          : '/insights',
+});
+
+const settingsRoute = createRoute({
+    component     : Settings,
+    getParentRoute: () => rootRoute,
+    path          : '/settings',
+});
+
+// The app is loaded from a file URL once packaged, so routes live in the hash.
+export const router = createRouter({
+    history  : createHashHistory(),
+    routeTree: rootRoute.addChildren([
+        indexRoute,
+        liveRoute,
+        runsRoute,
+        runDetailRoute,
+        itemsRoute,
+        insightsRoute,
+        settingsRoute,
+    ]),
+});
+
+declare module '@tanstack/react-router' {
+    interface Register {
+        router: typeof router;
+    }
+}

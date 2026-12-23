@@ -1,0 +1,147 @@
+import type {JSX} from 'react';
+
+import {Lightbulb} from 'lucide-react';
+import {useState} from 'react';
+
+import {ModeSelect} from '@/components/mode-select';
+import {Page} from '@/components/page';
+import {EmptyState, ErrorState} from '@/components/state';
+import {Skeleton} from '@/components/ui/skeleton';
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
+import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
+import {WinRate} from '@/components/win-rate';
+import {ALL_MODES, toFilter, useInsights} from '@/lib/queries';
+
+import type {GroupStat} from '../../shared/types';
+
+interface GroupTableProps {
+    empty  : string;
+    heading: string;
+    rows   : GroupStat[];
+}
+
+const SUBTITLE = 'How your finished runs went by perk, pack and encounter';
+
+const GroupTable = ({empty, heading, rows}: GroupTableProps): JSX.Element => {
+    if (rows.length === 0) {
+        return <p className='p-4 text-sm text-muted-foreground'>{empty}</p>;
+    }
+    return (
+        <Table>
+            <TableHeader>
+                <TableRow className='hover:bg-transparent'>
+                    <TableHead>{heading}</TableHead>
+                    <TableHead className='text-right'>Runs</TableHead>
+                    <TableHead>Win rate</TableHead>
+                    <TableHead className='text-right'>Avg trophies</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {rows.map((row) => (
+                    <TableRow key={row.key}>
+                        <TableCell className='font-medium'>{row.name}</TableCell>
+                        <TableCell className='text-right tabular-nums'>{row.runs}</TableCell>
+                        <TableCell>
+                            <WinRate
+                                runs={row.runs}
+                                wins={row.wins}
+                            />
+                        </TableCell>
+                        <TableCell className='text-right tabular-nums'>{row.avgTrophies.toFixed(1)}</TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
+    );
+};
+
+export const Insights = (): JSX.Element => {
+    const [mode, setMode] = useState(ALL_MODES);
+    const insights = useInsights(toFilter(mode));
+    const actions = (
+        <ModeSelect
+            onChange={setMode}
+            value={mode}
+        />
+    );
+
+    if (insights.isPending) {
+        return (
+            <Page
+                subtitle='Loading your results'
+                title='Insights'
+            >
+                <Skeleton className='h-96 rounded-xl' />
+            </Page>
+        );
+    }
+
+    if (insights.isError) {
+        return (
+            <Page
+                subtitle={SUBTITLE}
+                title='Insights'
+            >
+                <ErrorState
+                    message={insights.error.message}
+                    onRetry={() => void insights.refetch()}
+                />
+            </Page>
+        );
+    }
+
+    const {encounters, packs, perks} = insights.data;
+    if (mode === ALL_MODES && perks.length + packs.length + encounters.length === 0) {
+        return (
+            <Page
+                subtitle={SUBTITLE}
+                title='Insights'
+            >
+                <EmptyState
+                    description='Once a finished run is on record, this page compares your results by the perk you took, the packs in play and the encounters you chose.'
+                    icon={Lightbulb}
+                    title='Nothing to compare yet'
+                />
+            </Page>
+        );
+    }
+
+    return (
+        <Page
+            actions={actions}
+            subtitle={SUBTITLE}
+            title='Insights'
+        >
+            <Tabs defaultValue='perks'>
+                <TabsList>
+                    <TabsTrigger value='perks'>Perks</TabsTrigger>
+                    <TabsTrigger value='packs'>Packs</TabsTrigger>
+                    <TabsTrigger value='encounters'>Encounters</TabsTrigger>
+                </TabsList>
+                <div className='mt-2 rounded-xl bg-card p-2'>
+                    <TabsContent value='perks'>
+                        <GroupTable
+                            empty='No finished runs with a known perk match this filter.'
+                            heading='Perk'
+                            rows={perks}
+                        />
+                    </TabsContent>
+                    <TabsContent value='packs'>
+                        <GroupTable
+                            empty='Packs are only known for runs recorded while the tracker was open. None match this filter yet.'
+                            heading='Pack'
+                            rows={packs}
+                        />
+                    </TabsContent>
+                    <TabsContent value='encounters'>
+                        <GroupTable
+                            empty="Encounters come from the game's own record of a finished run. None match this filter yet."
+                            heading='Encounter'
+                            rows={encounters}
+                        />
+                    </TabsContent>
+                </div>
+            </Tabs>
+        </Page>
+    );
+};
