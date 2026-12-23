@@ -84,6 +84,9 @@ export const formatDate = (playedOn: string): string => dateFormat.format(new Da
 
 export const formatTime = (timestamp: number): string => timeFormat.format(new Date(timestamp));
 
+// Always in full, for the figures the game itself writes out.
+export const formatFull = (value: number): string => fullFormat.format(Math.round(value));
+
 // In full below ten thousand, compact above it.
 export const formatNumber = (value: number): string => (Math.abs(value) < 10_000
     ? fullFormat.format(Math.round(value))

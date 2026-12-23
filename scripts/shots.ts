@@ -23,13 +23,15 @@ import {findGameDir, savePath} from '../src/main/game';
 import {extractIcons} from '../src/main/icons';
 import {createRecorder} from '../src/main/recorder';
 import {importSave} from '../src/main/save/watcher';
-import {insights, itemStats, namedPacks, runDetail, toSummary} from '../src/main/views';
+import {insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} from '../src/main/views';
 import {API_METHODS} from '../src/shared/types';
 
 interface Shot {
     height?: number;
     live?  : LiveState;
     name   : string;
+    // Without the pictures cut from the game, as when its files cannot be read.
+    pictures?: boolean;
     route  : string;
     // What to do on the page before the picture is taken.
     steps? : (page: Page) => Promise<void>;
@@ -176,9 +178,9 @@ const starStaff = {...staff, stars: 1};
 const day3 = {day: 3, gold: 77, items: [starStaff, shield, blade, tome], lives: 9, trophies: 1} satisfies Partial<Sample>;
 
 // An encounter after the second fight: three characters, then the skills of the one chosen.
-const vlado: EncounterCharacter = {id: 700, key: 'chooseDraven', name: 'Count Vlado', skills: ['Gain Amulet', 'Cursed Item']};
-const lyra: EncounterCharacter = {id: 701, key: 'chooseLyra', name: 'Lyra', skills: ['Restoration', 'Free Rolls']};
-const celestia: EncounterCharacter = {id: 702, key: 'chooseCelestia', name: 'Celestia', skills: ['Benediction', 'Ascendence']};
+const vlado: EncounterCharacter = {id: 700, key: 'chooseDraven', name: 'Count Vlado', skills: ['Cursed Item', 'Gain Amulet']};
+const lyra: EncounterCharacter = {id: 701, key: 'chooseLyra', name: 'Lyra', skills: ['Deep Freeze', 'Northern Blessing']};
+const celestia: EncounterCharacter = {id: 702, key: 'chooseCelestia', name: 'Celestia', skills: ['Special Gift', 'Wish']};
 const vladoSkills: EncounterSkill[] = [
     {id: 710, key: 'gainHisAmulet', name: 'Gain Amulet', text: 'Gain a 1-Star Nightquill.'},
     {id: 711, key: 'cursedArtifact', name: 'Cursed Item', text: 'Discover a Cursed Item.'},
@@ -249,27 +251,106 @@ const live: LiveState = {
     perk   : lastSample.perk ? catalog.perk(lastSample.perk) : null,
     runId  : liveRunId,
     sample : lastSample,
+    skills : [],
     status,
 };
 
 // The live state at the first reading of the script that fits.
-const liveAt = (fits: (sample: Sample) => boolean): LiveState => ({...live, sample: samples.find(fits) ?? lastSample});
+const liveAt = (fits: (sample: Sample) => boolean): LiveState => {
+    const sample = samples.find(fits) ?? lastSample;
+    return {...live, sample, skills: offeredSkills(catalog, sample)};
+};
+
+// The screen is told of these readings one after another, as it is while the game runs.
+const replay = (states: LiveState[]) => async (page: Page): Promise<void> => {
+    await page.evaluate((readings) => {
+        const {pushLive} = window as unknown as {pushLive: (state: LiveState) => void};
+        readings.forEach(pushLive);
+    }, states);
+};
 
 const press = (name: string, role: 'button' | 'radio' | 'tab' = 'button') => async (page: Page): Promise<void> => {
     await page.getByRole(role, {name}).first().click();
 };
 
+const midFight = liveAt((sample) => sample.phase === 'combat' && sample.day === 2);
+
+// The same fight a little earlier, when both sides had more health.
+const before = (state: LiveState, ms: number): LiveState => ({
+    ...state,
+    sample: state.sample && {
+        ...state.sample,
+        enemy : state.sample.enemy && {...state.sample.enemy, hp: state.sample.enemy.hp + 84},
+        player: state.sample.player && {...state.sample.player, hp: state.sample.player.hp + 36},
+        t     : state.sample.t - ms,
+    },
+});
+
+// Late in a run: full towers, large numbers, and much of the damage credited to no item.
+const lateFight: LiveState = {
+    ...midFight,
+    sample: {
+        ...lastSample,
+        day      : 9,
+        enemy    : {hp: 3077, maxHp: 7910},
+        enemyName: 'Maelle',
+        gold     : 28,
+        items    : [
+            {...starStaff, counters: {damageLog: 768, shockLog: 96, triggersLog: 48}},
+            {...shield, counters: {shieldLog: 2432, triggersLog: 8}},
+            {...blade, counters: {critsLog: 7, damageLog: 60, goldLog: 15, triggersLog: 5}},
+            item(140, 'runicShield', 4, {counters: {healLog: 456, shieldLog: 280, triggersLog: 12}, stars: 2}),
+            item(141, 'crescentshot', 5, {counters: {damageLog: 9, triggersLog: 9}}),
+            item(142, 'crystalFlare', 6, {counters: {burnLog: 5, poisonLog: 5, shockLog: 5, triggersLog: 4}, stars: 3}),
+            tome,
+            item(143, 'petalStaff', -3),
+            {...dagger, counters: {critsLog: 7, damageLog: 2209, triggersLog: 40}},
+            {...whip, counters: {bleedLog: 21, damageLog: 672, triggersLog: 7}, stars: 2},
+            ...['brewToday', 'wildfire', 'bloodPact', 'huntersTome'].map((key, index) => item(910 + index, key, 9 + index, {counters: {triggersLog: 4}, team: 2})),
+        ],
+        level           : 9,
+        phase           : 'combat',
+        player          : {hp: 11_709, maxHp: 14_744},
+        totalDamage     : 7805,
+        totalDamageEnemy: 2945,
+        trophies        : 6,
+        xp              : 42,
+        xpMax           : 84,
+    },
+};
+
+// The shop with two spare copies in the pouch and a third on the shelf, short of gold for one offer.
+const withCopies: LiveState = {
+    ...live,
+    sample: {
+        ...lastSample,
+        gold  : 32,
+        items : [...lastSample.items, item(130, 'petalStaff', -3), item(131, 'petalStaff', -4), item(132, 'nobleSpear', -5)],
+        offers: [...thirdShop, offer(13, 'poisonDagger', 30), offer(14, 'petalStaff', 30), offer(15, 'huntersTome', 25), offer(16, 'nobleSpear', 25, 1)],
+        reroll: {price: 3, rolls: 2},
+    },
+};
+
+// The window before a fight covers the run, and a reading comes back with nothing in it.
+const covered: LiveState = {...withCopies, sample: {...lastSample, items: [], offers: [], phase: 'between', slots: []}};
+
 const runRoute = `/runs/${String(liveRunId)}`;
 
 const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '01-live-shop', route: '/live'},
-    {live: liveAt((sample) => sample.phase === 'combat' && sample.day === 2), name: '02-live-fight', route: '/live'},
-    {live: liveAt((sample) => sample.phase === 'combat' && sample.day === 2), name: '02-live-fight-theirs', route: '/live', steps: press('Maelle', 'radio')},
+    {live: withCopies, name: '01-live-shop-star', route: '/live'},
+    {live: before(midFight, 2000), name: '02-live-fight', route: '/live', steps: replay([midFight])},
+    {live: lateFight, name: '02-live-fight-late', route: '/live'},
+    {live: midFight, name: '02-live-fight-by-shield', route: '/live', steps: press('Shield')},
+    {live: withCopies, name: '02-live-preparing', route: '/live', steps: replay([covered])},
     {live: liveAt((sample) => sample.encounter.characters.length > 0), name: '03-live-visitors', route: '/live'},
     {live: liveAt((sample) => sample.encounter.skills.length > 0), name: '03-live-encounter', route: '/live'},
     {live: liveAt((sample) => sample.rewards.length > 0), name: '03-live-chest', route: '/live'},
     {live: {...live, runId: null, sample: null, status: {...status, detail: 'Waiting for Oaken Tower to start', state: 'waiting'}}, name: '03-live-waiting', route: '/live'},
     {live: {...live, enabled: false, runId: null, sample: null, status: {...status, detail: 'Live capture is turned off', state: 'off', version: null}}, name: '03-live-off', route: '/live'},
+    {live: {...live, runId: null, sample: null}, name: '03-live-no-run', route: '/live'},
+    {live: {...live, runId: null, sample: null, status: {...status, detail: 'its variables have moved', state: 'unsupported'}}, name: '03-live-unsupported', route: '/live'},
+    {live: midFight, name: '03-live-no-pictures', pictures: false, route: '/live'},
     {name: '04-runs', route: '/runs'},
     {name: '04-runs-filtered', route: '/runs?result=win&source=save&search=dream'},
     {name: '04-runs-no-match', route: '/runs?search=nothing%20like%20this'},
@@ -299,7 +380,7 @@ const nothing = (): void => undefined;
 // The same answers the app gives, apart from the ones that would act on this computer.
 const handlersFor = (shot: Shot): Handlers => ({
     checkForUpdates: nothing,
-    icons          : () => icons,
+    icons          : () => (shot.pictures === false ? {} : icons),
     insights       : (filter) => insights(db, catalog, filter),
     installUpdate  : nothing,
     itemStats      : (filter) => itemStats(db, catalog, filter),
@@ -332,7 +413,13 @@ const install = (methods: readonly (keyof Api)[]): void => {
         async (...args: unknown[]): Promise<unknown> => await ask(method, args),
     ])) as unknown as Api;
     const listen = (): (() => void) => () => undefined;
-    window.events = {onDataChanged: listen, onLive: listen};
+    window.events = {
+        onDataChanged: listen,
+        onLive       : (listener): (() => void) => {
+            Object.assign(window, {pushLive: listener});
+            return listen();
+        },
+    };
 };
 
 // Runs inside the page: what is wider than the space it has, scrolling areas included.

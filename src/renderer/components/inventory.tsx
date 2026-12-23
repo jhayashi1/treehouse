@@ -92,7 +92,7 @@ const SlotFrame = ({slot}: SpecialSlotProps): JSX.Element => {
     );
 };
 
-const SlotDetails = ({slot}: SpecialSlotProps): JSX.Element => (
+export const SlotDetails = ({slot}: SpecialSlotProps): JSX.Element => (
     <div>
         <p className='font-medium'>{slot.name}</p>
         {slot.text !== null && <p className='text-muted-foreground'>{slot.text}</p>}

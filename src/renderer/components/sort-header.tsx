@@ -14,6 +14,8 @@ interface SortButtonProps<Key extends string> {
     className?: string;
     column    : Key;
     onSort    : (key: Key) => void;
+    // Shows an arrow only once it is the one sorted by, for a row of many.
+    quiet?    : boolean;
     sort      : Sort<Key>;
 }
 
@@ -23,7 +25,7 @@ interface SortHeaderProps<Key extends string> extends SortButtonProps<Key> {
 }
 
 // The clickable part of a sortable column's header: its label and an arrow for the direction.
-export const SortButton = <Key extends string>({children, className, column, onSort, sort}: SortButtonProps<Key>): JSX.Element => {
+export const SortButton = <Key extends string>({children, className, column, onSort, quiet = false, sort}: SortButtonProps<Key>): JSX.Element => {
     const active = sort.key === column;
     const Icon = active ? (sort.descending ? ArrowDown : ArrowUp) : ArrowUpDown;
     return (
@@ -36,15 +38,15 @@ export const SortButton = <Key extends string>({children, className, column, onS
             variant='ghost'
         >
             {children}
-            <Icon className={active ? 'size-3 text-primary' : 'size-3 text-muted-foreground'} />
+            {(active || !quiet) && <Icon className={active ? 'size-3 text-primary' : 'size-3 text-muted-foreground'} />}
         </Button>
     );
 };
 
-export const SortHeader = <Key extends string>({align = 'left', ...button}: SortHeaderProps<Key>): JSX.Element => (
+export const SortHeader = <Key extends string>({align = 'left', className, ...button}: SortHeaderProps<Key>): JSX.Element => (
     <TableHead
         aria-sort={ariaSort(button.sort, button.sort.key === button.column)}
-        className={cn('whitespace-normal', align === 'right' && 'text-right')}
+        className={cn('whitespace-normal', align === 'right' && 'text-right', className)}
     >
         <SortButton
             {...button}

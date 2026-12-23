@@ -35,6 +35,8 @@ const runDetailRoute = createRoute({
     component     : RunDetail,
     getParentRoute: () => rootRoute,
     path          : '/runs/$runId',
+    // The day that is opened out.
+    validateSearch: ({day}: Record<string, unknown>): {day?: number} => (typeof day === 'number' ? {day} : {}),
 });
 
 const itemsRoute = createRoute({

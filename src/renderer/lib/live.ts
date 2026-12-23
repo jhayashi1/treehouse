@@ -1,14 +1,34 @@
 import {useSyncExternalStore} from 'react';
 
+import type {Sample} from '../../shared/live';
 import type {LiveState} from '../../shared/types';
+import type {HealthPace} from './stage';
+
+import {healthPace, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
-let state: LiveState | null = null;
+export interface LiveView extends LiveState {
+    // The game has the run covered, so the items shown are the ones last seen.
+    outOfSight: boolean;
+    pace      : HealthPace | null;
+}
+
+let state: LiveView | null = null;
+let readings: Sample[] = [];
 const listeners = new Set<() => void>();
 
 const publish = (next: LiveState): void => {
-    state = next;
+    const {sample} = next;
+    const seen = state?.runId === next.runId ? state.sample : null;
+    readings = recentReadings(readings, sample);
+    const outOfSight = isOutOfSight(seen, sample);
+    state = {
+        ...next,
+        outOfSight,
+        pace  : healthPace(readings),
+        sample: sample && outOfSight ? {...sample, items: seen.items, slots: seen.slots} : sample,
+    };
     for (const listener of listeners) {
         listener();
     }
@@ -29,9 +49,9 @@ void window.api.live().then((initial) => {
     }
 });
 
-export const useLive = (): LiveState | null => useSyncExternalStore(subscribe, () => state);
+export const useLive = (): LiveView | null => useSyncExternalStore(subscribe, () => state);
 
-const recording = (): LiveState | null => (state?.status.state === 'attached' && state.sample?.inRun ? state : null);
+const recording = (): LiveView | null => (state?.status.state === 'attached' && state.sample?.inRun ? state : null);
 
 // The run being recorded and the day it is on, or null when none is. A screen that needs
 // only one of these is not drawn again with every reading.

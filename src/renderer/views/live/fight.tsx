@@ -1,0 +1,236 @@
+import type {JSX} from 'react';
+
+import {useState} from 'react';
+
+import type {Sort} from '@/lib/sort';
+
+import {ItemIcon} from '@/components/item-icon';
+import {SortButton, SortHeader} from '@/components/sort-header';
+import {CounterChips} from '@/components/stat-figure';
+import {StatIcon} from '@/components/stat-icon';
+import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
+import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
+import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
+import {cn} from '@/lib/utils';
+
+import type {HpBar, LiveItem} from '../../../shared/live';
+
+import {ITEM_COUNTERS} from '../../../shared/live';
+import {Panel} from './scenery';
+
+interface DamagePanelProps {
+    items: LiveItem[];
+    title: string;
+    // All the damage this side has done, which can be more than its items account for.
+    total: number;
+}
+
+interface HealthProps {
+    // Null in the moments when the game is setting the fight up.
+    bar  : HpBar | null;
+    name : string;
+    // Health lost each second, once there is enough of the fight to tell.
+    pace : null | number;
+    theirs?: boolean;
+}
+
+interface ItemRowProps {
+    item: LiveItem;
+    most: number;
+}
+
+const describePace = (pace: number): string => (pace < 0
+    ? `gaining ${formatFull(-pace)} a second`
+    : `losing ${formatFull(pace)} a second`);
+
+// One side's health in the game's color for it. The bar is not animated: the reading
+// changes several times a second, and a bar that eases is always behind.
+export const Health = ({bar, name, pace, theirs = false}: HealthProps): JSX.Element => (
+    <div className='min-w-0 flex-1'>
+        <div className={cn('flex h-7 items-baseline gap-3', theirs && 'flex-row-reverse')}>
+            <h2 className='truncate px-1 text-lg game-lettering'>{name}</h2>
+            {pace !== null && <span className='shrink-0 px-1 text-xs tabular-nums game-lettering'>{describePace(pace)}</span>}
+        </div>
+        <div
+            aria-label={`${name}, health`}
+            aria-valuemax={bar?.maxHp ?? 0}
+            aria-valuemin={0}
+            aria-valuenow={Math.max(bar?.hp ?? 0, 0)}
+            className={cn('relative flex h-9 overflow-hidden rounded-md border-3 border-black/70 bg-well', theirs && 'justify-end')}
+            role='meter'
+        >
+            {bar && (
+                <>
+                    <span
+                        className='h-full bg-linear-180 from-white/25 from-14% to-transparent to-14%'
+                        style={{
+                            backgroundColor: theirs ? 'var(--theirs)' : 'var(--yours)',
+                            width          : `${String(Math.min(Math.max(percent(bar.hp, bar.maxHp), 0), 100))}%`,
+                        }}
+                    />
+                    <span className='absolute inset-0 flex items-center justify-center gap-2 text-xl leading-none tabular-nums game-lettering lining-nums'>
+                        {formatFull(Math.max(bar.hp, 0))}
+                        <span className='text-sm'>{`of ${formatFull(bar.maxHp)}`}</span>
+                    </span>
+                </>
+            )}
+        </div>
+    </div>
+);
+
+const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
+    const damage = item.counters.damageLog ?? 0;
+    return (
+        <TableRow className='relative h-11.5 border-0 hover:bg-foreground/4'>
+            <TableCell className='py-0 pr-1 pl-0'>
+                <span className='flex items-center gap-2.5'>
+                    <span
+                        className='relative flex size-8 shrink-0 items-center justify-center rounded-sm socket'
+                        data-rarity={item.rarity?.toLowerCase()}
+                    >
+                        <ItemIcon
+                            className='size-7'
+                            item={item.item}
+                        />
+                        {item.stars > 0 && (
+                            <span className='absolute inset-x-0 -bottom-0.5 text-center text-[0.625rem] leading-none text-gold [text-shadow:0_0_3px_#000,0_0_2px_#000]'>
+                                {stars(item.stars)}
+                            </span>
+                        )}
+                    </span>
+                    <span className='min-w-0'>
+                        <span className='block truncate text-sm leading-5 font-semibold'>{item.name}</span>
+                        <CounterChips
+                            className='flex h-5 flex-nowrap gap-x-2 text-xs text-muted-foreground empty:hidden'
+                            counters={item.counters}
+                        />
+                    </span>
+                </span>
+            </TableCell>
+            <TableCell className='hidden p-0 text-right text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
+                {formatFull(item.counters.triggersLog ?? 0)}
+            </TableCell>
+            <TableCell className={cn('p-0 text-right text-base tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
+                {formatFull(damage)}
+                <span className='absolute right-0 bottom-0 left-10.5 h-1 overflow-hidden rounded-full bg-well'>
+                    <span
+                        className='block h-full rounded-full bg-primary'
+                        style={{width: `${String(percent(damage, most))}%`}}
+                    />
+                </span>
+            </TableCell>
+        </TableRow>
+    );
+};
+
+// What each item in one tower has done so far, beside that tower.
+export const DamagePanel = ({items, title, total}: DamagePanelProps): JSX.Element => {
+    const [sort, setSort] = useState<Sort>({descending: true, key: 'damageLog'});
+    const onSort = (key: string): void => {
+        // Names read best from the top; a counter is asked for its largest first.
+        setSort((current) => nextSort(current, key, key !== 'name'));
+    };
+    // A counter stays on offer while the table is sorted by it, even once a new fight has cleared it.
+    const others = ITEM_COUNTERS
+        .filter((name) => isOtherCounter(name) && (sort.key === name || items.some((item) => (item.counters[name] ?? 0) > 0)))
+        .map(describeCounter);
+    const most = Math.max(1, ...items.map((item) => item.counters.damageLog ?? 0));
+    const uncredited = total - items.reduce((sum, item) => sum + (item.counters.damageLog ?? 0), 0);
+    return (
+        <Panel
+            end={(
+                <span className='flex shrink-0 items-center gap-1.5 text-xl font-semibold tabular-nums'>
+                    <StatIcon
+                        className='size-5.5'
+                        stat='damage'
+                    />
+                    {formatFull(total)}
+                </span>
+            )}
+            title={title}
+        >
+            <Table className='table-fixed'>
+                <TableHeader className='[&_button]:mx-0 [&_button]:min-h-6 [&_button]:px-1 [&_button]:text-xs [&_tr]:border-0'>
+                    <TableRow className='hover:bg-transparent'>
+                        <SortHeader
+                            className='h-7 p-0 pl-9.5'
+                            column='name'
+                            onSort={onSort}
+                            sort={sort}
+                        >
+                            Item
+                        </SortHeader>
+                        <SortHeader
+                            align='right'
+                            className='hidden h-7 w-18 p-0 @min-[60rem]:table-cell'
+                            column='triggersLog'
+                            onSort={onSort}
+                            sort={sort}
+                        >
+                            Triggers
+                        </SortHeader>
+                        <SortHeader
+                            align='right'
+                            className='h-7 w-19 p-0 @min-[60rem]:w-20'
+                            column='damageLog'
+                            onSort={onSort}
+                            sort={sort}
+                        >
+                            Damage
+                        </SortHeader>
+                    </TableRow>
+                    <TableRow className='hover:bg-transparent'>
+                        <TableHead
+                            aria-sort={ariaSort(sort, others.some((counter) => counter.name === sort.key))}
+                            className='h-7 p-0 pl-10.5 normal-case'
+                            colSpan={2}
+                        >
+                            <span className='flex w-max items-center'>
+                                <span className='sr-only text-xs font-normal @min-[56rem]:not-sr-only @min-[56rem]:mr-1'>Effects</span>
+                                {others.map((counter) => (
+                                    <SortButton
+                                        className='gap-0.5'
+                                        column={counter.name}
+                                        key={counter.name}
+                                        onSort={onSort}
+                                        quiet
+                                        sort={sort}
+                                    >
+                                        {counter.stat
+                                            ? (
+                                                <StatIcon
+                                                    label={counter.label}
+                                                    stat={counter.stat}
+                                                />
+                                            )
+                                            : counter.label}
+                                    </SortButton>
+                                ))}
+                            </span>
+                        </TableHead>
+                        <TableHead className='hidden h-7 p-0 @min-[60rem]:table-cell' />
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {sortLiveItems(items, sort).map((item) => (
+                        <ItemRow
+                            item={item}
+                            key={item.id}
+                            most={most}
+                        />
+                    ))}
+                    {uncredited > 0 && (
+                        <TableRow className='h-11 border-0 hover:bg-transparent'>
+                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>
+                                Other damage
+                                <span className='block truncate text-xs font-normal text-muted-foreground'>not from an item</span>
+                            </TableCell>
+                            <TableCell className='hidden @min-[60rem]:table-cell' />
+                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(uncredited)}</TableCell>
+                        </TableRow>
+                    )}
+                </TableBody>
+            </Table>
+        </Panel>
+    );
+};

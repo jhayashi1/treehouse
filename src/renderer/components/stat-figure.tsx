@@ -22,7 +22,7 @@ interface StatFigureProps {
 }
 
 // A number led by the game's symbol for what it counts.
-export const StatFigure = ({label, stat, suffix, value}: StatFigureProps): JSX.Element => (
+const StatFigure = ({label, stat, suffix, value}: StatFigureProps): JSX.Element => (
     <span className='inline-flex items-center gap-1 whitespace-nowrap'>
         {stat
             ? (

@@ -44,7 +44,7 @@ const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 // A picture from the game, drawn only when the game has one. It always sits beside the
 // name of what it shows, so it is hidden from screen readers.
-const Art = ({className, icon}: ArtProps): JSX.Element | null => {
+export const EncounterArt = ({className, icon}: ArtProps): JSX.Element | null => {
     const {data: icons} = useIcons();
     return icons && icon in icons
         ? (
@@ -59,7 +59,7 @@ const Art = ({className, icon}: ArtProps): JSX.Element | null => {
 
 const Option = ({option, passedUp}: OptionProps): JSX.Element => (
     <li className='flex gap-2'>
-        <Art
+        <EncounterArt
             className={cn('size-8', passedUp && 'opacity-60')}
             icon={`encounter:${option.key}`}
         />
@@ -86,7 +86,7 @@ const Details = ({story}: StoryProps): JSX.Element => {
             {story.character !== null && (
                 <p className='flex items-center gap-2 font-medium'>
                     {portrait !== undefined && (
-                        <Art
+                        <EncounterArt
                             className='h-10 w-auto rounded-none'
                             icon={`character:${portrait}`}
                         />
@@ -131,7 +131,7 @@ export const EncounterChip = ({story}: StoryProps): JSX.Element => {
             >
                 <span className='-ml-1 inline-flex gap-0.5 empty:hidden'>
                     {(picked ? [picked] : story.options).map((option) => (
-                        <Art
+                        <EncounterArt
                             icon={`encounter:${option.key}`}
                             key={option.key}
                         />
@@ -150,7 +150,7 @@ export const EncounterName = ({skill}: EncounterNameProps): JSX.Element => (
             className={cn('inline-flex items-center gap-2 rounded-sm align-middle', FOCUS)}
             tabIndex={0}
         >
-            <Art
+            <EncounterArt
                 className='size-6'
                 icon={`encounter:${skill.key}`}
             />

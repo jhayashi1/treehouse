@@ -165,6 +165,22 @@
     paint-order: stroke fill;
 }
 
+/*
+ * The Live page is staged in front of the game's own scenery, so its surfaces take the browns
+ * of the game's panels. Only surfaces change: text sizes, amber, focus rings and tooltips are
+ * the app's. The two health colors are the game's, and always come with their number.
+ */
+@utility stage-colors {
+    --background: #261c18;
+    --card: #2a201c;
+    --well: #19120e;
+    --secondary: #3a2d28;
+    --accent: #4d3f39;
+    --muted-foreground: #cfbaa2;
+    --yours: #7fae45;
+    --theirs: #d0413a;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
