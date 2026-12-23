@@ -1,7 +1,5 @@
 import type {JSX, ReactNode} from 'react';
 
-import {Check} from 'lucide-react';
-
 import type {EncounterStory} from '@/lib/encounters';
 
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
@@ -57,25 +55,26 @@ export const EncounterArt = ({className, icon}: ArtProps): JSX.Element | null =>
         : null;
 };
 
+// One row of the table of skills. The skill that was taken has a green border; the words
+// say so too, for anyone who cannot see the colour.
 const Option = ({option, passedUp}: OptionProps): JSX.Element => (
-    <li className='flex gap-2'>
-        <EncounterArt
-            className={cn('size-8', passedUp && 'opacity-60')}
-            icon={`encounter:${option.key}`}
-        />
-        <div className='min-w-0'>
-            <p className='flex items-center gap-2'>
-                <span className={option.picked ? 'font-semibold' : 'font-medium'}>{option.name}</span>
-                {option.picked && (
-                    <span className='inline-flex items-center gap-0.5 rounded-sm bg-success/15 px-1 font-medium text-success'>
-                        <Check className='size-3' />
-                        Taken
-                    </span>
-                )}
-            </p>
-            {option.text !== null && <p className='opacity-70'>{option.text}</p>}
-        </div>
-    </li>
+    <tr>
+        <td className={cn('rounded-md border p-2', option.picked ? 'border-success' : 'border-current/15')}>
+            <div className='flex gap-2'>
+                <EncounterArt
+                    className={cn('size-8', passedUp && 'opacity-60')}
+                    icon={`encounter:${option.key}`}
+                />
+                <div className='min-w-0'>
+                    <p className={option.picked ? 'font-semibold' : 'font-medium'}>
+                        {option.name}
+                        {option.picked && <span className='sr-only'>, taken</span>}
+                    </p>
+                    {option.text !== null && <p className='opacity-70'>{option.text}</p>}
+                </div>
+            </div>
+        </td>
+    </tr>
 );
 
 const Details = ({story}: StoryProps): JSX.Element => {
@@ -94,15 +93,18 @@ const Details = ({story}: StoryProps): JSX.Element => {
                     {story.character}
                 </p>
             )}
-            <ul className='flex flex-col gap-2'>
-                {story.options.map((option) => (
-                    <Option
-                        key={option.key}
-                        option={option}
-                        passedUp={decided && !option.picked}
-                    />
-                ))}
-            </ul>
+            <table className='w-full border-separate border-spacing-x-0 border-spacing-y-1 text-left'>
+                <caption className='sr-only'>{story.options.length > 1 ? 'Skills offered' : 'Skill taken'}</caption>
+                <tbody>
+                    {story.options.map((option) => (
+                        <Option
+                            key={option.key}
+                            option={option}
+                            passedUp={decided && !option.picked}
+                        />
+                    ))}
+                </tbody>
+            </table>
             {!decided && story.options.length > 1 && <p className='opacity-70'>The game records which one was taken when the run ends.</p>}
         </div>
     );

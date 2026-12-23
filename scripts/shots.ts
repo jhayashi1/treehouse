@@ -269,6 +269,12 @@ const replay = (states: LiveState[]) => async (page: Page): Promise<void> => {
     }, states);
 };
 
+// Opens the tooltip of the first encounter listed on a run's page.
+const hoverEncounter = async (page: Page): Promise<void> => {
+    await page.getByText(/^encounters$/i).first().locator('xpath=following::span[@tabindex="0"][1]').hover();
+    await page.getByRole('tooltip').waitFor();
+};
+
 const press = (name: string, role: 'button' | 'radio' | 'tab' = 'button') => async (page: Page): Promise<void> => {
     await page.getByRole(role, {name}).first().click();
 };
@@ -358,6 +364,8 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {height: 1500, name: '05-run-shield', route: runRoute, steps: press('Shield and healing', 'radio')},
     {height: 1500, name: '05-run-triggers', route: runRoute, steps: press('Triggers', 'radio')},
     {name: '06-run-from-save', route: `/runs/${String(saveRun?.id ?? 0)}`},
+    {name: '06-run-encounter-taken', route: `/runs/${String(saveRun?.id ?? 0)}`, steps: hoverEncounter},
+    {height: 900, name: '05-run-encounter-offered', route: runRoute, steps: hoverEncounter},
     {name: '07-items', route: '/items'},
     {name: '07-items-build', route: '/items', steps: press('Build', 'radio')},
     {name: '07-items-combat', route: '/items', steps: press('Combat', 'radio')},
