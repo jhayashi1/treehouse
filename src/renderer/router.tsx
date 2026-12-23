@@ -1,6 +1,7 @@
 import {createHashHistory, createRootRoute, createRoute, createRouter, redirect} from '@tanstack/react-router';
 
 import {AppShell} from '@/components/app-shell';
+import {readFilters} from '@/lib/filters';
 import {Insights} from '@/views/insights';
 import {Items} from '@/views/items';
 import {Live} from '@/views/live';
@@ -8,7 +9,7 @@ import {RunDetail} from '@/views/run-detail';
 import {Runs} from '@/views/runs';
 import {Settings} from '@/views/settings';
 
-const rootRoute = createRootRoute({component: AppShell});
+const rootRoute = createRootRoute({component: AppShell, validateSearch: readFilters});
 
 const indexRoute = createRoute({
     beforeLoad: () => {

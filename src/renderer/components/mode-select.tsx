@@ -1,27 +1,33 @@
 import type {JSX} from 'react';
 
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
+import {RUN_MODES} from '@/lib/filters';
 import {MODE_LABELS} from '@/lib/format';
-import {ALL_MODES, RUN_MODES} from '@/lib/queries';
+
+import type {RunMode} from '../../shared/types';
 
 interface ModeSelectProps {
-    onChange: (mode: string) => void;
-    value   : string;
+    onChange: (mode?: RunMode) => void;
+    value?  : RunMode;
 }
+
+const ALL = 'all';
 
 export const ModeSelect = ({onChange, value}: ModeSelectProps): JSX.Element => (
     <Select
-        onValueChange={onChange}
-        value={value}
+        onValueChange={(choice) => {
+            onChange(RUN_MODES.find((mode) => mode === choice));
+        }}
+        value={value ?? ALL}
     >
         <SelectTrigger
             aria-label='Game mode'
-            className='w-40'
+            className='w-34'
         >
             <SelectValue />
         </SelectTrigger>
         <SelectContent>
-            <SelectItem value={ALL_MODES}>All modes</SelectItem>
+            <SelectItem value={ALL}>All modes</SelectItem>
             {RUN_MODES.map((mode) => (
                 <SelectItem
                     key={mode}

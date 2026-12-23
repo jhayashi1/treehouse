@@ -1,9 +1,11 @@
 import type {LucideIcon} from 'lucide-react';
-import type {JSX} from 'react';
+import type {CSSProperties, JSX, ReactNode} from 'react';
 
 import {Link, Outlet, useLocation} from '@tanstack/react-router';
 import {Castle, History, Lightbulb, Radio, Settings, Swords} from 'lucide-react';
+import {useState} from 'react';
 
+import {StatusDot} from '@/components/pill';
 import {
     Sidebar,
     SidebarContent,
@@ -15,64 +17,144 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-    SidebarProvider
+    SidebarProvider,
+    SidebarTrigger
 } from '@/components/ui/sidebar';
-import {formatTime} from '@/lib/format';
+import {keepFilters} from '@/lib/filters';
+import {formatTime, plural} from '@/lib/format';
 import {useLive} from '@/lib/live';
-import {useStatus} from '@/lib/queries';
+import {useStatus, useUpdates} from '@/lib/queries';
 import {cn} from '@/lib/utils';
 
 import type {ReaderState} from '../../shared/live';
 
 interface NavItem {
-    icon : LucideIcon;
-    label: string;
-    to   : '/insights' | '/items' | '/live' | '/runs' | '/settings';
+    badge?: () => JSX.Element | null;
+    icon  : LucideIcon;
+    label : string;
+    to    : '/insights' | '/items' | '/live' | '/runs' | '/settings';
 }
 
-interface StatusLineProps {
-    detail: string;
-    dot   : string;
-    title : string;
+interface StatusLinkProps {
+    active?: boolean;
+    detail : string;
+    // The color of the dot, as a text color.
+    dot    : string;
+    title  : string;
+    to     : '/live' | '/settings';
 }
+
+interface TooltipLinesProps {
+    children: ReactNode;
+}
+
+// Slimmer than the sidebar's own defaults, so wide tables have room in a small window.
+const WIDTHS = {'--sidebar-width': '13.75rem', '--sidebar-width-icon': '4rem'} as CSSProperties;
+
+const COLLAPSED_KEY = 'sidebar-collapsed';
+
+const READER: Record<ReaderState, {dot: string; title: string}> = {
+    attached   : {dot: 'text-success', title: 'Reading the game'},
+    off        : {dot: 'text-muted-foreground', title: 'Live capture off'},
+    unsupported: {dot: 'text-destructive', title: 'Live capture unavailable'},
+    waiting    : {dot: 'text-primary', title: 'Waiting for the game'},
+};
+
+// A nav badge sits at the end of its row, and on the icon's corner once the sidebar is
+// collapsed to icons.
+const BADGE = 'ml-auto shrink-0 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-1 group-data-[collapsible=icon]:right-1';
+
+// The day of the run being recorded, or null when none is.
+const useRecordingDay = (): null | number => {
+    const live = useLive();
+    return live?.status.state === 'attached' && live.sample?.inRun ? live.sample.day : null;
+};
+
+const LiveBadge = (): JSX.Element | null => {
+    const day = useRecordingDay();
+    return day === null
+        ? null
+        : (
+            <span className={cn(BADGE, 'inline-flex items-center gap-1.5 rounded-sm text-[0.6875rem] font-semibold text-success tabular-nums group-data-[state=expanded]:bg-success/12 group-data-[state=expanded]:px-1.5 group-data-[state=expanded]:py-0.5')}>
+                <StatusDot
+                    className='size-1.5 group-data-[collapsible=icon]:size-2'
+                    pulse
+                />
+                <span className='group-data-[collapsible=icon]:sr-only'>{`Day ${String(day)}`}</span>
+            </span>
+        );
+};
+
+const UpdateBadge = (): JSX.Element | null => {
+    const {data: updates} = useUpdates();
+    return updates?.status === 'ready'
+        ? (
+            <span className={cn(BADGE, 'text-primary')}>
+                <StatusDot className='block' />
+                <span className='sr-only'>Update ready to install</span>
+            </span>
+        )
+        : null;
+};
 
 const NAV: NavItem[] = [
-    {icon: Radio, label: 'Live', to: '/live'},
+    {badge: LiveBadge, icon: Radio, label: 'Live', to: '/live'},
     {icon: History, label: 'Runs', to: '/runs'},
     {icon: Swords, label: 'Items', to: '/items'},
     {icon: Lightbulb, label: 'Insights', to: '/insights'},
-    {icon: Settings, label: 'Settings', to: '/settings'},
+    {badge: UpdateBadge, icon: Settings, label: 'Settings', to: '/settings'},
 ];
 
-const READER: Record<ReaderState, {dot: string; title: string}> = {
-    attached   : {dot: 'bg-success', title: 'Reading the game'},
-    off        : {dot: 'bg-muted-foreground', title: 'Live capture off'},
-    unsupported: {dot: 'bg-destructive', title: 'Live capture unavailable'},
-    waiting    : {dot: 'bg-gold', title: 'Waiting for the game'},
-};
+const TooltipLines = ({children}: TooltipLinesProps): JSX.Element => <div className='flex flex-col'>{children}</div>;
 
-const StatusLine = ({detail, dot, title}: StatusLineProps): JSX.Element => (
-    <div className='flex items-start gap-2 px-2 py-1 text-xs text-muted-foreground'>
-        <span className={cn('mt-1 size-2 shrink-0 rounded-full', dot)} />
-        <div>
-            <p className='text-sidebar-foreground'>{title}</p>
-            <p>{detail}</p>
-        </div>
-    </div>
+const StatusLink = ({active = false, detail, dot, title, to}: StatusLinkProps): JSX.Element => (
+    <SidebarMenuItem>
+        <SidebarMenuButton
+            asChild
+            className={cn(
+                'h-auto gap-2.5 border px-2.5 py-2 group-data-[collapsible=icon]:h-8! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center',
+                active ? 'border-success/20 bg-success/8 hover:bg-success/14' : 'border-sidebar-border bg-foreground/3'
+            )}
+            tooltip={{
+                children: (
+                    <TooltipLines>
+                        <span>{title}</span>
+                        <span className='text-muted-foreground'>{detail}</span>
+                    </TooltipLines>
+                ),
+            }}
+        >
+            <Link
+                search={keepFilters}
+                to={to}
+            >
+                <StatusDot
+                    className={dot}
+                    pulse={active}
+                />
+                <span className='min-w-0 text-xs leading-tight group-data-[collapsible=icon]:sr-only'>
+                    <span className='block truncate font-medium text-sidebar-foreground'>{title}</span>
+                    <span className='mt-0.5 block truncate text-muted-foreground tabular-nums'>{detail}</span>
+                </span>
+            </Link>
+        </SidebarMenuButton>
+    </SidebarMenuItem>
 );
 
 const ReaderStatus = (): JSX.Element | null => {
     const live = useLive();
+    const day = useRecordingDay();
     if (!live) {
         return null;
     }
-    const {sample, status} = live;
-    const recording = status.state === 'attached' && sample?.inRun && sample.day !== null;
+    const {status} = live;
     return (
-        <StatusLine
-            detail={recording ? `Recording day ${String(sample.day)}` : (status.version ? `Game version ${status.version}` : 'Start a run to record it')}
+        <StatusLink
+            active={day !== null}
+            detail={status.version ? `Game version ${status.version}` : 'Start a run to record it'}
             dot={READER[status.state].dot}
-            title={READER[status.state].title}
+            title={day === null ? READER[status.state].title : `Recording day ${String(day)}`}
+            to='/live'
         />
     );
 };
@@ -83,61 +165,91 @@ const SaveStatus = (): JSX.Element | null => {
         return null;
     }
     return (
-        <StatusLine
-            detail={status.lastImport ? `Imported at ${formatTime(status.lastImport)}` : 'Nothing imported yet'}
-            dot={status.saveFound ? 'bg-success' : 'bg-destructive'}
+        <StatusLink
+            detail={status.lastImport ? `Read at ${formatTime(status.lastImport)}, ${plural(status.runs, 'run')}` : 'Nothing imported yet'}
+            dot={status.saveFound ? 'text-success' : 'text-destructive'}
             title={status.saveFound ? 'Save file connected' : 'Save file not found'}
+            to='/settings'
         />
     );
 };
 
+const Brand = (): JSX.Element => (
+    <div className='flex items-center gap-2.5 p-1.5 group-data-[collapsible=icon]:flex-col'>
+        <div className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-135 from-[#f0be59] to-[#c47d1b] text-primary-foreground'>
+            <Castle className='size-4' />
+        </div>
+        <div className='min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden'>
+            <p className='truncate text-sm font-semibold'>Oaken Tracker</p>
+            <p className='text-xs text-muted-foreground'>Run stats</p>
+        </div>
+        <SidebarTrigger className='text-muted-foreground' />
+    </div>
+);
+
 export const AppShell = (): JSX.Element => {
     const {pathname} = useLocation();
+    const [open, setOpen] = useState(() => localStorage.getItem(COLLAPSED_KEY) === null);
     return (
-        <SidebarProvider className='h-svh'>
-            <Sidebar
-                className='border-r'
-                collapsible='none'
-            >
-                <SidebarHeader>
-                    <div className='flex items-center gap-2 p-2'>
-                        <div className='flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground'>
-                            <Castle className='size-4' />
-                        </div>
-                        <div className='leading-tight'>
-                            <p className='text-sm font-semibold'>Oaken Tracker</p>
-                            <p className='text-xs text-muted-foreground'>Run stats</p>
-                        </div>
-                    </div>
-                </SidebarHeader>
+        <SidebarProvider
+            className='h-svh'
+            onOpenChange={(next) => {
+                setOpen(next);
+                if (next) {
+                    localStorage.removeItem(COLLAPSED_KEY);
+                } else {
+                    localStorage.setItem(COLLAPSED_KEY, 'yes');
+                }
+            }}
+            open={open}
+            style={WIDTHS}
+        >
+            <Sidebar collapsible='icon'>
+                <SidebarHeader className='border-b'><Brand /></SidebarHeader>
                 <SidebarContent>
-                    <SidebarGroup>
+                    <SidebarGroup className='p-2.5'>
                         <SidebarGroupContent>
-                            <SidebarMenu>
-                                {NAV.map((item) => (
-                                    <SidebarMenuItem key={item.to}>
-                                        <SidebarMenuButton
-                                            asChild
-                                            className='data-active:[&>svg]:text-primary'
-                                            isActive={pathname.startsWith(item.to)}
-                                        >
-                                            <Link to={item.to}>
-                                                <item.icon />
-                                                <span>{item.label}</span>
-                                            </Link>
-                                        </SidebarMenuButton>
-                                    </SidebarMenuItem>
-                                ))}
+                            <SidebarMenu className='gap-1'>
+                                {NAV.map((item) => {
+                                    const active = pathname.startsWith(item.to);
+                                    return (
+                                        <SidebarMenuItem key={item.to}>
+                                            <SidebarMenuButton
+                                                asChild
+                                                className={cn(
+                                                    'relative h-9 gap-2.5 px-2.5 text-muted-foreground group-data-[collapsible=icon]:h-9! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center',
+                                                    'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full data-active:bg-linear-90 data-active:from-primary/16 data-active:to-primary/4 data-active:before:bg-primary data-active:[&>svg]:text-primary'
+                                                )}
+                                                isActive={active}
+                                                tooltip={item.label}
+                                            >
+                                                <Link
+                                                    aria-current={active ? 'page' : undefined}
+                                                    search={keepFilters}
+                                                    to={item.to}
+                                                >
+                                                    <item.icon />
+                                                    <span className='group-data-[collapsible=icon]:sr-only'>{item.label}</span>
+                                                    {item.badge && <item.badge />}
+                                                </Link>
+                                            </SidebarMenuButton>
+                                        </SidebarMenuItem>
+                                    );
+                                })}
                             </SidebarMenu>
                         </SidebarGroupContent>
                     </SidebarGroup>
                 </SidebarContent>
-                <SidebarFooter>
-                    <ReaderStatus />
-                    <SaveStatus />
+                <SidebarFooter className='border-t p-2.5'>
+                    <SidebarMenu className='gap-1.5'>
+                        <ReaderStatus />
+                        <SaveStatus />
+                    </SidebarMenu>
                 </SidebarFooter>
             </Sidebar>
             <SidebarInset className='h-svh min-w-0 overflow-hidden'>
+                {/* Zoomed in far enough, the sidebar becomes a drawer and needs a way to open it. */}
+                <SidebarTrigger className='absolute top-1 left-1 z-10 md:hidden' />
                 <Outlet />
             </SidebarInset>
         </SidebarProvider>

@@ -2,17 +2,7 @@ import type {UseQueryResult} from '@tanstack/react-query';
 
 import {keepPreviousData, useQuery} from '@tanstack/react-query';
 
-import type {AppStatus, Insights, ItemStat, RunDetail, RunFilter, RunMode, RunSummary, UpdateState} from '../../shared/types';
-
-export const ALL_MODES = 'all';
-
-export const RUN_MODES: RunMode[] = ['ranked', 'casual', 'duos', 'endless', 'unknown'];
-
-// Turns the mode picker's choice into a filter; anything that is not a mode means all of them.
-export const toFilter = (choice: string): RunFilter => {
-    const mode = RUN_MODES.find((candidate) => candidate === choice);
-    return mode ? {mode} : {};
-};
+import type {AppStatus, Insights, ItemStat, RunDetail, RunFilter, RunSummary, UpdateState} from '../../shared/types';
 
 // The filtered lists keep showing their last result while a new filter loads.
 
