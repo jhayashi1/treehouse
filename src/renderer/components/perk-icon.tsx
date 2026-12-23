@@ -1,5 +1,6 @@
 import type {JSX} from 'react';
 
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {useIcons} from '@/lib/queries';
 import {cn} from '@/lib/utils';
 
@@ -20,24 +21,28 @@ const usePerkPicture = (perk: string): null | string => {
 };
 
 // The perk's picture from the game, standing in for its name. The name stays as what
-// screen readers hear and as the hover title, and is written out while there is no picture.
+// screen readers hear and as the tooltip, and is written out while there is no picture.
 export const PerkIcon = ({className, name, perk}: PerkProps): JSX.Element => {
     const picture = usePerkPicture(perk);
     return picture === null
         ? <span>{name}</span>
         : (
-            <span
-                aria-label={name}
-                className={cn('inline-flex', PICTURE, className)}
-                role='img'
-                title={name}
-            >
-                <img
-                    alt=''
-                    className='size-full rounded-[inherit]'
-                    src={picture}
-                />
-            </span>
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <span
+                        aria-label={name}
+                        className={cn('inline-flex', PICTURE, className)}
+                        role='img'
+                    >
+                        <img
+                            alt=''
+                            className='size-full rounded-[inherit]'
+                            src={picture}
+                        />
+                    </span>
+                </TooltipTrigger>
+                <TooltipContent>{name}</TooltipContent>
+            </Tooltip>
         );
 };
 

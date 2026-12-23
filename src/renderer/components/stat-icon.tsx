@@ -28,6 +28,7 @@ import {
 
 import type {Stat} from '@/lib/symbols';
 
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {useIcons} from '@/lib/queries';
 import {STAT_LABELS} from '@/lib/symbols';
 import {cn} from '@/lib/utils';
@@ -38,6 +39,8 @@ interface Fallback {
 }
 
 interface StatIconProps {
+    // Without a tooltip of its own, for inside another tooltip or beside the word itself.
+    bare?     : boolean;
     className?: string;
     // The word this symbol stands for here, when it is not the stat's usual one.
     label?    : string;
@@ -75,18 +78,17 @@ const FALLBACKS: Record<Stat, Fallback> = {
 };
 
 // The game's own symbol for one of a run's or an item's figures, standing in for the word.
-// The word stays as the name screen readers hear and as the hover title. Until the game's
+// The word stays as the name screen readers hear and as the tooltip. Until the game's
 // pictures are available a plain drawn icon is shown instead.
-export const StatIcon = ({className, stat, label = STAT_LABELS[stat]}: StatIconProps): JSX.Element => {
+export const StatIcon = ({bare = false, className, stat, label = STAT_LABELS[stat]}: StatIconProps): JSX.Element => {
     const {data: icons} = useIcons();
     const {icon: Drawn, tint} = FALLBACKS[stat];
     const key = `ui:${stat}`;
-    return (
+    const symbol = (
         <span
             aria-label={label}
             className={cn('inline-flex size-4 shrink-0', className)}
             role='img'
-            title={label}
         >
             {icons && key in icons
                 ? (
@@ -98,6 +100,15 @@ export const StatIcon = ({className, stat, label = STAT_LABELS[stat]}: StatIconP
                 )
                 : <Drawn className={cn('size-full', tint)} />}
         </span>
+    );
+    if (bare) {
+        return symbol;
+    }
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>{symbol}</TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
     );
 };
 

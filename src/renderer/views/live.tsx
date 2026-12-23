@@ -11,10 +11,11 @@ import {ItemIcon} from '@/components/item-icon';
 import {PackBadges} from '@/components/pack-badge';
 import {Page} from '@/components/page';
 import {PerkIcon} from '@/components/perk-icon';
-import {Fact, Section} from '@/components/section';
+import {Section} from '@/components/section';
 import {SortButton, SortHeader} from '@/components/sort-header';
 import {CounterChips, StatFigure} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
+import {StatTile} from '@/components/stat-tile';
 import {EmptyState} from '@/components/state';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
@@ -69,9 +70,6 @@ interface SampleProps {
 }
 
 const PLAYER = 1;
-
-// The opponent's tower is slots 7 to 12, laid out like yours.
-const OPPONENT_FIRST_SLOT = 7;
 
 const PHASE_LABELS: Record<Phase, string> = {
     between: 'Between rounds',
@@ -156,33 +154,33 @@ const Idle = ({status}: IdleProps): JSX.Element => {
 
 const Vitals = ({sample}: SampleProps): JSX.Element => (
     <div className='grid grid-cols-6 gap-4'>
-        <Fact
+        <StatTile
             icon={<StatIcon stat='day' />}
             label='Day'
             value={formatOptional(sample.day)}
         />
-        <Fact
+        <StatTile
             hint={sample.income === null ? undefined : `+${formatNumber(sample.income)} each day`}
             icon={<StatIcon stat='gold' />}
             label='Gold'
             value={formatOptional(sample.gold)}
         />
-        <Fact
+        <StatTile
             icon={<StatIcon stat='lives' />}
             label='Lives'
             value={formatOptional(sample.lives)}
         />
-        <Fact
+        <StatTile
             icon={<StatIcon stat='trophies' />}
             label='Trophies'
             value={`${formatOptional(sample.trophies)} / ${String(WIN_TROPHIES)}`}
         />
-        <Fact
+        <StatTile
             hint={sample.xp === null || sample.xpMax === null ? undefined : `${formatNumber(sample.xp)} / ${formatNumber(sample.xpMax)} XP`}
             label='Level'
             value={formatOptional(sample.level)}
         />
-        <Fact
+        <StatTile
             label='Max health'
             value={formatOptional(sample.maxHp)}
         />
@@ -466,8 +464,8 @@ export const Live = (): JSX.Element => {
                             {theirs.length > 0 && (
                                 <Section title={`${sample.enemyName ?? 'Opponent'}'s tower`}>
                                     <Inventory
-                                        firstSlot={OPPONENT_FIRST_SLOT}
                                         items={theirs}
+                                        opponent
                                         specialSlots={sample.slots}
                                     />
                                 </Section>

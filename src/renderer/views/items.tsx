@@ -20,10 +20,10 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHeader, TableRow} from '@/components/ui/table';
 import {WinRate} from '@/components/win-rate';
 import {formatNumber, percent} from '@/lib/format';
-import {ALL_MODES, toFilter, useItemStats} from '@/lib/queries';
+import {useItemStats} from '@/lib/queries';
 import {nextSort} from '@/lib/sort';
 
-import type {ItemStat} from '../../shared/types';
+import type {ItemStat, RunMode} from '../../shared/types';
 
 interface Column {
     key  : SortKey;
@@ -58,13 +58,16 @@ const COLUMNS: Column[] = [
 ];
 
 const sortValue = (stat: ItemStat, key: SortKey): number | string => {
+    // Items with no figure sort below every item that has one.
+    if (stat.runs === 0 && ['avgStars', 'avgTrophies', 'winRate'].includes(key)) {
+        return -1;
+    }
     if (key === 'winRate') {
         return percent(stat.wins, stat.runs);
     }
     if (key === 'pickRate') {
         return stat.offered === 0 ? -1 : percent(stat.bought, stat.offered);
     }
-    // Items with no figure sort below every item that has one.
     return stat[key] ?? -1;
 };
 
@@ -119,8 +122,8 @@ const ItemRow = ({stat}: ItemRowProps): JSX.Element => (
 );
 
 export const Items = (): JSX.Element => {
-    const [mode, setMode] = useState(ALL_MODES);
-    const stats = useItemStats(toFilter(mode));
+    const [mode, setMode] = useState<RunMode>();
+    const stats = useItemStats({mode});
     const [search, setSearch] = useState('');
     const [minRuns, setMinRuns] = useState(ANY_RUNS);
     const [sort, setSort] = useState<Sort<SortKey>>({descending: true, key: 'runs'});
@@ -132,7 +135,7 @@ export const Items = (): JSX.Element => {
     const clearFilters = (): void => {
         setSearch('');
         setMinRuns(ANY_RUNS);
-        setMode(ALL_MODES);
+        setMode(undefined);
     };
 
     if (stats.isPending) {
@@ -160,7 +163,7 @@ export const Items = (): JSX.Element => {
         );
     }
 
-    if (stats.data.length === 0 && mode === ALL_MODES) {
+    if (stats.data.length === 0 && mode === undefined) {
         return (
             <Page
                 subtitle={SUBTITLE}
@@ -228,7 +231,7 @@ export const Items = (): JSX.Element => {
             title='Items'
         >
             <BlurFade duration={0.25}>
-                <div className='rounded-xl bg-card p-2'>
+                <div className='surface rounded-xl p-2'>
                     <Table>
                         <TableHeader>
                             <TableRow className='hover:bg-transparent'>

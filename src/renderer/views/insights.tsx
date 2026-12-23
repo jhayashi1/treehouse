@@ -12,9 +12,9 @@ import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {WinRate} from '@/components/win-rate';
-import {ALL_MODES, toFilter, useInsights} from '@/lib/queries';
+import {useInsights} from '@/lib/queries';
 
-import type {GroupStat} from '../../shared/types';
+import type {GroupStat, RunMode} from '../../shared/types';
 
 interface GroupTableProps {
     empty  : string;
@@ -74,8 +74,8 @@ const GroupTable = ({empty, heading, label, rows}: GroupTableProps): JSX.Element
 };
 
 export const Insights = (): JSX.Element => {
-    const [mode, setMode] = useState(ALL_MODES);
-    const insights = useInsights(toFilter(mode));
+    const [mode, setMode] = useState<RunMode>();
+    const insights = useInsights({mode});
     const actions = (
         <ModeSelect
             onChange={setMode}
@@ -109,7 +109,7 @@ export const Insights = (): JSX.Element => {
     }
 
     const {encounters, packs, perks} = insights.data;
-    if (mode === ALL_MODES && perks.length + packs.length + encounters.length === 0) {
+    if (mode === undefined && perks.length + packs.length + encounters.length === 0) {
         return (
             <Page
                 subtitle={SUBTITLE}
@@ -136,7 +136,7 @@ export const Insights = (): JSX.Element => {
                     <TabsTrigger value='packs'>Packs</TabsTrigger>
                     <TabsTrigger value='encounters'>Encounters</TabsTrigger>
                 </TabsList>
-                <div className='mt-2 rounded-xl bg-card p-2'>
+                <div className='mt-2 surface rounded-xl p-2'>
                     <TabsContent value='perks'>
                         <GroupTable
                             empty='No finished runs with a known perk match this filter.'

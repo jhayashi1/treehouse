@@ -2,21 +2,29 @@ import type {JSX, ReactNode} from 'react';
 
 interface PageProps {
     actions? : ReactNode;
+    // Sits ahead of the title, for the one thing to know first.
+    before?  : ReactNode;
     children : ReactNode;
     subtitle : ReactNode;
+    // Sits after the title, for what kind of thing it is.
+    tags?    : ReactNode;
     title    : string;
 }
 
-export const Page = ({actions, children, subtitle, title}: PageProps): JSX.Element => (
+export const Page = ({actions, before, children, subtitle, tags, title}: PageProps): JSX.Element => (
     <div className='flex h-full flex-col'>
-        <header className='flex items-end justify-between gap-4 px-8 pt-8 pb-6'>
-            <div>
-                <h1 className='text-2xl font-semibold tracking-tight'>{title}</h1>
-                <p className='mt-1 text-sm text-muted-foreground'>{subtitle}</p>
+        <header className='flex items-end justify-between gap-6 px-6 pt-6 pb-5'>
+            <div className='min-w-0'>
+                <div className='flex flex-wrap items-center gap-2.5'>
+                    {before}
+                    <h1 className='text-2xl font-semibold tracking-tight'>{title}</h1>
+                    {tags}
+                </div>
+                <div className='mt-1 text-xs text-muted-foreground'>{subtitle}</div>
             </div>
             {actions}
         </header>
-        <div className='min-h-0 flex-1 overflow-y-auto px-8 pb-8'>
+        <div className='min-h-0 flex-1 overflow-y-auto px-6 pb-6'>
             {children}
         </div>
     </div>

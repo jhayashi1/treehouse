@@ -14,9 +14,10 @@ import {PackBadges} from '@/components/pack-badge';
 import {Page} from '@/components/page';
 import {PerkIcon, PerkLabel} from '@/components/perk-icon';
 import {ResultBadge} from '@/components/result-badge';
-import {Fact, Section} from '@/components/section';
+import {Section} from '@/components/section';
 import {CounterChips} from '@/components/stat-figure';
 import {StatIcon, StatLabel} from '@/components/stat-icon';
+import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Button} from '@/components/ui/button';
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from '@/components/ui/chart';
@@ -85,45 +86,35 @@ const BackLink = (): JSX.Element => (
 
 const RunFacts = ({run}: RunProps): JSX.Element => (
     <div className='grid auto-cols-fr grid-flow-col gap-4'>
-        <Fact
+        <StatTile
             label='Result'
             value={RESULT_LABELS[runResult(run)]}
         />
-        <Fact
+        <StatTile
             icon={<StatIcon stat='trophies' />}
             label='Trophies'
             value={`${formatOptional(run.trophies)} / ${String(WIN_TROPHIES)}`}
         />
-        <Fact
+        <StatTile
             icon={<StatIcon stat='lives' />}
             label='Lives left'
             value={formatOptional(run.lives)}
         />
-        <Fact
+        <StatTile
             icon={<StatIcon stat='day' />}
             label='Last day'
             value={formatOptional(run.finalDay)}
         />
         {run.goldGained !== null && (
-            <Fact
-                icon={(
-                    <>
-                        <StatIcon stat='gold' />
-                        <span className='ml-1'>gained</span>
-                    </>
-                )}
+            <StatTile
+                icon={<StatIcon stat='gold' />}
                 label='Gold gained'
                 value={formatNumber(run.goldGained)}
             />
         )}
         {run.goldSpent !== null && (
-            <Fact
-                icon={(
-                    <>
-                        <StatIcon stat='gold' />
-                        <span className='ml-1'>spent</span>
-                    </>
-                )}
+            <StatTile
+                icon={<StatIcon stat='gold' />}
                 label='Gold spent'
                 value={formatNumber(run.goldSpent)}
             />

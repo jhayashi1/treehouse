@@ -32,7 +32,6 @@ export const PackBadge = ({name, pack}: PackBadgeProps): JSX.Element => {
             className='inline-block min-w-18 shrink-0 border-8 border-transparent px-0.5 text-center text-[13px]/2 whitespace-nowrap game-lettering [border-image-slice:8_fill] [image-rendering:pixelated]'
             role='img'
             style={{borderImageSource: `url(${icons[key]})`}}
-            title={name}
         >
             {name}
         </span>

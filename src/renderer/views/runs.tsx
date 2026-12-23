@@ -14,12 +14,13 @@ import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
 import {BlurFade} from '@/components/ui/blur-fade';
 import {Button} from '@/components/ui/button';
+import {NumberTicker} from '@/components/ui/number-ticker';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
-import {formatDate, isWin, MODE_LABELS, percent, runResult} from '@/lib/format';
-import {ALL_MODES, toFilter, useRuns, useStatus} from '@/lib/queries';
+import {formatDate, isWin, MODE_LABELS, percent, runResult, winRateColor} from '@/lib/format';
+import {useRuns, useStatus} from '@/lib/queries';
 
-import type {RunSummary} from '../../shared/types';
+import type {RunMode, RunSummary} from '../../shared/types';
 
 interface RunRowProps {
     run: RunSummary;
@@ -35,30 +36,45 @@ const RunTotals = ({runs}: RunsProps): JSX.Element => {
     const finished = runs.filter((run) => run.complete);
     const wins = finished.filter(isWin);
     const trophies = finished.reduce((sum, run) => sum + (run.trophies ?? 0), 0);
+    const winRate = Math.round(percent(wins.length, finished.length));
     const flawless = wins.filter((run) => run.lives === FULL_LIVES);
     return (
         <div className='grid grid-cols-4 gap-4'>
             <StatTile
+                glow
                 hint='Finished runs on record'
                 label='Runs'
-                value={finished.length}
+                value={<NumberTicker value={finished.length} />}
             />
             <StatTile
+                accent={winRateColor(winRate)}
+                glow
                 hint={`${String(wins.length)} of ${String(finished.length)} reached 10 trophies`}
                 label='Win rate'
-                suffix='%'
-                value={Math.round(percent(wins.length, finished.length))}
+                progress={winRate}
+                value={(
+                    <>
+                        <NumberTicker value={winRate} />
+                        %
+                    </>
+                )}
             />
             <StatTile
-                decimals={1}
+                glow
                 hint='Out of 10 per run'
                 label='Average trophies'
-                value={finished.length === 0 ? 0 : trophies / finished.length}
+                value={(
+                    <NumberTicker
+                        decimalPlaces={1}
+                        value={finished.length === 0 ? 0 : trophies / finished.length}
+                    />
+                )}
             />
             <StatTile
+                glow
                 hint='Wins without losing a life'
                 label='Flawless wins'
-                value={flawless.length}
+                value={<NumberTicker value={flawless.length} />}
             />
         </div>
     );
@@ -72,8 +88,11 @@ const RunRow = ({run}: RunRowProps): JSX.Element => {
     return (
         <TableRow
             className='cursor-pointer'
-            onClick={() => {
-                void navigate({params, to: '/runs/$runId'});
+            onClick={(event) => {
+                // The link and the chips in the row look after their own clicks.
+                if (!(event.target as Element).closest('a, [tabindex]')) {
+                    void navigate({params, to: '/runs/$runId'});
+                }
             }}
         >
             <TableCell className='whitespace-nowrap'>
@@ -136,7 +155,7 @@ const RunRow = ({run}: RunRowProps): JSX.Element => {
 };
 
 const RunTable = ({runs}: RunsProps): JSX.Element => (
-    <div className='mt-6 rounded-xl bg-card p-2'>
+    <div className='mt-6 surface rounded-xl p-2'>
         <Table>
             <TableHeader>
                 <TableRow className='hover:bg-transparent'>
@@ -177,8 +196,8 @@ const RunsSkeleton = (): JSX.Element => (
 );
 
 export const Runs = (): JSX.Element => {
-    const [mode, setMode] = useState(ALL_MODES);
-    const runs = useRuns(toFilter(mode));
+    const [mode, setMode] = useState<RunMode>();
+    const runs = useRuns({mode});
     const {data: status} = useStatus();
     const actions = (
         <ModeSelect
@@ -212,7 +231,7 @@ export const Runs = (): JSX.Element => {
         );
     }
 
-    if (runs.data.length === 0 && mode !== ALL_MODES) {
+    if (runs.data.length === 0 && mode !== undefined) {
         return (
             <Page
                 actions={actions}
@@ -223,7 +242,7 @@ export const Runs = (): JSX.Element => {
                     action={(
                         <Button
                             onClick={() => {
-                                setMode(ALL_MODES);
+                                setMode(undefined);
                             }}
                         >
                             Show all modes

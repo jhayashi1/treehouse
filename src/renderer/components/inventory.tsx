@@ -1,7 +1,7 @@
 import type {JSX} from 'react';
 
+import {ItemDetails} from '@/components/item-details';
 import {ItemIcon} from '@/components/item-icon';
-import {ItemStats} from '@/components/item-stats';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {stars} from '@/lib/format';
 import {useIcons} from '@/lib/queries';
@@ -11,9 +11,10 @@ import type {SpecialSlot} from '../../shared/live';
 
 export interface InventoryItem {
     // Game object name without the obj_ prefix, e.g. huntersTome.
-    item  : string;
-    name  : string;
-    price?: number;
+    item   : string;
+    name   : string;
+    price? : number;
+    rarity?: null | string;
     // Positive slots are the tower, the rest are the pouch.
     slot  : number;
     stars : number;
@@ -22,58 +23,51 @@ export interface InventoryItem {
 
 type CellSize = 'pouch' | 'tower';
 
+interface EmptyCellProps {
+    place: number;
+}
+
 interface InventoryProps {
-    // The slot number of the top-left cell: 1 for your tower, 7 for an opponent's.
-    firstSlot?   : number;
     items        : InventoryItem[];
+    // An opponent's tower has slots 7 to 12, and what they paid is not shown.
+    opponent?    : boolean;
     // Special slots of either tower. Those that sit on this tower's cells are drawn.
     specialSlots?: SpecialSlot[];
 }
 
 interface ItemCellProps {
     item    : InventoryItem;
+    // The cell's place in the tower, 1 to 6.
+    place?  : number;
     size    : CellSize;
     special?: SpecialSlot;
-}
-
-interface ItemProps {
-    item: InventoryItem;
 }
 
 interface SpecialSlotProps {
     slot: SpecialSlot;
 }
 
-interface TowerCellProps {
+interface TowerCellProps extends EmptyCellProps {
     item?   : InventoryItem;
     special?: SpecialSlot;
 }
 
 // The tower is 2 wide and 3 high, numbered left to right, top to bottom.
-const TOWER_CELLS = [0, 1, 2, 3, 4, 5];
+const PLACES = [1, 2, 3, 4, 5, 6];
+
+const OPPONENT_OFFSET = 6;
 
 const SIZES: Record<CellSize, {cell: string; icon: string; name: string}> = {
     pouch: {cell: 'size-12', icon: 'size-8', name: 'text-[0.625rem]'},
-    tower: {cell: 'size-16', icon: 'size-12', name: 'text-xs'},
+    tower: {cell: 'size-16', icon: 'size-11', name: 'text-xs'},
 };
 
-const CELL = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const CELL = 'relative outline-none focus-visible:ring-2 focus-visible:ring-ring';
 // The game's frames have square corners, and the cell's own background must not show
 // outside them. The cell is its own layer so that the frame can sit behind its contents.
-const SPECIAL_CELL = 'relative isolate rounded-xs';
+const SPECIAL_CELL = 'isolate rounded-xs bg-well';
 
-const ItemDetails = ({item}: ItemProps): JSX.Element => {
-    return (
-        <div>
-            <p className='font-medium'>
-                {item.name}
-                {item.stars > 0 && ` ${stars(item.stars)}`}
-            </p>
-            {item.price !== undefined && <p className='opacity-70'>{`Bought for ${String(item.price)} gold`}</p>}
-            {item.stats && <ItemStats stats={item.stats} />}
-        </div>
-    );
-};
+const PLACE = 'absolute top-1 left-1.5 text-[0.625rem] leading-none text-muted-foreground';
 
 // What marks a cell as a special slot, drawn behind whatever the cell holds: a faint gold
 // wash, and over it the frame the game draws around that kind of slot. In the game's
@@ -101,11 +95,11 @@ const SlotFrame = ({slot}: SpecialSlotProps): JSX.Element => {
 const SlotDetails = ({slot}: SpecialSlotProps): JSX.Element => (
     <div>
         <p className='font-medium'>{slot.name}</p>
-        {slot.text !== null && <p className='opacity-70'>{slot.text}</p>}
+        {slot.text !== null && <p className='text-muted-foreground'>{slot.text}</p>}
     </div>
 );
 
-const ItemCell = ({item, size, special}: ItemCellProps): JSX.Element => {
+const ItemCell = ({item, place, size, special}: ItemCellProps): JSX.Element => {
     const {data: icons} = useIcons();
     const pictured = icons !== undefined && item.item in icons;
     const {cell, icon, name} = SIZES[size];
@@ -113,10 +107,19 @@ const ItemCell = ({item, size, special}: ItemCellProps): JSX.Element => {
         <Tooltip>
             <TooltipTrigger asChild>
                 <li
-                    className={cn(cell, CELL, special ? SPECIAL_CELL : 'rounded-md', 'flex flex-col items-center justify-center bg-muted')}
+                    className={cn(cell, CELL, special ? SPECIAL_CELL : 'socket rounded-xl', 'flex flex-col items-center justify-center')}
+                    data-rarity={item.rarity?.toLowerCase()}
                     tabIndex={0}
                 >
                     {special && <SlotFrame slot={special} />}
+                    {place !== undefined && (
+                        <span
+                            aria-hidden
+                            className={PLACE}
+                        >
+                            {place}
+                        </span>
+                    )}
                     {pictured && (
                         <ItemIcon
                             className={icon}
@@ -133,9 +136,9 @@ const ItemCell = ({item, size, special}: ItemCellProps): JSX.Element => {
             </TooltipTrigger>
             <TooltipContent>
                 <div className='flex flex-col gap-2'>
-                    <ItemDetails item={item} />
+                    <ItemDetails {...item} />
                     {special && (
-                        <div className='border-t border-background/20 pt-2'>
+                        <div className='border-t border-border pt-2'>
                             <SlotDetails slot={special} />
                         </div>
                     )}
@@ -145,9 +148,10 @@ const ItemCell = ({item, size, special}: ItemCellProps): JSX.Element => {
     );
 };
 
-const EmptyCell = (): JSX.Element => (
-    <li className='size-16 rounded-md border border-border bg-background'>
-        <span className='sr-only'>Empty slot</span>
+const EmptyCell = ({place}: EmptyCellProps): JSX.Element => (
+    <li className='well flex size-16 items-center justify-center rounded-xl border-dashed text-xs text-muted-foreground/60'>
+        <span aria-hidden>{place}</span>
+        <span className='sr-only'>{`Slot ${String(place)}, empty`}</span>
     </li>
 );
 
@@ -155,7 +159,7 @@ const EmptySpecialCell = ({slot}: SpecialSlotProps): JSX.Element => (
     <Tooltip>
         <TooltipTrigger asChild>
             <li
-                className={cn('size-16 bg-background', CELL, SPECIAL_CELL)}
+                className={cn('size-16', CELL, SPECIAL_CELL)}
                 tabIndex={0}
             >
                 <SlotFrame slot={slot} />
@@ -168,37 +172,41 @@ const EmptySpecialCell = ({slot}: SpecialSlotProps): JSX.Element => (
     </Tooltip>
 );
 
-const TowerCell = ({item, special}: TowerCellProps): JSX.Element => {
+const TowerCell = ({item, place, special}: TowerCellProps): JSX.Element => {
     if (item) {
         return (
             <ItemCell
                 item={item}
+                place={place}
                 size='tower'
                 special={special}
             />
         );
     }
-    return special ? <EmptySpecialCell slot={special} /> : <EmptyCell />;
+    return special ? <EmptySpecialCell slot={special} /> : <EmptyCell place={place} />;
 };
 
-export const Inventory = ({firstSlot = 1, items, specialSlots = []}: InventoryProps): JSX.Element => {
+export const Inventory = ({items: all, opponent = false, specialSlots = []}: InventoryProps): JSX.Element => {
+    const items = opponent ? all.map((item) => ({...item, price: undefined})) : all;
+    const offset = opponent ? OPPONENT_OFFSET : 0;
     const pouch = items.filter((item) => item.slot <= 0);
     return (
         <div className='flex w-fit shrink-0 flex-col gap-4'>
             <ul className='grid w-fit grid-cols-2 gap-2'>
-                {TOWER_CELLS.map((cell) => (
+                {PLACES.map((place) => (
                     <TowerCell
-                        item={items.find((candidate) => candidate.slot === firstSlot + cell)}
-                        key={cell}
-                        special={specialSlots.find((candidate) => candidate.slot === firstSlot + cell)}
+                        item={items.find((candidate) => candidate.slot === place + offset)}
+                        key={place}
+                        place={place}
+                        special={specialSlots.find((candidate) => candidate.slot === place + offset)}
                     />
                 ))}
             </ul>
             {pouch.length > 0 && (
-                <div>
-                    <p className='text-xs font-medium tracking-wider text-muted-foreground uppercase'>Pouch</p>
+                <div className='border-t pt-3'>
+                    <p className='text-xs font-medium tracking-wider text-muted-foreground uppercase'>{`Pouch (${String(pouch.length)})`}</p>
                     {/* Pouch items have no positions and can share a slot number, so they are keyed by order. */}
-                    <ul className='mt-2 flex max-w-54 flex-wrap gap-2'>
+                    <ul className='mt-2 flex max-w-34 flex-wrap gap-2'>
                         {pouch.map((item, index) => (
                             <ItemCell
                                 item={item}

@@ -109,6 +109,25 @@ export const formatDuration = (ms: number): string => {
 
 export const percent = (part: number, whole: number): number => (whole === 0 ? 0 : (part / whole) * 100);
 
+// The game's figures for an item, in their units. Cooldowns are in seconds.
+export const formatStat = (stat: string, value: number): string => {
+    if (stat === 'cooldown') {
+        return `${fullFormat.format(value)} s`;
+    }
+    return stat === 'crit' ? `${fullFormat.format(value)}%` : fullFormat.format(value);
+};
+
+// Green from 60%, amber from 40%, red below.
+export const winRateColor = (rate: number): string => {
+    if (rate >= 60) {
+        return 'var(--success)';
+    }
+    return rate >= 40 ? 'var(--primary)' : 'var(--destructive)';
+};
+
+// "1 run", "2 runs".
+export const plural = (count: number, one: string, many = `${one}s`): string => `${fullFormat.format(count)} ${count === 1 ? one : many}`;
+
 export const isWin = (run: RunSummary): boolean => (run.trophies ?? 0) >= WIN_TROPHIES;
 
 export type Result = 'loss' | 'unfinished' | 'unknown' | 'win';

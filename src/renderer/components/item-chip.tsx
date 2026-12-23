@@ -1,7 +1,7 @@
 import type {JSX} from 'react';
 
+import {ItemDetails} from '@/components/item-details';
 import {ItemIcon} from '@/components/item-icon';
-import {ItemStats} from '@/components/item-stats';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {stars} from '@/lib/format';
 
@@ -34,12 +34,7 @@ export const ItemChip = ({item}: ItemChipProps): JSX.Element => {
                 </span>
             </TooltipTrigger>
             <TooltipContent>
-                {/* The tooltip lays its children out in a row, so they are stacked in one block. */}
-                <div>
-                    <p className='font-medium'>{item.name}</p>
-                    <p className='opacity-70'>{`Bought for ${String(item.price)} gold`}</p>
-                    <ItemStats stats={item.stats} />
-                </div>
+                <ItemDetails {...item} />
             </TooltipContent>
         </Tooltip>
     );

@@ -1,53 +1,24 @@
 import type {JSX, ReactNode} from 'react';
 
-interface FactProps {
-    hint? : string;
-    // Shown in place of the label's words, which stay as its spoken name and hover title.
-    icon? : ReactNode;
-    label : string;
-    value : string;
-}
+import {cn} from '@/lib/utils';
 
 interface SectionProps {
     action?     : ReactNode;
-    children    : ReactNode;
+    children?   : ReactNode;
+    className?  : string;
     description?: ReactNode;
-    title       : string;
+    title       : ReactNode;
 }
 
-// A single labelled number, for rows of figures that update too often to animate.
-export const Fact = ({hint, icon, label, value}: FactProps): JSX.Element => (
-    <div className='rounded-xl bg-card p-4'>
-        <p className='text-xs font-medium tracking-wider text-muted-foreground uppercase'>
-            {icon
-                ? (
-                    // The pointer passes through the icon, so that hovering shows this label
-                    // and not the icon's own shorter one.
-                    <span
-                        aria-label={label}
-                        className='inline-flex *:pointer-events-none'
-                        role='img'
-                        title={label}
-                    >
-                        {icon}
-                    </span>
-                )
-                : label}
-        </p>
-        <p className='mt-1 text-2xl font-semibold tracking-tight'>{value}</p>
-        {hint && <p className='mt-1 text-xs text-muted-foreground'>{hint}</p>}
-    </div>
-);
-
-export const Section = ({action, children, description, title}: SectionProps): JSX.Element => (
-    <section className='rounded-xl bg-card p-4'>
-        <div className='flex items-start justify-between gap-4'>
-            <div>
-                <h2 className='text-sm font-semibold'>{title}</h2>
-                {description && <p className='mt-1 max-w-[65ch] text-xs text-muted-foreground'>{description}</p>}
+export const Section = ({action, children, className, description, title}: SectionProps): JSX.Element => (
+    <section className={cn('surface min-w-0 rounded-xl p-4', className)}>
+        <div className='flex flex-wrap items-start justify-between gap-x-4 gap-y-2'>
+            <div className='min-w-60 flex-1'>
+                <h2 className='flex items-center gap-2 text-sm font-semibold'>{title}</h2>
+                {description && <div className='mt-1 max-w-[65ch] text-xs text-muted-foreground'>{description}</div>}
             </div>
             {action}
         </div>
-        <div className='mt-4'>{children}</div>
+        {children && <div className='mt-3.5'>{children}</div>}
     </section>
 );
