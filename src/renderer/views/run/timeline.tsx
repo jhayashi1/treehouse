@@ -13,7 +13,7 @@ import {CounterChips, Gold} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {storyOfEvent} from '@/lib/encounters';
 import {describeEvent, formatDuration, formatNumber, plural, stars} from '@/lib/format';
-import {dayRows} from '@/lib/run-detail';
+import {dayRows, fightDamage} from '@/lib/run-detail';
 import {describeFight} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
@@ -173,8 +173,8 @@ const Decisions = ({row}: Pick<DayProps, 'row'>): JSX.Element => {
 
 const Day = ({fights, onToggle, open, row}: DayProps): JSX.Element => {
     const panel = `day-${String(row.day)}`;
-    const dealt = fights.reduce((sum, fight) => sum + fight.totalDamage, 0);
-    const taken = fights.reduce((sum, fight) => sum + fight.totalDamageEnemy, 0);
+    const dealt = fights.reduce((sum, fight) => sum + fightDamage(fight).dealt, 0);
+    const taken = fights.reduce((sum, fight) => sum + fightDamage(fight).taken, 0);
     return (
         <li
             className={cn('scroll-my-4 rounded-lg well', open && 'border-primary/35!')}

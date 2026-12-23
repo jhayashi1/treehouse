@@ -99,3 +99,23 @@ export const goldSeries = (gold: GoldPoint[]): GoldSeries => {
     const peak = points.reduce<GoldSeriesPoint | null>((best, point) => (best === null || point.gold > best.gold ? point : best), null);
     return {dayStarts, peak, points};
 };
+
+export interface FightDamage {
+    dealt: number;
+    taken: number;
+}
+
+const healthLost = (maxHp: null | number, hpEnd: null | number): number => (maxHp === null || hpEnd === null ? 0 : maxHp - hpEnd);
+
+// Damage in a fight, each way. The game's own totals leave out poison, burn and bleed, so a
+// fight lost to poison could read as almost no damage taken. The health bars give the
+// truer figure: what one side lost is at least what the other dealt. They are only trusted
+// when the losing side's bar reads empty, which rules out a bar that was read wrongly.
+export const fightDamage = (fight: FightRecord): FightDamage => {
+    const loserHp = {loss: fight.playerHpEnd, unknown: null, win: fight.enemyHpEnd}[fight.result];
+    const trusted = loserHp !== null && loserHp <= 0;
+    return {
+        dealt: Math.max(fight.totalDamage, trusted ? healthLost(fight.enemyMaxHp, fight.enemyHpEnd) : 0),
+        taken: Math.max(fight.totalDamageEnemy, trusted ? healthLost(fight.playerMaxHp, fight.playerHpEnd) : 0),
+    };
+};

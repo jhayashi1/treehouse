@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
 import type {Lens} from './run-detail';
 
-import {dayRows, goldSeries, itemTotals, rankItems} from './run-detail';
+import {dayRows, fightDamage, goldSeries, itemTotals, rankItems} from './run-detail';
 
 const event = (day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
     day,
@@ -112,5 +112,26 @@ describe('goldSeries', () => {
         expect(series.points.map((point) => point.index)).toEqual([0, 1, 2]);
         expect(series.dayStarts).toEqual([0, 2]);
         expect(series.peak).toMatchObject({day: 2, gold: 30});
+    });
+});
+
+describe('fightDamage', () => {
+    const lostToPoison = {...fight(12, 'loss', []), playerHpEnd: -40, playerMaxHp: 21_204, totalDamage: 13_630, totalDamageEnemy: 1380};
+
+    it('counts the health a side lost when the game\'s total leaves out poison', () => {
+        expect(fightDamage(lostToPoison)).toEqual({dealt: 13_630, taken: 21_244});
+    });
+
+    it('keeps the game\'s totals when the health bars cannot be trusted', () => {
+        // A lost fight whose own health bar still reads full was read wrongly.
+        expect(fightDamage({...lostToPoison, playerHpEnd: 21_204})).toEqual({dealt: 13_630, taken: 1380});
+        expect(fightDamage({...lostToPoison, playerHpEnd: null})).toEqual({dealt: 13_630, taken: 1380});
+        expect(fightDamage({...lostToPoison, result: 'unknown'})).toEqual({dealt: 13_630, taken: 1380});
+    });
+
+    it('never reports less than the game\'s own total, as when a shield soaked the damage', () => {
+        const won = {...fight(3, 'win', []), enemyHpEnd: -5, enemyMaxHp: 500, playerHpEnd: 480, playerMaxHp: 500, totalDamage: 900, totalDamageEnemy: 300};
+
+        expect(fightDamage(won)).toEqual({dealt: 900, taken: 300});
     });
 });
