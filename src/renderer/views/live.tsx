@@ -8,7 +8,9 @@ import type {Sort} from '@/lib/sort';
 
 import {Inventory} from '@/components/inventory';
 import {ItemIcon} from '@/components/item-icon';
+import {PackBadges} from '@/components/pack-badge';
 import {Page} from '@/components/page';
+import {PerkIcon} from '@/components/perk-icon';
 import {Fact, Section} from '@/components/section';
 import {SortButton, SortHeader} from '@/components/sort-header';
 import {CounterChips, StatFigure} from '@/components/stat-figure';
@@ -24,12 +26,18 @@ import {useLive} from '@/lib/live';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
 
 import type {HpBar, LiveItem, Phase, ReaderStatus, RunEvent, Sample, ShopOffer} from '../../shared/live';
+import type {Named} from '../../shared/types';
 
 import {ITEM_COUNTERS} from '../../shared/live';
 import {WIN_TROPHIES} from '../../shared/types';
 
 interface CaptureSwitchProps {
     enabled: boolean;
+}
+
+interface ChoicesProps {
+    packs: Named[];
+    perk : Named | null;
 }
 
 interface FeedProps {
@@ -74,7 +82,7 @@ const PHASE_LABELS: Record<Phase, string> = {
 };
 
 const CaptureSwitch = ({enabled}: CaptureSwitchProps): JSX.Element => (
-    <label className='flex items-center gap-2 text-sm text-muted-foreground'>
+    <label className='flex shrink-0 items-center gap-2 text-sm text-muted-foreground'>
         Live capture
         <Switch
             checked={enabled}
@@ -83,6 +91,21 @@ const CaptureSwitch = ({enabled}: CaptureSwitchProps): JSX.Element => (
             }}
         />
     </label>
+);
+
+// What the run was set up with: the perk taken and the packs in play. An endless run can
+// have eight packs, so in a narrow window they wrap onto a second line.
+const Choices = ({packs, perk}: ChoicesProps): JSX.Element => (
+    <div className='flex min-w-0 items-center gap-3'>
+        {perk && (
+            <PerkIcon
+                className='size-9'
+                name={perk.name}
+                perk={perk.key}
+            />
+        )}
+        <PackBadges packs={packs} />
+    </div>
 );
 
 const Idle = ({status}: IdleProps): JSX.Element => {
@@ -398,7 +421,7 @@ export const Live = (): JSX.Element => {
         );
     }
 
-    const {enabled, events, runId, sample, status} = live;
+    const {enabled, events, packs, perk, runId, sample, status} = live;
     if (status.state !== 'attached' || !sample?.inRun) {
         return (
             <Page
@@ -415,7 +438,16 @@ export const Live = (): JSX.Element => {
     const theirs = sample.items.filter((item) => item.team !== PLAYER);
     return (
         <Page
-            actions={<CaptureSwitch enabled={enabled} />}
+            actions={(
+                // Takes the width the title leaves, so the packs wrap before the title does.
+                <div className='flex min-w-0 flex-1 items-center justify-end gap-6'>
+                    <Choices
+                        packs={packs}
+                        perk={perk}
+                    />
+                    <CaptureSwitch enabled={enabled} />
+                </div>
+            )}
             subtitle={`${PHASE_LABELS[sample.phase]}, ${MODE_LABELS[sample.mode].toLowerCase()} run`}
             title='Live'
         >

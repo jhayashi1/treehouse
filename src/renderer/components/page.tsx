@@ -3,7 +3,7 @@ import type {JSX, ReactNode} from 'react';
 interface PageProps {
     actions? : ReactNode;
     children : ReactNode;
-    subtitle : string;
+    subtitle : ReactNode;
     title    : string;
 }
 

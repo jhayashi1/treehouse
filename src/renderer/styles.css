@@ -99,6 +99,19 @@
     --sidebar-ring: oklch(0.8 0.14 78 / 60%);
 }
 
+/*
+ * Lettering as the game draws it on its plates: its own typeface, which is Sitka and ships
+ * with Windows, in cream with a dark outline. The outline is painted behind the letters so
+ * that it does not thin them.
+ */
+@utility game-lettering {
+    font-family: 'Sitka Small', 'Sitka Text', Sitka, Georgia, serif;
+    font-weight: 600;
+    color: #f2dbb5;
+    -webkit-text-stroke: 3px #1a1210;
+    paint-order: stroke fill;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;

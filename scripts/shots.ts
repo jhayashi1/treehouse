@@ -17,7 +17,7 @@ import {findGameDir, savePath} from '../src/main/game';
 import {extractIcons} from '../src/main/icons';
 import {createRecorder} from '../src/main/recorder';
 import {importSave} from '../src/main/save/watcher';
-import {insights, itemStats, runDetail, toSummary} from '../src/main/views';
+import {insights, itemStats, namedPacks, runDetail, toSummary} from '../src/main/views';
 
 interface Payload {
     icons    : Record<string, string>;
@@ -113,7 +113,7 @@ const base: Sample = {
     maxHp           : 500,
     mode            : 'ranked',
     offers          : [],
-    packs           : ['moon', 'witch', 'flame', 'storm'],
+    packs           : ['arcane', 'moon', 'witch', 'flame', 'storm'],
     perk            : 'perk24',
     phase           : 'shop',
     player          : {hp: 500, maxHp: 500},
@@ -221,12 +221,21 @@ const saveRun = runs.find((run) => run.source === 'save');
 const lastSample = samples[samples.length - 1];
 const midFight = samples[14];
 const status = {detail: 'Reading the running game', gameDir, state: 'attached', version: VERSION} as const;
+const live: LiveState = {
+    enabled: true,
+    events : recorder.recentEvents(),
+    packs  : namedPacks(lastSample.packs),
+    perk   : lastSample.perk ? catalog.perk(lastSample.perk) : null,
+    runId  : liveRunId,
+    sample : lastSample,
+    status,
+};
 
 const payload: Payload = {
     icons    : gameDir ? await extractIcons(join(gameDir, 'data.win')) : {},
     insights : insights(db, catalog, {}),
     itemStats: itemStats(db, catalog, {}),
-    live     : {enabled: true, events: recorder.recentEvents(), runId: liveRunId, sample: lastSample, status},
+    live,
     runs,
     runsById : Object.fromEntries(runs.map((run) => [run.id, runDetail(db, catalog, run.id)])),
     status   : {

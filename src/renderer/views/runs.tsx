@@ -7,6 +7,7 @@ import {useState} from 'react';
 import {ItemChip, PouchChip} from '@/components/item-chip';
 import {ModeSelect} from '@/components/mode-select';
 import {Page} from '@/components/page';
+import {PerkIcon} from '@/components/perk-icon';
 import {ResultBadge} from '@/components/result-badge';
 import {StatIcon} from '@/components/stat-icon';
 import {StatTile} from '@/components/stat-tile';
@@ -109,7 +110,16 @@ const RunRow = ({run}: RunRowProps): JSX.Element => {
             <TableCell className='whitespace-nowrap text-muted-foreground'>
                 {run.mode === 'unknown' ? '-' : MODE_LABELS[run.mode]}
             </TableCell>
-            <TableCell className='whitespace-nowrap text-muted-foreground'>{run.perk?.name ?? '-'}</TableCell>
+            <TableCell className='whitespace-nowrap text-muted-foreground'>
+                {run.perk
+                    ? (
+                        <PerkIcon
+                            name={run.perk.name}
+                            perk={run.perk.key}
+                        />
+                    )
+                    : '-'}
+            </TableCell>
             <TableCell>
                 <div className='flex flex-wrap gap-1'>
                     {tower.map((item) => (

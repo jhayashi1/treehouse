@@ -86,6 +86,9 @@ export interface LiveState {
     enabled: boolean;
     // The current run's most recent events, newest last.
     events : RunEvent[];
+    // The packs and perk of the latest reading, with their display names.
+    packs  : Named[];
+    perk   : Named | null;
     runId  : null | number;
     sample : null | Sample;
     status : ReaderStatus;

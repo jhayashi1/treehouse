@@ -10,7 +10,9 @@ import type {GoldSeriesPoint} from '@/lib/run-detail';
 
 import {Inventory} from '@/components/inventory';
 import {ItemIcon} from '@/components/item-icon';
+import {PackBadges} from '@/components/pack-badge';
 import {Page} from '@/components/page';
+import {PerkIcon, PerkLabel} from '@/components/perk-icon';
 import {ResultBadge} from '@/components/result-badge';
 import {Fact, Section} from '@/components/section';
 import {CounterChips} from '@/components/stat-figure';
@@ -131,8 +133,19 @@ const RunFacts = ({run}: RunProps): JSX.Element => (
 
 const Build = ({run}: RunProps): JSX.Element => {
     const facts = [
-        {label: 'Perk', value: run.perk?.name ?? ''},
-        {label: 'Packs', value: run.packs.map((pack) => pack.name).join(', ')},
+        {
+            label: 'Perk',
+            value: run.perk
+                ? (
+                    <PerkLabel
+                        className='size-9'
+                        name={run.perk.name}
+                        perk={run.perk.key}
+                    />
+                )
+                : '',
+        },
+        {label: 'Packs', value: run.packs.length > 0 ? <PackBadges packs={run.packs} /> : ''},
         {label: 'Encounters', value: run.encounters.map((encounter) => encounter.name).join(', ')},
     ].filter((fact) => fact.value !== '');
     return (
@@ -147,7 +160,7 @@ const Build = ({run}: RunProps): JSX.Element => {
                     )
                     : <Inventory items={run.items} />}
                 {facts.length > 0 && (
-                    <dl className='grid min-w-0 flex-1 grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm'>
+                    <dl className='grid min-w-0 flex-1 grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm'>
                         {facts.map((fact) => (
                             <div
                                 className='contents'
@@ -476,7 +489,18 @@ export const RunDetail = (): JSX.Element => {
     return (
         <Page
             actions={<BackLink />}
-            subtitle={[MODE_LABELS[run.mode], run.perk?.name].filter(Boolean).join(', ')}
+            subtitle={(
+                <span className='flex items-center gap-2'>
+                    {MODE_LABELS[run.mode]}
+                    {run.perk && (
+                        <PerkIcon
+                            className='size-5'
+                            name={run.perk.name}
+                            perk={run.perk.key}
+                        />
+                    )}
+                </span>
+            )}
             title={`Run on ${formatDate(run.playedOn)}`}
         >
             <div className='flex flex-col gap-4'>

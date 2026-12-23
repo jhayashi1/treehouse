@@ -1,5 +1,5 @@
 import type {RunEvent} from '../shared/live';
-import type {GroupStat, Insights, ItemStat, RunDetail, RunFilter, RunSummary} from '../shared/types';
+import type {GroupStat, Insights, ItemStat, Named, RunDetail, RunFilter, RunSummary} from '../shared/types';
 import type {Catalog} from './catalog';
 import type {Database, GroupStatRow, StoredRun} from './db';
 
@@ -8,6 +8,8 @@ import {prettify} from './catalog';
 // Shapes what the database holds into what the screens show, adding display names.
 
 const parseList = (json: null | string): string[] => (json ? JSON.parse(json) as string[] : []);
+
+export const namedPacks = (keys: string[]): Named[] => keys.map((key) => ({key, name: prettify(key)}));
 
 export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary => ({
     complete    : run.complete === 1,
@@ -24,7 +26,7 @@ export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary
     lives       : run.lives,
     maxHp       : run.max_hp,
     mode        : run.mode,
-    packs       : parseList(run.packs).map((key) => ({key, name: prettify(key)})),
+    packs       : namedPacks(parseList(run.packs)),
     perk        : run.perk ? catalog.perk(run.perk) : null,
     playedOn    : run.played_on,
     ratingAfter : run.rating_after,
