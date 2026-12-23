@@ -1,0 +1,369 @@
+import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Phase, RerollState, Sample, ShopOffer} from '../shared/live';
+import type {RunMode} from '../shared/types';
+import type {Calibration} from './calibrate';
+import type {Region} from './win32';
+
+import {ITEM_COUNTERS, ITEM_STATS} from '../shared/live';
+import {calibrate, resolveRuntimeNames} from './calibrate';
+import {descendantsOf} from './datawin';
+import {KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
+import {heapRegions, pointerBytes, scan} from './scan';
+import {findProcess, mainModule, openProcess, readPointer} from './win32';
+
+export interface Session {
+    close        : () => void;
+    gameDir      : string;
+    instanceCount: () => number;
+    isAlive      : () => boolean;
+    sample       : () => Sample;
+    version      : null | string;
+}
+
+interface Instance {
+    address: number;
+    id     : number;
+    map    : number;
+    name   : string;
+}
+
+interface ItemLabel {
+    name  : string;
+    rarity: null | string;
+}
+
+type Vars = Map<number, number>;
+
+const GAME_EXE = 'oakenTower.exe';
+
+// Offsets inside a game object instance, validated against Oaken Tower 0.6.5.2. Each
+// candidate is checked (sane id, known object index) before it is trusted.
+const INSTANCE_MAP = 0x08;
+const INSTANCE_FLAGS = 0xB0;
+const INSTANCE_ID = 0xB4;
+const INSTANCE_OBJECT = 0xB8;
+const INSTANCE_HEADER = 0xC0;
+// Set on every instance the game is running right now. The game leaves destroyed instances
+// in memory, and keeps spare copies of long-lived ones under the same id; on all of those
+// this bit is clear. Found by comparing the two kinds during a real run.
+const FLAG_LIVE = 0x400;
+const MIN_INSTANCE_ID = 100_000;
+const MAX_INSTANCE_ID = 100_000_000;
+
+const FULL_SCAN_INTERVAL_MS = 8000;
+const NAME_RETRY_MS = 5000;
+
+// The only global variables this reader touches. The game also keeps sign-in tokens in
+// its globals, and those are never read.
+const MASKED = ['gold', 'trophies', 'lives', 'day', 'income', 'level', 'playerxp', 'playermaxxp', 'luck', 'playermaxhp', 'rating'];
+const OFFER_NAME = /^obj_(.+)Shop$/;
+const OBJECT_PREFIX = /^obj_/;
+const CHARACTER_PARENT = 'obj_encounterParent';
+const SKILL_PARENT = 'obj_encounterSkillParent';
+const PACK_PREFIX = 'obj_type';
+const OPPONENT = 2;
+
+const describePhase = (inRun: boolean, endScreen: boolean, inCombat: boolean, shopOpen: boolean): Phase => {
+    if (!inRun) {
+        return 'menu';
+    }
+    if (endScreen) {
+        return 'end';
+    }
+    if (inCombat) {
+        return 'combat';
+    }
+    return shopOpen ? 'shop' : 'between';
+};
+
+const describeMode = (duos: boolean, endless: boolean, ranked: boolean): RunMode => {
+    if (duos) {
+        return 'duos';
+    }
+    if (endless) {
+        return 'endless';
+    }
+    return ranked ? 'ranked' : 'casual';
+};
+
+// Returns null when the game is not running. Throws when it is running but cannot be read.
+export const attach = (): null | Session => {
+    const pid = findProcess(GAME_EXE);
+    if (pid === null) {
+        return null;
+    }
+    const module = mainModule(pid);
+    const memory = openProcess(pid);
+    if (!module || !memory) {
+        memory?.close();
+        throw new Error('Oaken Tower is running, but its memory could not be opened for reading.');
+    }
+
+    let heap = heapRegions(memory);
+    let calibration: Calibration;
+    try {
+        calibration = calibrate(memory, module, heap);
+    } catch (error) {
+        memory.close();
+        throw error;
+    }
+
+    const {read} = memory;
+    const vtable = pointerBytes(calibration.instanceVtable);
+    const objects = {names: calibration.objectNames, parents: calibration.objectParents};
+    const characterObjects = descendantsOf(objects, CHARACTER_PARENT);
+    const skillObjects = descendantsOf(objects, SKILL_PARENT);
+    const labels = new Map<number, ItemLabel>();
+    const knownCharacters = new Map<number, EncounterCharacter>();
+    const knownSkills = new Map<number, EncounterSkill>();
+    let instanceRegions: Region[] = [];
+    let lastFullScan = 0;
+    let lastInstanceCount = 0;
+    let lastPhase = '';
+    let nextNameRetry = 0;
+
+    const slot = (name: string): number | undefined => calibration.slots.get(name);
+
+    const listInstances = (regions: Region[]): Instance[] => {
+        const live = new Map<number, Instance>();
+        const other = new Map<number, Instance>();
+        for (const address of scan(memory, regions, vtable, 8)) {
+            const header = read(address, INSTANCE_HEADER);
+            if (!header) {
+                continue;
+            }
+            const id = header.readUInt32LE(INSTANCE_ID);
+            const name = calibration.objectNames.at(header.readUInt32LE(INSTANCE_OBJECT));
+            const map = readPointer(header, INSTANCE_MAP);
+            if (name !== undefined && map !== 0 && id >= MIN_INSTANCE_ID && id < MAX_INSTANCE_ID) {
+                const found = (header.readUInt32LE(INSTANCE_FLAGS) & FLAG_LIVE) === 0 ? other : live;
+                found.set(id, {address, id, map, name});
+            }
+        }
+        // If nothing at all is flagged live, the flag has moved in this version of the game;
+        // everything found is better than nothing.
+        return [...(live.size > 0 ? live : other).values()];
+    };
+
+    // A full pass over the heap is slow, so most samples only rescan the regions that held
+    // instances last time. A full pass runs on a timer and whenever the game changes phase.
+    const discover = (now: number, forceFull: boolean): Instance[] => {
+        const full = forceFull || instanceRegions.length === 0 || now - lastFullScan >= FULL_SCAN_INTERVAL_MS;
+        if (!full) {
+            return listInstances(instanceRegions);
+        }
+        heap = heapRegions(memory);
+        const instances = listInstances(heap);
+        instanceRegions = heap.filter((region) => instances
+            .some((instance) => instance.address >= region.base && instance.address < region.base + region.size));
+        lastFullScan = now;
+        return instances;
+    };
+
+    const numberIn = (vars: undefined | Vars, name: string): null | number => {
+        const index = slot(name);
+        return index === undefined ? null : readNumber(read, vars?.get(index));
+    };
+
+    const stringIn = (vars: undefined | Vars, name: string, maxLength?: number): null | string => {
+        const index = slot(name);
+        return index === undefined ? null : readString(read, vars?.get(index), maxLength);
+    };
+
+    const fields = (vars: Vars, names: readonly string[]): Record<string, number> => Object
+        .fromEntries(names.map((name) => [name, numberIn(vars, name) ?? 0]));
+
+    // Display name and rarity never change for an instance, so they are read once.
+    const labelOf = (instance: Instance, vars: Vars, fallback: string): ItemLabel => {
+        const known = labels.get(instance.id);
+        if (known) {
+            return known;
+        }
+        const label = {name: stringIn(vars, 'name', 96) ?? fallback, rarity: stringIn(vars, 'rarity', 32)};
+        labels.set(instance.id, label);
+        return label;
+    };
+
+    // What an encounter object shows never changes either. It is kept only once every part
+    // was read, because a reading can land while the game is still filling the object in.
+    const characterOf = (instance: Instance, vars: Vars): EncounterCharacter => {
+        const known = knownCharacters.get(instance.id);
+        if (known) {
+            return known;
+        }
+        const key = instance.name.replace(OBJECT_PREFIX, '');
+        const name = stringIn(vars, 'name', 96);
+        const skills = [stringIn(vars, 'skill1Name', 96), stringIn(vars, 'skill2Name', 96)].filter((skill) => skill !== null);
+        const character = {id: instance.id, key, name: name ?? key, skills};
+        if (name !== null && skills.length === 2) {
+            knownCharacters.set(instance.id, character);
+        }
+        return character;
+    };
+
+    const skillOf = (instance: Instance, vars: Vars): EncounterSkill => {
+        const known = knownSkills.get(instance.id);
+        if (known) {
+            return known;
+        }
+        const key = instance.name.replace(OBJECT_PREFIX, '');
+        const name = stringIn(vars, 'name', 96);
+        const text = stringIn(vars, 'text', 1024);
+        const skill = {id: instance.id, key, name: name ?? key, text};
+        if (name !== null && text !== null) {
+            knownSkills.set(instance.id, skill);
+        }
+        return skill;
+    };
+
+    const hpBar = (instance: Instance | undefined): HpBar | null => {
+        const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
+        const hp = numberIn(vars, 'hitpoints');
+        const maxHp = numberIn(vars, 'maxhp');
+        return hp === null || maxHp === null ? null : {hp, maxHp};
+    };
+
+    // Each side has an avatar object that carries the name shown above its tower. The
+    // globals that look like an opponent name are not one: enemy_fake_name is an unused
+    // placeholder, and enemyStatsJson is the player's own record.
+    const opponentName = (instances: Instance[]): null | string => {
+        for (const instance of instances.filter((candidate) => candidate.name === 'obj_avatarGame')) {
+            const vars = readVarMap(read, instance.map) ?? undefined;
+            if (numberIn(vars, 'team') === OPPONENT) {
+                return stringIn(vars, 'name', 64);
+            }
+        }
+        return null;
+    };
+
+    const rerollOf = (instance: Instance | undefined): null | RerollState => {
+        const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
+        const price = numberIn(vars, 'price');
+        return price === null ? null : {price, rolls: numberIn(vars, 'rolls') ?? 0};
+    };
+
+    const sample = (): Sample => {
+        const now = Date.now();
+        const instances = discover(now, false);
+        lastInstanceCount = instances.length;
+
+        if (MASKED.some((name) => slot(`_obf_${name}`) === undefined) && now >= nextNameRetry) {
+            resolveRuntimeNames(memory, heap, calibration);
+            nextNameRetry = now + NAME_RETRY_MS;
+        }
+
+        const globals = readVarMap(read, calibration.globalsMap) ?? undefined;
+        const flag = (name: string): boolean => (numberIn(globals, name) ?? 0) !== 0;
+        const key = numberIn(globals, '_xor_key');
+        const masked = (name: string): null | number => {
+            const value = numberIn(globals, `_obf_${name}`);
+            return value === null || key === null ? null : unmask(value, key);
+        };
+
+        const named = (name: string): Instance | undefined => instances.find((instance) => instance.name === name);
+        const inRun = named('obj_ctrlGame') !== undefined;
+        const endScreen = flag('endScreen');
+        const phase = describePhase(inRun, endScreen, flag('incombat'), flag('shopOpen'));
+
+        const items: LiveItem[] = [];
+        const offers: ShopOffer[] = [];
+        const characters: EncounterCharacter[] = [];
+        const skills: EncounterSkill[] = [];
+        const damageLog = slot('damageLog');
+        const priceSlot = slot('price');
+        for (const instance of inRun ? instances : []) {
+            const offer = OFFER_NAME.exec(instance.name);
+            const vars = readVarMap(read, instance.map);
+            if (!vars) {
+                continue;
+            }
+            if (characterObjects.has(instance.name)) {
+                characters.push(characterOf(instance, vars));
+            } else if (skillObjects.has(instance.name)) {
+                skills.push(skillOf(instance, vars));
+            } else if (offer && priceSlot !== undefined && vars.has(priceSlot)) {
+                offers.push({
+                    id   : instance.id,
+                    item : offer[1],
+                    ...labelOf(instance, vars, offer[1]),
+                    price: numberIn(vars, 'price') ?? 0,
+                    sale : numberIn(vars, 'sale') ?? 0,
+                });
+            } else if (damageLog !== undefined && vars.has(damageLog)) {
+                const item = instance.name.replace(OBJECT_PREFIX, '');
+                items.push({
+                    counters: fields(vars, ITEM_COUNTERS),
+                    id      : instance.id,
+                    item,
+                    ...labelOf(instance, vars, item),
+                    price   : numberIn(vars, 'price') ?? 0,
+                    slot    : numberIn(vars, 'slot') ?? 0,
+                    stars   : numberIn(vars, 'triple') ?? 0,
+                    stats   : fields(vars, ITEM_STATS),
+                    team    : numberIn(vars, 'team') ?? 0,
+                });
+            }
+        }
+
+        // Instance ids go up as objects are made, so this is the order the game made them in.
+        const encounter = {
+            characters: characters.sort((a, b) => a.id - b.id),
+            skills    : skills.sort((a, b) => a.id - b.id),
+        };
+
+        // Packs are stored as references to objects named obj_typeMoon, obj_typeWitch and so on.
+        const packs = readArray(read, globals?.get(slot('packs') ?? -1))
+            .filter((entry) => entry.kind === KIND.ref && entry.number !== null)
+            .map((entry) => calibration.objectNames.at(entry.number ?? -1) ?? '')
+            .filter((name) => name.startsWith(PACK_PREFIX))
+            .map((name) => name.slice(PACK_PREFIX.length).toLowerCase());
+        const perk = numberIn(globals, 'perkSelected');
+
+        // A change of phase usually spawns objects in fresh memory, so look everywhere next time.
+        if (phase !== lastPhase) {
+            lastPhase = phase;
+            lastFullScan = 0;
+        }
+
+        return {
+            day             : masked('day'),
+            encounter,
+            endScreen,
+            enemy           : inRun ? hpBar(named('obj_enemyHp')) : null,
+            enemyName       : inRun ? opponentName(instances) : null,
+            gold            : masked('gold'),
+            income          : masked('income'),
+            inRun,
+            items,
+            lastMatch       : !inRun || endScreen ? stringIn(globals, 'match1', 8192) : null,
+            level           : masked('level'),
+            lives           : masked('lives'),
+            luck            : masked('luck'),
+            maxHp           : masked('playermaxhp'),
+            mode            : describeMode(flag('duos'), flag('endless'), flag('ranked')),
+            offers,
+            packs,
+            perk            : perk === null ? null : `perk${String(perk)}`,
+            phase,
+            player          : inRun ? hpBar(named('obj_playerHp')) : null,
+            rating          : masked('rating'),
+            reroll          : phase === 'shop' ? rerollOf(named('obj_reroll')) : null,
+            t               : now,
+            totalDamage     : numberIn(globals, 'totalDamage') ?? 0,
+            totalDamageEnemy: numberIn(globals, 'totalDamageEnemy') ?? 0,
+            trophies        : masked('trophies'),
+            xp              : masked('playerxp'),
+            xpMax           : masked('playermaxxp'),
+        };
+    };
+
+    const globals = readVarMap(read, calibration.globalsMap) ?? undefined;
+
+    return {
+        close        : memory.close,
+        gameDir      : calibration.gameDir,
+        instanceCount: () => lastInstanceCount,
+        isAlive      : memory.isAlive,
+        sample,
+        version      : stringIn(globals, 'version', 32),
+    };
+};

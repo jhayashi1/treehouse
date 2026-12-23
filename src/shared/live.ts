@@ -1,0 +1,202 @@
+import type {RunMode} from './types';
+
+// What an encounter puts on screen. First some characters to choose between, each with two
+// skills; then, once a character is chosen, those two skills to pick one from.
+export interface Encounter {
+    characters: EncounterCharacter[];
+    skills    : EncounterSkill[];
+}
+
+export interface EncounterCharacter {
+    id    : number;
+    // Game object name without the obj_ prefix, e.g. chooseDraven.
+    key   : string;
+    name  : string;
+    // The names of the two skills this character offers.
+    skills: string[];
+}
+
+// One skill offered in an encounter, as stored with the run.
+export interface EncounterChoice {
+    key   : string;
+    name  : string;
+    // Known once the game's own record of the run names the skills that were taken.
+    picked: boolean;
+    text  : null | string;
+}
+
+export interface EncounterSkill {
+    id  : number;
+    // Game object name without the obj_ prefix, e.g. gainHisAmulet. The game's own record
+    // of a run names the skills taken the same way (spr_gainHisAmulet).
+    key : string;
+    name: string;
+    text: null | string;
+}
+
+export interface FightItem {
+    counters: Record<string, number>;
+    id      : number;
+    item    : string;
+    name    : string;
+    slot    : number;
+    stars   : number;
+    team    : number;
+}
+
+export interface FightRecord {
+    day             : number;
+    durationMs      : number;
+    enemyHpEnd      : null | number;
+    enemyMaxHp      : null | number;
+    enemyName       : null | string;
+    items           : FightItem[];
+    playerHpEnd     : null | number;
+    playerMaxHp     : null | number;
+    result          : FightResult;
+    startedAt       : number;
+    totalDamage     : number;
+    totalDamageEnemy: number;
+}
+
+export type FightResult = 'loss' | 'unknown' | 'win';
+
+export interface HpBar {
+    hp   : number;
+    maxHp: number;
+}
+
+export interface LiveItem {
+    // The game's own combat-log counters for the current fight, e.g. damageLog.
+    counters: Record<string, number>;
+    // Instance id, stable for as long as this copy of the item exists.
+    id      : number;
+    item    : string;
+    name    : string;
+    price   : number;
+    rarity  : null | string;
+    slot    : number;
+    stars   : number;
+    stats   : Record<string, number>;
+    // 1 is the player, 2 is the opponent.
+    team    : number;
+}
+
+export type Phase = 'between' | 'combat' | 'end' | 'menu' | 'shop';
+
+export interface ReaderMessage {
+    sample?: Sample;
+    status?: ReaderStatus;
+}
+
+export type ReaderState = 'attached' | 'off' | 'unsupported' | 'waiting';
+
+export interface ReaderStatus {
+    detail : string;
+    gameDir: null | string;
+    state  : ReaderState;
+    version: null | string;
+}
+
+export interface RerollState {
+    price: number;
+    rolls: number;
+}
+
+export interface RunEvent {
+    day  : number;
+    // Gold change tied to this event: negative when spent, positive when received.
+    gold : number;
+    item : null | string;
+    name : null | string;
+    // For an encounter, the skills that were offered. Empty for every other event.
+    options: EncounterChoice[];
+    stars: number;
+    t    : number;
+    type : RunEventType;
+}
+
+// offer: an item appeared in the shop. buy, sell, reroll: shop actions. level: a new level
+// was reached, usually by buying experience. gain, lose: an item arrived or left some other
+// way (rewards, merges). income: gold at the start of a day. gold: any other change in gold.
+// encounter: a character was chosen and their two skills were offered; name is the character.
+export type RunEventType = 'buy' | 'encounter' | 'gain' | 'gold' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade';
+
+// One reading of the game's state. Every field comes from an allowlisted variable.
+export interface Sample {
+    day             : null | number;
+    // Empty lists when no encounter is on screen.
+    encounter       : Encounter;
+    endScreen       : boolean;
+    enemy           : HpBar | null;
+    enemyName       : null | string;
+    gold            : null | number;
+    income          : null | number;
+    inRun           : boolean;
+    items           : LiveItem[];
+    // The newest record in the game's own match history, present outside a run.
+    lastMatch       : null | string;
+    level           : null | number;
+    lives           : null | number;
+    luck            : null | number;
+    maxHp           : null | number;
+    mode            : RunMode;
+    offers          : ShopOffer[];
+    packs           : string[];
+    perk            : null | string;
+    phase           : Phase;
+    player          : HpBar | null;
+    rating          : null | number;
+    reroll          : null | RerollState;
+    t               : number;
+    totalDamage     : number;
+    totalDamageEnemy: number;
+    trophies        : null | number;
+    xp              : null | number;
+    xpMax           : null | number;
+}
+
+export interface ShopOffer {
+    id    : number;
+    item  : string;
+    name  : string;
+    price : number;
+    rarity: null | string;
+    sale  : number;
+}
+
+export const ITEM_STATS = [
+    'damage',
+    'crit',
+    'shield',
+    'heal',
+    'poison',
+    'burn',
+    'bleed',
+    'shock',
+    'multicast',
+    'cooldown',
+    'charges',
+    'lifesteal',
+    'haste',
+    'slow',
+] as const;
+
+export const ITEM_COUNTERS = [
+    'damageLog',
+    'triggersLog',
+    'critsLog',
+    'poisonLog',
+    'burnLog',
+    'bleedLog',
+    'bleedDamageLog',
+    'shockLog',
+    'shockDmgLog',
+    'shieldLog',
+    'healLog',
+    'goldLog',
+    'incomeLog',
+    'generatedLog',
+    'maxhpLog',
+    'cleansedLog',
+] as const;
