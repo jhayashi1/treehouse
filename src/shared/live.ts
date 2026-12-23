@@ -151,6 +151,8 @@ export interface Sample {
     reroll          : null | RerollState;
     // The items a chest or a reward lets the player choose from. Empty when none is open.
     rewards         : ShopOffer[];
+    // The special slots on both towers. Empty when there are none.
+    slots           : SpecialSlot[];
     t               : number;
     totalDamage     : number;
     totalDamageEnemy: number;
@@ -166,6 +168,17 @@ export interface ShopOffer {
     price : number;
     rarity: null | string;
     sale  : number;
+}
+
+// A tower slot the game has given an effect of its own, such as the Night Slot.
+export interface SpecialSlot {
+    // Game object name without the obj_slot prefix, e.g. night for obj_slotNight.
+    key : string;
+    name: string;
+    // 1 to 6 on the player's tower, 7 to 12 on the opponent's.
+    slot: number;
+    team: number;
+    text: null | string;
 }
 
 export const ITEM_STATS = [

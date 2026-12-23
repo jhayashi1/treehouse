@@ -1,4 +1,4 @@
-import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Phase, RerollState, Sample, ShopOffer} from '../shared/live';
+import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Phase, RerollState, Sample, ShopOffer, SpecialSlot} from '../shared/live';
 import type {RunMode} from '../shared/types';
 import type {Calibration} from './calibrate';
 import type {Region} from './win32';
@@ -8,6 +8,7 @@ import {calibrate, resolveRuntimeNames} from './calibrate';
 import {descendantsOf} from './datawin';
 import {KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
 import {heapRegions, pointerBytes, scan} from './scan';
+import {SPECIAL_SLOT_PARENT, specialSlotKey, towerSlot} from './tower';
 import {findProcess, mainModule, openProcess, readPointer} from './win32';
 
 export interface Session {
@@ -42,6 +43,8 @@ const INSTANCE_FLAGS = 0xB0;
 const INSTANCE_ID = 0xB4;
 const INSTANCE_OBJECT = 0xB8;
 const INSTANCE_HEADER = 0xC0;
+// Where the instance is drawn: x, then y, as 32-bit floats.
+const INSTANCE_POSITION = 0xEC;
 // Set on every instance the game is running right now. The game leaves destroyed instances
 // in memory, and keeps spare copies of long-lived ones under the same id; on all of those
 // this bit is clear. Found by comparing the two kinds during a real run.
@@ -122,6 +125,7 @@ export const attach = (): null | Session => {
     const objects = {names: calibration.objectNames, parents: calibration.objectParents};
     const characterObjects = descendantsOf(objects, CHARACTER_PARENT);
     const skillObjects = descendantsOf(objects, SKILL_PARENT);
+    const specialSlotObjects = descendantsOf(objects, SPECIAL_SLOT_PARENT);
     const labels = new Map<number, ItemLabel>();
     const knownCharacters = new Map<number, EncounterCharacter>();
     const knownSkills = new Map<number, EncounterSkill>();
@@ -226,6 +230,20 @@ export const attach = (): null | Session => {
         return skill;
     };
 
+    // Nothing is kept between readings: the Shield Slot's text states an amount that grows
+    // every few days, so a special slot's text is not fixed for the run.
+    const specialSlotOf = (instance: Instance, vars: Vars): SpecialSlot => {
+        const key = specialSlotKey(instance.name);
+        const position = read(instance.address + INSTANCE_POSITION, 8);
+        return {
+            key,
+            name: stringIn(vars, 'name', 96) ?? key,
+            slot: towerSlot(numberIn(vars, 'attachedSlot'), position?.readFloatLE(0) ?? 0, position?.readFloatLE(4) ?? 0),
+            team: numberIn(vars, 'team') ?? 0,
+            text: stringIn(vars, 'text', 1024),
+        };
+    };
+
     const hpBar = (instance: Instance | undefined): HpBar | null => {
         const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
         const hp = numberIn(vars, 'hitpoints');
@@ -289,6 +307,7 @@ export const attach = (): null | Session => {
         };
         const characters: EncounterCharacter[] = [];
         const skills: EncounterSkill[] = [];
+        const slots: SpecialSlot[] = [];
         const damageLog = slot('damageLog');
         const priceSlot = slot('price');
         for (const instance of inRun ? instances : []) {
@@ -301,6 +320,8 @@ export const attach = (): null | Session => {
                 characters.push(characterOf(instance, vars));
             } else if (skillObjects.has(instance.name)) {
                 skills.push(skillOf(instance, vars));
+            } else if (specialSlotObjects.has(instance.name)) {
+                slots.push(specialSlotOf(instance, vars));
             } else if (offer && priceSlot !== undefined && vars.has(priceSlot)) {
                 (onShelf(instance) ? offers : rewards).push({
                     id   : instance.id,
@@ -369,6 +390,7 @@ export const attach = (): null | Session => {
             rating          : masked('rating'),
             reroll          : phase === 'shop' ? rerollOf(named('obj_reroll')) : null,
             rewards,
+            slots           : slots.sort((a, b) => a.slot - b.slot),
             t               : now,
             totalDamage     : numberIn(globals, 'totalDamage') ?? 0,
             totalDamageEnemy: numberIn(globals, 'totalDamageEnemy') ?? 0,

@@ -15,8 +15,8 @@ const before = db.countRuns();
 for (const capture of captures) {
     const text = readFileSync(capture, 'utf8');
     const samples = text.slice(0, text.lastIndexOf('\n')).split('\n').filter(Boolean)
-        // Captures made before encounters were read have no encounter in them; newer ones replace this.
-        .map((line): Sample => ({encounter: {characters: [], skills: []}, rewards: [], ...JSON.parse(line) as Omit<Sample, 'encounter' | 'rewards'>}));
+        // Older captures lack what the reader has learned to read since; newer ones replace these.
+        .map((line): Sample => ({encounter: {characters: [], skills: []}, rewards: [], slots: [], ...JSON.parse(line) as Omit<Sample, 'encounter' | 'rewards' | 'slots'>}));
     // A fresh recorder for each file: the reader was restarted between them, so the last
     // reading of one file and the first of the next are not neighbours.
     const recorder = createRecorder(db, db.itemNames());

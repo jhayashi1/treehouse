@@ -31,6 +31,7 @@ const describe = (sample: Sample): string[] => [
     `offers: ${sample.offers.map((offer) => `${offer.name} ${String(offer.price)}g`).join(', ')}`,
     `rewards: ${sample.rewards.map((offer) => offer.name).join(', ')}`,
     `encounter: ${describeEncounter(sample.encounter)}`,
+    `slots: ${sample.slots.map((slot) => `${slot.name} (${slot.key}) [team ${String(slot.team)} slot ${String(slot.slot)}] ${String(slot.text)}`).join(' | ')}`,
     `lastMatch: ${sample.lastMatch ? `${String(sample.lastMatch.length)} chars` : 'none'}`,
 ];
 

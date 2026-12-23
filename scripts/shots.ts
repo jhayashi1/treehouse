@@ -8,7 +8,7 @@ import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
 import {chromium} from 'playwright-core';
 
-import type {EncounterCharacter, EncounterSkill, LiveItem, Sample, ShopOffer} from '../src/shared/live';
+import type {EncounterCharacter, EncounterSkill, LiveItem, Sample, ShopOffer, SpecialSlot} from '../src/shared/live';
 import type {Api, AppStatus, Insights, ItemStat, LiveState, RunDetail, RunSummary} from '../src/shared/types';
 
 import {loadCatalog} from '../src/main/catalog';
@@ -88,6 +88,12 @@ const tome = item(103, 'huntersTome', -2);
 const dagger = item(900, 'poisonDagger', 7, {team: 2});
 const whip = item(901, 'handOfBlood', 8, {team: 2});
 
+// A special slot on each tower: yours has no item on it, the opponent's has one.
+const SPECIAL_SLOTS: SpecialSlot[] = [
+    {key: 'night', name: 'Night Slot', slot: 5, team: 1, text: 'Start of Combat effects trigger twice here.'},
+    {key: 'shield', name: 'Shield Slot', slot: 7, team: 2, text: 'This slot grants +25 Shield. (+5 every 3 days)'},
+];
+
 const start = Date.now() - 20 * 60_000;
 
 const base: Sample = {
@@ -114,6 +120,7 @@ const base: Sample = {
     rating          : 6521,
     reroll          : {price: 3, rolls: 0},
     rewards         : [],
+    slots           : SPECIAL_SLOTS,
     t               : start,
     totalDamage     : 0,
     totalDamageEnemy: 0,

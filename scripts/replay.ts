@@ -13,8 +13,8 @@ const PLAYER = 1;
 const text = readFileSync(process.argv[2], 'utf8');
 // The last line can be half-written while the capture is still going, so it is left out.
 const samples = text.slice(0, text.lastIndexOf('\n')).split('\n').filter(Boolean)
-    // Captures made before encounters were read have no encounter in them; newer ones replace this.
-    .map((line): Sample => ({encounter: {characters: [], skills: []}, rewards: [], ...JSON.parse(line) as Omit<Sample, 'encounter' | 'rewards'>}));
+    // Older captures lack what the reader has learned to read since; newer ones replace these.
+    .map((line): Sample => ({encounter: {characters: [], skills: []}, rewards: [], slots: [], ...JSON.parse(line) as Omit<Sample, 'encounter' | 'rewards' | 'slots'>}));
 const [first] = samples;
 
 const clock = (sample: Sample): string => {

@@ -32,6 +32,7 @@ const base: Sample = {
     rating          : 6521,
     reroll          : {price: 3, rolls: 0},
     rewards         : [],
+    slots           : [],
     t               : 0,
     totalDamage     : 0,
     totalDamageEnemy: 0,
