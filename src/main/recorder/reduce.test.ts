@@ -1,0 +1,613 @@
+import {describe, expect, it} from 'vitest';
+
+import type {EncounterCharacter, EncounterSkill, FightRecord, LiveItem, RunEvent, Sample, ShopOffer} from '../../shared/live';
+import type {Action, RunEnd} from './reduce';
+
+import {initialState, reduce} from './reduce';
+
+// The numbers below follow a real recording: day 2 shop with 65 gold, Brew Today bought
+// for 35, a fight lost to a Poison Dagger, then day 3 with 45 income.
+
+const base: Sample = {
+    day             : 2,
+    encounter       : {characters: [], skills: []},
+    endScreen       : false,
+    enemy           : null,
+    enemyName       : null,
+    gold            : 65,
+    income          : 45,
+    inRun           : true,
+    items           : [],
+    lastMatch       : null,
+    level           : 1,
+    lives           : 10,
+    luck            : 0,
+    maxHp           : 500,
+    mode            : 'casual',
+    offers          : [],
+    packs           : ['moon', 'witch'],
+    perk            : 'perk24',
+    phase           : 'shop',
+    player          : {hp: 500, maxHp: 500},
+    rating          : 6521,
+    reroll          : {price: 3, rolls: 0},
+    t               : 0,
+    totalDamage     : 0,
+    totalDamageEnemy: 0,
+    trophies        : 1,
+    xp              : 12,
+    xpMax           : 52,
+};
+
+const item = (id: number, key: string, overrides: Partial<LiveItem> = {}): LiveItem => ({
+    counters: {},
+    id,
+    item    : key,
+    name    : key,
+    price   : 35,
+    rarity  : 'Common',
+    slot    : 1,
+    stars   : 0,
+    stats   : {},
+    team    : 1,
+    ...overrides,
+});
+
+const offer = (id: number, key: string, price: number): ShopOffer => ({id, item: key, name: key, price, rarity: 'Common', sale: 0});
+
+const staff = item(100, 'petalStaff');
+const brew = item(200, 'brewToday', {slot: 2});
+const shop = [offer(1, 'boneClub', 15), offer(2, 'brewToday', 35), offer(3, 'moonKnife', 30)];
+
+const play = (samples: Partial<Sample>[]): Action[] => {
+    let state = initialState;
+    const actions: Action[] = [];
+    for (const [index, overrides] of samples.entries()) {
+        const reduced = reduce(state, {...base, t: index * 300, ...overrides});
+        state = reduced.state;
+        actions.push(...reduced.actions);
+    }
+    return actions;
+};
+
+// Events as "type:item:gold", leaving out the shop offers unless asked for.
+const events = (actions: Action[], withOffers = false): string[] => actions
+    .flatMap((action) => (action.kind === 'event' ? [action.event] : []))
+    .filter((event) => withOffers || event.type !== 'offer')
+    .map((event) => `${event.type}:${event.item ?? ''}:${String(event.gold)}`);
+
+const fights = (actions: Action[]): FightRecord[] => actions.flatMap((action) => (action.kind === 'fight' ? [action.fight] : []));
+
+const ends = (actions: Action[]): RunEnd[] => actions.flatMap((action) => (action.kind === 'end' ? [action.end] : []));
+
+describe('run start', () => {
+    it('opens a run with its mode, perk and packs, and logs the shop offers', () => {
+        const actions = play([{items: [staff], offers: shop}]);
+
+        expect(actions[0]).toEqual({
+            kind : 'start',
+            start: {day: 2, mode: 'casual', packs: ['moon', 'witch'], perk: 'perk24', rating: 6521, startedAt: 0, trophies: 1},
+        });
+        expect(events(actions, true)).toEqual(['offer:boneClub:0', 'offer:brewToday:0', 'offer:moonKnife:0']);
+        expect(actions.some((action) => action.kind === 'snapshot')).toBe(true);
+    });
+
+    it('ignores readings where the run values are not readable yet', () => {
+        expect(play([{day: null, gold: null}])).toEqual([]);
+    });
+});
+
+describe('shop', () => {
+    it('records a purchase when an offer leaves and gold drops', () => {
+        const actions = play([
+            {items: [staff], offers: shop},
+            {gold: 30, items: [staff, brew], offers: [shop[0], shop[2]]},
+            {gold: 30, items: [staff, brew], offers: [shop[0], shop[2]], t: 5000},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:brewToday:-35']);
+        const progress = actions.findLast((action) => action.kind === 'progress');
+        expect(progress).toMatchObject({progress: {goldSpent: 35}});
+    });
+
+    it('records a reroll, and the new offers, when the shop refills', () => {
+        const refilled = [offer(4, 'wildfire', 20), offer(5, 'nobleSpear', 25)];
+        const actions = play([
+            {offers: shop},
+            {gold: 62, offers: refilled, reroll: {price: 3, rolls: 1}},
+        ]);
+
+        expect(events(actions)).toEqual(['reroll::-3']);
+        expect(events(actions, true)).toContain('offer:wildfire:0');
+    });
+
+    // The next three follow a real run: the game keeps a bought item's offer on screen for a
+    // moment, leaves old offers up after a reroll, and sells experience for gold.
+    it('records a purchase while its offer is still listed, at the gold actually paid', () => {
+        const actions = play([
+            {gold: 37, items: [staff], offers: shop},
+            {gold: 17, items: [staff, {...brew, price: 50}], offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:brewToday:-20']);
+    });
+
+    it('counts each press of the reroll button, whatever the offers do', () => {
+        const actions = play([
+            {gold: 64, offers: shop},
+            {gold: 61, offers: shop, reroll: {price: 3, rolls: 1}},
+            {gold: 58, offers: [...shop, offer(9, 'talon', 30)], reroll: {price: 3, rolls: 2}},
+            {gold: 58, offers: [], phase: 'between', reroll: null},
+            {gold: 58, offers: shop, reroll: {price: 3, rolls: 0}},
+        ]);
+
+        expect(events(actions)).toEqual(['reroll::-3', 'reroll::-3']);
+    });
+
+    it('records a level-up and what it cost', () => {
+        const actions = play([
+            {gold: 55, level: 1, offers: shop},
+            {gold: 3, level: 2, maxHp: 658, offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['level::-52']);
+        expect(actions.find((action) => action.kind === 'event' && action.event.type === 'level'))
+            .toMatchObject({event: {name: 'level 2'}});
+    });
+
+    it('records a potion, which is used on the spot and never joins the tower', () => {
+        const actions = play([
+            {gold: 62, items: [staff], offers: [...shop, offer(22, 'phantomBrew', 60)]},
+            {gold: 2, items: [staff], offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:phantomBrew:-60']);
+    });
+
+    it('records a free reroll, which swaps the offers without touching gold or the counter', () => {
+        const swapped = [offer(41, 'talon', 30), offer(42, 'hook', 25), offer(43, 'wrench', 35)];
+        const actions = play([
+            {offers: shop},
+            {offers: swapped},
+        ]);
+
+        expect(events(actions)).toEqual(['reroll::0']);
+    });
+
+    it('counts one reroll when the charge and the new offers arrive a reading apart', () => {
+        const swapped = [offer(41, 'talon', 30), offer(42, 'hook', 25), offer(43, 'wrench', 35)];
+        const actions = play([
+            {gold: 64, offers: shop},
+            {gold: 61, offers: shop, reroll: {price: 3, rolls: 1}},
+            {gold: 61, offers: swapped, reroll: {price: 3, rolls: 1}},
+        ]);
+
+        expect(events(actions)).toEqual(['reroll::-3']);
+    });
+
+    it('records a shop item dropped onto an occupied slot as a purchase and a sale', () => {
+        const bow = item(700, 'regularBow', {price: 15});
+        const catcher = item(701, 'dreamCatcher', {price: 35});
+        const listing = offer(51, 'dreamCatcher', 35);
+        const actions = play([
+            {gold: 34, items: [bow, staff], offers: [...shop, listing]},
+            {gold: 7, items: [staff, catcher], offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:dreamCatcher:-35', 'sell:regularBow:8']);
+    });
+
+    it('does not treat the shop closing as purchases', () => {
+        const actions = play([
+            {offers: shop},
+            {offers: [], phase: 'between'},
+        ]);
+
+        expect(events(actions)).toEqual([]);
+    });
+
+    it('records a sale when an item leaves and gold rises', () => {
+        const actions = play([
+            {items: [staff, brew]},
+            {gold: 82, items: [staff]},
+        ]);
+
+        expect(events(actions)).toEqual(['sell:brewToday:17']);
+    });
+
+    it('records a star upgrade', () => {
+        const actions = play([
+            {items: [staff]},
+            {items: [{...staff, stars: 1}]},
+        ]);
+
+        expect(events(actions)).toEqual(['upgrade:petalStaff:0']);
+    });
+});
+
+// Each of these follows a moment from a real run. Three copies of an item merge into one
+// new item with a star, and the game then offers one of three items as a free reward.
+describe('star upgrades', () => {
+    const first = item(501, 'stormguard', {slot: 4});
+    const second = item(502, 'stormguard', {slot: -2});
+    const oneStar = item(503, 'stormguard', {slot: 4, stars: 1});
+    const listing = offer(21, 'stormguard', 40);
+
+    it('records the purchase that completes a set, then the upgrade, and no lost copies', () => {
+        const actions = play([
+            {gold: 48, items: [staff, first, second], offers: [...shop, listing]},
+            {gold: 8, items: [staff, oneStar], offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:stormguard:-40', 'upgrade:stormguard:0']);
+        expect(actions.find((action) => action.kind === 'event' && action.event.type === 'upgrade'))
+            .toMatchObject({event: {stars: 1}});
+    });
+
+    it('records a merge that nothing was bought for, as a potion that copies an item causes', () => {
+        const actions = play([
+            {gold: 11, items: [staff, oneStar, first, second]},
+            {gold: 11, items: [staff, item(504, 'stormguard', {slot: 4, stars: 2})]},
+        ]);
+
+        expect(events(actions)).toEqual(['upgrade:stormguard:0']);
+    });
+
+    it('records the free reward as gained at once, and its sale', () => {
+        const rewards = [offer(31, 'bock', 50), offer(32, 'soulsplitter', 50), offer(33, 'trigem', 50)];
+        const actions = play([
+            {gold: 8, items: [staff], offers: shop},
+            {gold: 8, items: [staff], offers: [...shop, ...rewards]},
+            {gold: 8, items: [staff, item(600, 'bock', {slot: -2})], offers: shop},
+            {gold: 33, items: [staff], offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['gain:bock:0', 'sell:bock:25']);
+    });
+
+    it('records a star bought outright before the shop opens', () => {
+        const actions = play([
+            {gold: 150, items: [staff], phase: 'between'},
+            {gold: 125, items: [{...staff, stars: 1}], phase: 'between'},
+        ]);
+
+        expect(events(actions)).toEqual(['upgrade:petalStaff:-25']);
+    });
+});
+
+describe('items from outside the shop', () => {
+    const tome = item(300, 'huntersTome', {slot: -2});
+
+    it('counts an item once it has stayed for two seconds', () => {
+        const actions = play([
+            {items: [staff], phase: 'between'},
+            {items: [staff, tome], phase: 'between', t: 300},
+            {items: [staff, tome], phase: 'between', t: 1200},
+            {items: [staff, tome], phase: 'between', t: 2400},
+            {items: [staff, tome], phase: 'between', t: 3000},
+        ]);
+
+        expect(events(actions)).toEqual(['gain:huntersTome:0']);
+    });
+
+    it('ignores an item that flickers in and out, as opponent items do before a fight', () => {
+        const dagger = item(400, 'poisonDagger', {slot: -2});
+        const actions = play([
+            {items: [staff], phase: 'between'},
+            {items: [staff, dagger], phase: 'between'},
+            {items: [staff, {...dagger, id: 401, slot: 7, team: 2}], phase: 'between'},
+        ]);
+
+        expect(events(actions)).toEqual([]);
+    });
+});
+
+describe('fights', () => {
+    const dagger = item(401, 'poisonDagger', {slot: 7, team: 2});
+    const fighting = (t: number, staffCounters: Record<string, number>, daggerDamage: number, playerHp: number): Partial<Sample> => ({
+        enemy           : {hp: 658 - staffCounters.poisonLog, maxHp: 658},
+        enemyName       : 'Bocary',
+        items           : [{...staff, counters: staffCounters}, {...dagger, counters: {damageLog: daggerDamage}}],
+        phase           : 'combat',
+        player          : {hp: playerHp, maxHp: 500},
+        t,
+        totalDamage     : staffCounters.poisonLog * 10,
+        totalDamageEnemy: daggerDamage,
+    });
+
+    it('keeps the highest counters seen and reads a lost life as a loss', () => {
+        const actions = play([
+            {items: [staff], offers: shop},
+            fighting(1000, {poisonLog: 4, triggersLog: 1}, 8, 489),
+            fighting(20_000, {poisonLog: 33, triggersLog: 6}, 64, 95),
+            fighting(27_000, {poisonLog: 39, triggersLog: 7}, 72, -8),
+            // Counters are still readable right after the fight, then reset.
+            {items: [{...staff, counters: {poisonLog: 39, triggersLog: 7}}], phase: 'between', t: 27_300},
+            {items: [{...staff, counters: {poisonLog: 0, triggersLog: 0}}], lives: 9, phase: 'between', t: 29_000},
+        ]);
+
+        const [fight] = fights(actions);
+        expect(fights(actions)).toHaveLength(1);
+        expect(fight).toMatchObject({
+            day             : 2,
+            durationMs      : 26_300,
+            enemyName       : 'Bocary',
+            playerHpEnd     : -8,
+            result          : 'loss',
+            totalDamage     : 390,
+            totalDamageEnemy: 72,
+        });
+        expect(fight.items.find((entry) => entry.item === 'petalStaff')?.counters).toEqual({poisonLog: 39, triggersLog: 7});
+        expect(fight.items.find((entry) => entry.item === 'poisonDagger')).toMatchObject({counters: {damageLog: 72}, team: 2});
+    });
+
+    it('keeps a fight\'s counters when a later reading no longer has them', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4, triggersLog: 2}, 8, 489),
+            {items: [staff], phase: 'between', t: 9000, trophies: 2},
+        ]);
+
+        const [fight] = fights(actions);
+        expect(fight.items.find((entry) => entry.item === 'petalStaff')?.counters).toEqual({poisonLog: 4, triggersLog: 2});
+    });
+
+    it('takes the final totals and the last blow from the reading just after combat', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4}, 64, 95),
+            // Combat has just ended: the totals are final and the bar shows the killing blow.
+            {items: [staff], phase: 'between', player: {hp: -139, maxHp: 500}, t: 2000, totalDamage: 1843, totalDamageEnemy: 80},
+            // A moment later everything is cleared and the bar has refilled.
+            {items: [staff], lives: 7, phase: 'between', t: 4000},
+        ]);
+
+        expect(fights(actions)).toMatchObject([{playerHpEnd: -139, result: 'loss', totalDamage: 1843, totalDamageEnemy: 80}]);
+    });
+
+    it('reads a gained trophy as a win', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4}, 8, 489),
+            {items: [staff], phase: 'between', t: 9000, trophies: 2},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+    });
+
+    it('falls back to the health bars when lives and trophies never move', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4}, 8, -3),
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 8000},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['loss']);
+    });
+
+    it('does not log gold that moves during a fight as an event', () => {
+        const actions = play([
+            {items: [staff]},
+            {...fighting(1000, {poisonLog: 4}, 8, 489), gold: 70},
+        ]);
+
+        expect(events(actions)).toEqual([]);
+    });
+});
+
+describe('days', () => {
+    it('labels gold arriving just after a new day as income', () => {
+        const actions = play([
+            {gold: 30, phase: 'between'},
+            {day: 3, gold: 30, phase: 'between', t: 1000},
+            {day: 3, gold: 75, phase: 'between', t: 1600},
+            {day: 3, gold: 80, phase: 'between', t: 9000},
+        ]);
+
+        expect(events(actions)).toEqual(['income::45', 'gold::5']);
+    });
+});
+
+describe('run end', () => {
+    it('finishes the run on the end screen and does not reopen it while that screen stays up', () => {
+        const actions = play([
+            {day: 12, lives: 4, trophies: 9},
+            {day: 12, endScreen: true, lives: 4, phase: 'end', trophies: 10},
+            {day: 12, endScreen: true, lives: 4, phase: 'end', trophies: 10},
+            {inRun: false, lastMatch: 'blob', phase: 'menu', rating: 6540},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
+        expect(ends(actions)).toHaveLength(1);
+        expect(ends(actions)[0]).toMatchObject({complete: true, day: 12, lives: 4, trophies: 10});
+        expect(actions.at(-1)).toEqual({blob: 'blob', kind: 'match'});
+    });
+
+    it('records no run when it first sees the game on the end screen of one', () => {
+        const actions = play([
+            {day: 13, endScreen: true, lastMatch: 'blob', lives: 4, phase: 'end', trophies: 10},
+            {day: 13, endScreen: true, lastMatch: 'blob', lives: 4, phase: 'end', trophies: 10},
+            {inRun: false, lastMatch: 'blob', phase: 'menu'},
+            {day: 1, gold: 55, lives: 10, phase: 'between', trophies: 0},
+        ]);
+
+        // The game's record of the finished run is passed on once; the next run starts normally.
+        expect(actions.slice(0, 2)).toEqual([{blob: 'blob', kind: 'match'}, expect.objectContaining({kind: 'start'})]);
+        expect(ends(actions)).toEqual([]);
+    });
+
+    it('keeps recording through the moment the game drops out of sight as a fight loads', () => {
+        const actions = play([
+            {day: 3, gold: 16, offers: shop},
+            {day: 3, gold: 16, inRun: false, phase: 'menu'},
+            {day: 3, gold: 16, phase: 'between'},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
+        expect(ends(actions)).toEqual([]);
+    });
+
+    it('leaves a run unfinished when the player goes back to the menu mid-run', () => {
+        const actions = play([
+            {day: 5, lives: 7, trophies: 3},
+            {inRun: false, phase: 'menu'},
+            {inRun: false, phase: 'menu', t: 5000},
+        ]);
+
+        expect(ends(actions)[0]).toMatchObject({complete: false, day: 5, lives: 7, trophies: 3});
+    });
+
+    it('counts a run as finished when it ends with no lives left', () => {
+        const actions = play([
+            {day: 9, lives: 1, trophies: 6},
+            {day: 9, lives: 0, phase: 'between', trophies: 6},
+            {inRun: false, phase: 'menu'},
+            {inRun: false, phase: 'menu', t: 5000},
+        ]);
+
+        expect(ends(actions)[0]).toMatchObject({complete: true, lives: 0});
+    });
+
+    it('reports the game\'s newest match record only when it changes', () => {
+        const actions = play([
+            {inRun: false, lastMatch: 'old', phase: 'menu'},
+            {inRun: false, lastMatch: 'old', phase: 'menu'},
+            {inRun: false, lastMatch: 'new', phase: 'menu'},
+        ]);
+
+        expect(actions).toEqual([{blob: 'old', kind: 'match'}, {blob: 'new', kind: 'match'}]);
+    });
+});
+
+// From a real run: three characters between days, Count Vlado chosen a moment later, and
+// his two skills on screen for about a second before one was taken.
+describe('encounters', () => {
+    const vlado: EncounterCharacter = {id: 700, key: 'chooseDraven', name: 'Count Vlado', skills: ['Gain Amulet', 'Cursed Item']};
+    const lyra: EncounterCharacter = {id: 701, key: 'chooseLyra', name: 'Lyra', skills: ['Restoration', 'Free Rolls']};
+    const celestia: EncounterCharacter = {id: 702, key: 'chooseCelestia', name: 'Celestia', skills: ['Life Surge', 'Request Artifact']};
+    const bishop: EncounterCharacter = {id: 720, key: 'chooseBishop', name: 'Bishop', skills: ['Benediction', 'Ascendence']};
+    const amulet: EncounterSkill = {id: 710, key: 'gainHisAmulet', name: 'Gain Amulet', text: 'Gain a 1-Star Nightquill.'};
+    const cursed: EncounterSkill = {id: 711, key: 'cursedArtifact', name: 'Cursed Item', text: 'Discover a Cursed Item.'};
+    const benediction: EncounterSkill = {id: 730, key: 'benediction', name: 'Benediction', text: null};
+    const ascendence: EncounterSkill = {id: 731, key: 'ascendence', name: 'Ascendence', text: null};
+
+    const between = (characters: EncounterCharacter[], skills: EncounterSkill[]): Partial<Sample> => ({encounter: {characters, skills}, phase: 'between'});
+
+    const encounters = (actions: Action[]): RunEvent[] => actions
+        .flatMap((action) => (action.kind === 'event' && action.event.type === 'encounter' ? [action.event] : []));
+
+    it('records the chosen character with the two skills they offer', () => {
+        const actions = play([
+            between([], []),
+            between([vlado, lyra, celestia], []),
+            between([lyra, celestia], [amulet, cursed]),
+            between([], []),
+        ]);
+
+        expect(encounters(actions)).toEqual([{
+            day    : 2,
+            gold   : 0,
+            item   : null,
+            name   : 'Count Vlado',
+            options: [
+                {key: 'gainHisAmulet', name: 'Gain Amulet', picked: false, text: 'Gain a 1-Star Nightquill.'},
+                {key: 'cursedArtifact', name: 'Cursed Item', picked: false, text: 'Discover a Cursed Item.'},
+            ],
+            stars: 0,
+            t    : 600,
+            type : 'encounter',
+        }]);
+    });
+
+    it('records an encounter with a single character', () => {
+        const actions = play([
+            between([], []),
+            between([bishop], []),
+            between([], [benediction, ascendence]),
+            between([], []),
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Bishop', options: [{key: 'benediction'}, {key: 'ascendence'}]}]);
+    });
+
+    it('records the skills once however long they stay on screen', () => {
+        const actions = play([
+            between([vlado, lyra, celestia], []),
+            between([lyra, celestia], [amulet, cursed]),
+            between([lyra, celestia], [amulet, cursed]),
+            between([], [amulet, cursed]),
+            between([], [amulet, cursed]),
+            between([], []),
+        ]);
+
+        expect(encounters(actions)).toHaveLength(1);
+    });
+
+    it('records nothing while the characters are only being looked at', () => {
+        const actions = play([
+            between([], []),
+            between([vlado, lyra, celestia], []),
+            between([vlado, lyra, celestia], []),
+            between([], []),
+        ]);
+
+        expect(encounters(actions)).toEqual([]);
+    });
+
+    it('remembers the chosen character when the skills show up a reading late', () => {
+        const actions = play([
+            between([vlado, lyra, celestia], []),
+            between([lyra, celestia], []),
+            between([], []),
+            between([], [amulet, cursed]),
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Count Vlado'}]);
+    });
+
+    it('names the character that offers both skills when another offers one of them', () => {
+        const rival: EncounterCharacter = {...lyra, skills: ['Cursed Item', 'Free Rolls']};
+        const actions = play([
+            between([rival, vlado, celestia], []),
+            between([rival, celestia], [cursed, amulet]),
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Count Vlado'}]);
+    });
+
+    it('leaves the name out when the character was never seen', () => {
+        const actions = play([
+            between([], []),
+            between([], [amulet, cursed]),
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: null, options: [{name: 'Gain Amulet'}, {name: 'Cursed Item'}]}]);
+    });
+
+    it('records each encounter of a run, with only its own characters to name it by', () => {
+        const actions = play([
+            between([vlado, lyra, celestia], []),
+            between([lyra, celestia], [amulet, cursed]),
+            between([], []),
+            {day: 3, phase: 'between'},
+            // A skill with the same name comes back without the character who offers it.
+            {...between([], [{...cursed, id: 811}, {...benediction, id: 830}]), day: 3},
+            {...between([bishop], []), day: 4},
+            {...between([], [benediction, ascendence]), day: 4},
+        ]);
+
+        expect(encounters(actions).map((event) => [event.day, event.name])).toEqual([[2, 'Count Vlado'], [3, null], [4, 'Bishop']]);
+    });
+
+    it('gives every other event no options', () => {
+        const actions = play([
+            {items: [staff], offers: shop},
+            {gold: 30, items: [staff, brew], offers: [shop[0], shop[2]]},
+        ]);
+        const others = actions.flatMap((action) => (action.kind === 'event' ? [action.event] : []));
+
+        expect(others.map((event) => event.type)).toEqual(['offer', 'offer', 'offer', 'buy']);
+        expect(others.every((event) => event.options.length === 0)).toBe(true);
+    });
+});

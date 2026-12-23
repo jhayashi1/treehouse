@@ -1,0 +1,592 @@
+import type {EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
+import type {RunMode} from '../../shared/types';
+
+import {WIN_TROPHIES} from '../../shared/types';
+
+// Turns the stream of readings into the records worth keeping. It does no I/O and keeps
+// all of its state in plain data, so a sequence of samples always produces the same actions.
+
+export type Action =
+    | {blob: string; kind: 'match'}
+    | {end: RunEnd; kind: 'end'}
+    | {event: RunEvent; kind: 'event'}
+    | {fight: FightRecord; kind: 'fight'}
+    | {kind: 'progress'; progress: RunProgress}
+    | {kind: 'snapshot'; snapshot: RunSnapshot}
+    | {kind: 'start'; start: RunStart};
+
+export interface RecorderState {
+    // True from the end screen until the game is back at the menu, so the finished run
+    // is not picked up again as a new one.
+    ended    : boolean;
+    lastMatch: null | string;
+    // When the game was last seen to drop out of a run that is still being recorded.
+    outSince : null | number;
+    run      : ActiveRun | null;
+}
+
+export interface Reduced {
+    actions: Action[];
+    state  : RecorderState;
+}
+
+export interface RunEnd extends RunProgress {
+    complete: boolean;
+    endedAt : number;
+    rating  : null | number;
+}
+
+export interface RunProgress {
+    day       : number;
+    // Gold moved since the last report, not since the run began. Whoever stores it adds it
+    // up, so the totals survive the recorder being restarted part-way through a run.
+    goldGained: number;
+    goldSpent : number;
+    income    : null | number;
+    level     : null | number;
+    lives     : number;
+    maxHp     : null | number;
+    // The perk can change during a run.
+    perk      : null | string;
+    trophies  : number;
+}
+
+export interface RunSnapshot {
+    data : SnapshotData;
+    day  : number;
+    gold : number;
+    phase: string;
+    t    : number;
+}
+
+export interface RunStart {
+    day      : number;
+    mode     : RunMode;
+    packs    : string[];
+    perk     : null | string;
+    rating   : null | number;
+    startedAt: number;
+    trophies : number;
+}
+
+export interface SnapshotData {
+    items : SnapshotItem[];
+    lives : number;
+    offers: ShopOffer[];
+    rolls : null | number;
+}
+
+export interface SnapshotItem {
+    id   : number;
+    item : string;
+    slot : number;
+    stars: number;
+}
+
+interface ActiveFight {
+    day             : number;
+    endedAt         : null | number;
+    enemy           : HpBar | null;
+    enemyName       : null | string;
+    items           : FightItem[];
+    livesBefore     : number;
+    player          : HpBar | null;
+    startedAt       : number;
+    totalDamage     : number;
+    totalDamageEnemy: number;
+    trophiesBefore  : number;
+}
+
+interface ActiveRun {
+    dayChangedAt: number;
+    // The encounter skills already recorded, by instance id.
+    encountered : number[];
+    fight       : ActiveFight | null;
+    goldGained  : number;
+    goldSpent   : number;
+    last        : InRun;
+    // The encounter characters seen since the last encounter was recorded.
+    met         : EncounterCharacter[];
+    offered     : number[];
+    pendingGains: PendingGain[];
+    // When the last reroll was recorded.
+    rerolledAt  : number;
+    signature   : string;
+}
+
+// A sample taken during a run, with the values a run cannot do without.
+type InRun = Sample & {day: number; gold: number; lives: number; trophies: number};
+
+interface PendingGain {
+    id   : number;
+    since: number;
+}
+
+interface Purchase {
+    item : string;
+    name : string;
+    price: number;
+}
+
+const PLAYER = 1;
+// A new item has to stay this long before it counts. Opponent items show up on the
+// player's side for a moment while a fight is being set up.
+const GAIN_CONFIRM_MS = 2000;
+// Income lands a moment after the day counter moves.
+const INCOME_WINDOW_MS = 3000;
+// Lives and trophies settle a couple of seconds after a fight ends.
+const RESULT_WAIT_MS = 5000;
+// This many offers changing together is a reroll, not one item being bought or picked.
+const SWAP_SIZE = 3;
+// How long the game has to be out of a run before the run counts as left.
+const LEFT_RUN_MS = 3000;
+// A counted reroll and its new offers can show up one reading apart.
+const REROLL_SETTLE_MS = 1000;
+
+export const initialState: RecorderState = {ended: false, lastMatch: null, outSince: null, run: null};
+
+const isInRun = (sample: Sample): sample is InRun => sample.inRun
+    && sample.day !== null && sample.gold !== null && sample.lives !== null && sample.trophies !== null;
+
+const owned = (sample: Sample): LiveItem[] => sample.items.filter((item) => item.team === PLAYER);
+
+const progressOf = (run: ActiveRun, sample: InRun): RunProgress => ({
+    day       : sample.day,
+    goldGained: run.goldGained,
+    goldSpent : run.goldSpent,
+    income    : sample.income,
+    level     : sample.level,
+    lives     : sample.lives,
+    maxHp     : sample.maxHp,
+    perk      : sample.perk,
+    trophies  : sample.trophies,
+});
+
+// What makes one moment of a run different from the last, outside of a fight. A fight is
+// a single moment here: its changes are kept in the fight record instead.
+const signatureOf = (sample: InRun): string => {
+    if (sample.phase === 'combat') {
+        return `combat|${String(sample.day)}`;
+    }
+    const items = owned(sample).map((item) => `${String(item.id)}:${String(item.slot)}:${String(item.stars)}`).join(',');
+    const offers = sample.offers.map((offer) => String(offer.id)).join(',');
+    return [sample.phase, sample.day, sample.gold, sample.lives, sample.trophies, items, offers].join('|');
+};
+
+const snapshotOf = (sample: InRun): RunSnapshot => ({
+    data: {
+        items : owned(sample).map(({id, item, slot, stars}) => ({id, item, slot, stars})),
+        lives : sample.lives,
+        offers: sample.offers,
+        rolls : sample.reroll?.rolls ?? null,
+    },
+    day  : sample.day,
+    gold : sample.gold,
+    phase: sample.phase,
+    t    : sample.t,
+});
+
+const toFightItem = ({counters, id, item, name, slot, stars, team}: LiveItem): FightItem => ({counters, id, item, name, slot, stars, team});
+
+// Counters only grow during a fight and reset shortly after it, so the highest value seen wins.
+const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean): FightItem[] => {
+    const byId = new Map(known.map((item) => [item.id, item]));
+    for (const item of current) {
+        const existing = byId.get(item.id);
+        if (existing) {
+            // A counter missing from this reading keeps the value it had.
+            const raised = Object.entries(item.counters)
+                .map(([name, value]): [string, number] => [name, Math.max(value, existing.counters[name] ?? 0)]);
+            byId.set(item.id, {...existing, counters: {...existing.counters, ...Object.fromEntries(raised)}});
+        } else if (addNew) {
+            byId.set(item.id, toFightItem(item));
+        }
+    }
+    return [...byId.values()];
+};
+
+const resultByHp = (fight: ActiveFight): FightResult => {
+    if (fight.player && fight.player.hp <= 0) {
+        return 'loss';
+    }
+    return fight.enemy && fight.enemy.hp <= 0 ? 'win' : 'unknown';
+};
+
+const toRecord = (fight: ActiveFight, result: FightResult, endedAt: number): FightRecord => ({
+    day             : fight.day,
+    durationMs      : endedAt - fight.startedAt,
+    enemyHpEnd      : fight.enemy?.hp ?? null,
+    enemyMaxHp      : fight.enemy?.maxHp ?? null,
+    enemyName       : fight.enemyName,
+    items           : fight.items,
+    playerHpEnd     : fight.player?.hp ?? null,
+    playerMaxHp     : fight.player?.maxHp ?? null,
+    result,
+    startedAt       : fight.startedAt,
+    totalDamage     : fight.totalDamage,
+    totalDamageEnemy: fight.totalDamageEnemy,
+});
+
+// The bar right after combat can still show the last blow. Once it has refilled for the
+// next day it reads higher than it did in the fight, and is ignored.
+const lastBlow = (during: HpBar | null, after: HpBar | null): HpBar | null => (after && (!during || after.hp < during.hp) ? after : during);
+
+const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; record: FightRecord | null} => {
+    const previous = run.fight;
+    if (sample.phase === 'combat') {
+        const fight = previous ?? {
+            day             : sample.day,
+            endedAt         : null,
+            enemy           : null,
+            enemyName       : null,
+            items           : [],
+            livesBefore     : run.last.lives,
+            player          : null,
+            startedAt       : sample.t,
+            totalDamage     : 0,
+            totalDamageEnemy: 0,
+            trophiesBefore  : run.last.trophies,
+        };
+        return {
+            fight: {
+                ...fight,
+                endedAt         : null,
+                enemy           : sample.enemy ?? fight.enemy,
+                enemyName       : sample.enemyName ?? fight.enemyName,
+                items           : mergeCounters(fight.items, sample.items, true),
+                player          : sample.player ?? fight.player,
+                totalDamage     : Math.max(fight.totalDamage, sample.totalDamage),
+                totalDamageEnemy: Math.max(fight.totalDamageEnemy, sample.totalDamageEnemy),
+            },
+            record: null,
+        };
+    }
+    if (!previous) {
+        return {fight: null, record: null};
+    }
+
+    // The last blow and the final totals can land just after combat ends. The totals are
+    // cleared a couple of seconds later, so the highest value seen is the fight's.
+    const justEnded = previous.endedAt === null;
+    const endedAt = previous.endedAt ?? sample.t;
+    const fight = {
+        ...previous,
+        endedAt,
+        enemy           : justEnded ? lastBlow(previous.enemy, sample.enemy) : previous.enemy,
+        items           : mergeCounters(previous.items, sample.items, false),
+        player          : justEnded ? lastBlow(previous.player, sample.player) : previous.player,
+        totalDamage     : Math.max(previous.totalDamage, sample.totalDamage),
+        totalDamageEnemy: Math.max(previous.totalDamageEnemy, sample.totalDamageEnemy),
+    };
+    const decided: FightResult | null = sample.trophies > fight.trophiesBefore
+        ? 'win'
+        : (sample.lives < fight.livesBefore ? 'loss' : null);
+    const timedOut = sample.t - endedAt > RESULT_WAIT_MS || sample.day !== fight.day;
+    if (decided === null && !timedOut) {
+        return {fight, record: null};
+    }
+    return {fight: null, record: toRecord(fight, decided ?? resultByHp(fight), endedAt)};
+};
+
+// The character these skills belong to: of those seen lately, the one that offers the most
+// of them by name. The readings do not link a skill to its character any other way.
+const characterOf = (skills: EncounterSkill[], characters: EncounterCharacter[]): null | string => {
+    const names = skills.map((skill) => skill.name);
+    const shared = (character: EncounterCharacter): number => character.skills.filter((name) => names.includes(name)).length;
+    return characters.filter((character) => shared(character) > 0).sort((a, b) => shared(b) - shared(a)).at(0)?.name ?? null;
+};
+
+// What was bought in one reading, given the gold that left with it. A purchase takes its
+// offer off the shelf in the same moment, whether it is an item or a potion that is used
+// on the spot. The newly arrived item is the fallback, for when the offer lingers.
+const purchasesOf = (spent: number, leaving: ShopOffer[], arrived: LiveItem[], onOffer: Set<string>, replacing: boolean): Purchase[] => {
+    // Dropping a shop item onto an occupied slot buys it and sells what was there in one
+    // move, so only the difference in gold shows. The purchase is at the listed price.
+    const swappedIn = leaving.filter((offer) => arrived.some((item) => item.item === offer.item));
+    if (replacing && swappedIn.length === 1 && leaving.length < SWAP_SIZE) {
+        return swappedIn;
+    }
+    if (spent <= 0) {
+        return [];
+    }
+    const exact = leaving.find((offer) => offer.price === spent);
+    if (exact) {
+        return [exact];
+    }
+    if (leaving.length > 0 && leaving.reduce((sum, offer) => sum + offer.price, 0) === spent) {
+        return leaving;
+    }
+    if (leaving.length === 1) {
+        return [{...leaving[0], price: spent}];
+    }
+    return arrived.filter((item) => onOffer.has(item.item)).slice(0, 1).map(({item, name}) => ({item, name, price: spent}));
+};
+
+const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: ActiveRun} => {
+    const previous = run.last;
+    const actions: Action[] = [];
+    const inCombat = sample.phase === 'combat';
+    const dayChangedAt = sample.day === previous.day ? run.dayChangedAt : sample.t;
+    const goldDelta = sample.gold - previous.gold;
+    // The change in gold that no event accounts for yet. Each rule below takes its share.
+    let unexplained = goldDelta;
+
+    const emit = (
+        type: RunEventType,
+        subject: null | {item: null | string; name: string; stars?: number},
+        gold: number,
+        options: EncounterChoice[] = []
+    ): void => {
+        actions.push({
+            event: {day: sample.day, gold, item: subject?.item ?? null, name: subject?.name ?? null, options, stars: subject?.stars ?? 0, t: sample.t, type},
+            kind : 'event',
+        });
+    };
+
+    // Takes gold that left, up to a limit, as the cost of something.
+    const spend = (limit = Number.POSITIVE_INFINITY): number => {
+        const cost = Math.max(Math.min(unexplained, 0), -limit);
+        unexplained -= cost;
+        return cost;
+    };
+
+    const offerIds = new Set(sample.offers.map((offer) => offer.id));
+    const previousOfferIds = new Set(previous.offers.map((offer) => offer.id));
+    const newOffers = sample.offers.filter((offer) => !run.offered.includes(offer.id));
+    const leavingOffers = previous.offers.filter((offer) => !offerIds.has(offer.id));
+    const arrivingOffers = sample.offers.filter((offer) => !previousOfferIds.has(offer.id));
+    for (const offer of newOffers) {
+        emit('offer', offer, 0);
+    }
+
+    // A reroll swaps the offers out together. The button counts the ones that cost gold;
+    // free rerolls leave its counter alone.
+    const presses = (sample.reroll?.rolls ?? 0) - (previous.reroll?.rolls ?? sample.reroll?.rolls ?? 0);
+    const swapped = previous.phase === 'shop' && sample.phase === 'shop'
+        && arrivingOffers.length >= SWAP_SIZE && leavingOffers.length >= SWAP_SIZE;
+    const rerolled = presses > 0 || (swapped && sample.t - run.rerolledAt > REROLL_SETTLE_MS);
+    if (rerolled) {
+        emit('reroll', null, presses > 0 ? spend((previous.reroll?.price ?? 0) * presses) : 0);
+    }
+
+    // Experience is bought with gold; reaching the next level is what shows.
+    if (sample.level !== null && previous.level !== null && sample.level > previous.level) {
+        emit('level', {item: null, name: `level ${String(sample.level)}`}, spend());
+    }
+
+    const previousOwned = owned(previous);
+    const currentOwned = owned(sample);
+    const previousIds = new Set(previousOwned.map((item) => item.id));
+    const currentIds = new Set(currentOwned.map((item) => item.id));
+    const arrived = currentOwned.filter((item) => !previousIds.has(item.id));
+    const removed = previousOwned.filter((item) => !currentIds.has(item.id));
+    let pendingGains = run.pendingGains;
+
+    // A merge replaces copies of an item with one new item that has more stars. Those
+    // copies, and the new item, are told by the upgrade and by nothing else.
+    const merges = arrived
+        .filter((item) => item.stars > 0)
+        .map((item) => ({copies: removed.filter((copy) => copy.item === item.item), item}))
+        .filter((merge) => merge.copies.length > 0);
+    const accounted = new Set(merges.flatMap((merge) => [merge.item.id, ...merge.copies.map((copy) => copy.id)]));
+    const lost = removed.filter((item) => !accounted.has(item.id));
+
+    const onOffer = new Set([...previous.offers, ...sample.offers].map((offer) => offer.item));
+    const spent = sample.phase === 'shop' ? -Math.min(unexplained, 0) : 0;
+    const replacing = sample.phase === 'shop' && lost.length === 1;
+    const purchases = purchasesOf(spent, swapped ? [] : leavingOffers, arrived, onOffer, replacing);
+    for (const purchase of purchases) {
+        emit('buy', purchase, -purchase.price);
+        unexplained += purchase.price;
+    }
+    for (const merge of merges) {
+        emit('upgrade', merge.item, 0);
+    }
+
+    // In the shop a new item is real the moment it shows. Elsewhere it has to stay a while,
+    // because opponent items flicker onto the player's side as a fight is set up.
+    const boughtKeys = purchases.map((purchase) => purchase.item);
+    for (const item of arrived.filter((candidate) => !accounted.has(candidate.id))) {
+        const purchase = boughtKeys.indexOf(item.item);
+        if (purchase !== -1) {
+            boughtKeys.splice(purchase, 1);
+        } else if (sample.phase === 'shop') {
+            emit('gain', item, 0);
+        } else {
+            pendingGains = [...pendingGains, {id: item.id, since: sample.t}];
+        }
+    }
+
+    for (const item of lost) {
+        if (pendingGains.some((gain) => gain.id === item.id)) {
+            pendingGains = pendingGains.filter((gain) => gain.id !== item.id);
+        } else if (lost.length === 1 && unexplained > 0 && !inCombat) {
+            emit('sell', item, unexplained);
+            unexplained = 0;
+        } else {
+            emit('lose', item, 0);
+        }
+    }
+
+    // An item can also gain a star in place. Outside the shop that can be paid for outright.
+    for (const item of currentOwned) {
+        const before = previousOwned.find((candidate) => candidate.id === item.id);
+        if (before && item.stars > before.stars) {
+            emit('upgrade', item, inCombat ? 0 : spend());
+        }
+    }
+
+    for (const gain of pendingGains.filter((candidate) => sample.t - candidate.since >= GAIN_CONFIRM_MS)) {
+        const item = currentOwned.find((candidate) => candidate.id === gain.id);
+        if (item) {
+            emit('gain', item, 0);
+        }
+        pendingGains = pendingGains.filter((candidate) => candidate.id !== gain.id);
+    }
+
+    // Choosing a character puts their skills on screen, where they stay until one is taken.
+    // The chosen character has left the screen by then, so the ones seen before are kept.
+    const seenIds = new Set(run.met.map((character) => character.id));
+    const met = [...run.met, ...sample.encounter.characters.filter((character) => !seenIds.has(character.id))];
+    const newSkills = sample.encounter.skills.filter((skill) => !run.encountered.includes(skill.id));
+    if (newSkills.length > 0) {
+        const character = characterOf(newSkills, met);
+        emit(
+            'encounter',
+            character === null ? null : {item: null, name: character},
+            0,
+            newSkills.map(({key, name, text}) => ({key, name, picked: false, text}))
+        );
+    }
+
+    // Gold that moves during a fight is left to the fight's own counters.
+    if (unexplained !== 0 && !inCombat) {
+        const isIncome = unexplained > 0 && dayChangedAt > 0 && sample.t - dayChangedAt <= INCOME_WINDOW_MS;
+        emit(isIncome ? 'income' : 'gold', null, unexplained);
+    }
+    const stepped = stepFight(run, sample);
+    if (stepped.record) {
+        actions.push({fight: stepped.record, kind: 'fight'});
+    }
+
+    const next: ActiveRun = {
+        dayChangedAt,
+        encountered: [...run.encountered, ...newSkills.map((skill) => skill.id)],
+        fight      : stepped.fight,
+        goldGained : run.goldGained + Math.max(goldDelta, 0),
+        goldSpent  : run.goldSpent + Math.max(-goldDelta, 0),
+        last       : sample,
+        met        : newSkills.length > 0 ? [] : met,
+        offered    : [...run.offered, ...newOffers.map((offer) => offer.id)],
+        pendingGains,
+        rerolledAt : rerolled ? sample.t : run.rerolledAt,
+        signature  : signatureOf(sample),
+    };
+    if (next.signature === run.signature) {
+        return {actions, run: next};
+    }
+    actions.push({kind: 'snapshot', snapshot: snapshotOf(sample)});
+    actions.push({kind: 'progress', progress: progressOf(next, sample)});
+    // That report carried the gold moved since the last one, so the tally starts over.
+    return {actions, run: {...next, goldGained: 0, goldSpent: 0}};
+};
+
+const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
+    const run: ActiveRun = {
+        dayChangedAt: 0,
+        encountered : [],
+        fight       : null,
+        goldGained  : 0,
+        goldSpent   : 0,
+        last        : sample,
+        met         : sample.encounter.characters,
+        offered     : sample.offers.map((offer) => offer.id),
+        pendingGains: [],
+        rerolledAt  : Number.NEGATIVE_INFINITY,
+        signature   : signatureOf(sample),
+    };
+    const offers: Action[] = sample.offers.map((offer) => ({
+        event: {day: sample.day, gold: 0, item: offer.item, name: offer.name, options: [], stars: 0, t: sample.t, type: 'offer'},
+        kind : 'event',
+    }));
+    return {
+        actions: [
+            {
+                kind : 'start',
+                start: {
+                    day      : sample.day,
+                    mode     : sample.mode,
+                    packs    : sample.packs,
+                    perk     : sample.perk,
+                    rating   : sample.rating,
+                    startedAt: sample.t,
+                    trophies : sample.trophies,
+                },
+            },
+            ...offers,
+            {kind: 'snapshot', snapshot: snapshotOf(sample)},
+            {kind: 'progress', progress: progressOf(run, sample)},
+        ],
+        run,
+    };
+};
+
+// Closes the run with its last known numbers. A fight still waiting on its result is
+// written out too, judged by the health bars.
+const endRun = (run: ActiveRun, sample: Sample, sawEndScreen: boolean): Action[] => {
+    const {fight, last} = run;
+    const lives = sample.inRun ? (sample.lives ?? last.lives) : last.lives;
+    const trophies = sample.inRun ? (sample.trophies ?? last.trophies) : last.trophies;
+    const fights: Action[] = fight
+        ? [{fight: toRecord(fight, resultByHp(fight), fight.endedAt ?? sample.t), kind: 'fight'}]
+        : [];
+    return [
+        ...fights,
+        {
+            end: {
+                ...progressOf(run, last),
+                complete: sawEndScreen || lives === 0 || trophies >= WIN_TROPHIES,
+                endedAt : sample.t,
+                lives,
+                rating  : sample.rating,
+                trophies,
+            },
+            kind: 'end',
+        },
+    ];
+};
+
+export const reduce = (state: RecorderState, sample: Sample): Reduced => {
+    const matchActions: Action[] = sample.lastMatch !== null && sample.lastMatch !== state.lastMatch
+        ? [{blob: sample.lastMatch, kind: 'match'}]
+        : [];
+    const lastMatch = sample.lastMatch ?? state.lastMatch;
+
+    if (!sample.inRun) {
+        // The game drops out of sight for a moment as each fight loads. Only a longer
+        // absence means the run was left, and it was left when the absence began.
+        const outSince = state.outSince ?? sample.t;
+        if (state.run && sample.t - outSince < LEFT_RUN_MS) {
+            return {actions: matchActions, state: {...state, lastMatch, outSince}};
+        }
+        const endActions = state.run ? endRun(state.run, {...sample, t: outSince}, false) : [];
+        return {actions: [...endActions, ...matchActions], state: {ended: false, lastMatch, outSince: null, run: null}};
+    }
+    if (state.ended || !isInRun(sample)) {
+        return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
+    }
+    // Coming in on the end screen: that run is over and none of it was seen, so there is
+    // nothing to record but the game's own record of it.
+    if (!state.run && sample.endScreen) {
+        return {actions: matchActions, state: {ended: true, lastMatch, outSince: null, run: null}};
+    }
+
+    const stepped = state.run ? stepRun(state.run, sample) : startRun(sample);
+    if (sample.endScreen) {
+        return {
+            actions: [...stepped.actions, ...endRun(stepped.run, sample, true), ...matchActions],
+            state  : {ended: true, lastMatch, outSince: null, run: null},
+        };
+    }
+    return {actions: [...stepped.actions, ...matchActions], state: {ended: false, lastMatch, outSince: null, run: stepped.run}};
+};

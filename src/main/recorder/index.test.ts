@@ -1,0 +1,157 @@
+import {describe, expect, it} from 'vitest';
+
+import type {LiveItem, Sample, ShopOffer} from '../../shared/live';
+
+import {openDatabase} from '../db';
+import {parseMatch} from '../save/decode';
+import fixtures from '../save/fixtures/matches.json';
+import {createRecorder} from './index';
+
+const win = parseMatch(fixtures.win, false);
+
+const base: Sample = {
+    day             : 1,
+    encounter       : {characters: [], skills: []},
+    endScreen       : false,
+    enemy           : null,
+    enemyName       : null,
+    gold            : 65,
+    income          : 45,
+    inRun           : true,
+    items           : [],
+    lastMatch       : null,
+    level           : 1,
+    lives           : 10,
+    luck            : 0,
+    maxHp           : 500,
+    mode            : 'ranked',
+    offers          : [],
+    packs           : ['moon', 'witch'],
+    perk            : 'perk24',
+    phase           : 'shop',
+    player          : {hp: 500, maxHp: 500},
+    rating          : 6521,
+    reroll          : {price: 3, rolls: 0},
+    t               : 0,
+    totalDamage     : 0,
+    totalDamageEnemy: 0,
+    trophies        : 0,
+    xp              : 0,
+    xpMax           : 52,
+};
+
+const staff: LiveItem = {
+    counters: {},
+    id      : 100,
+    item    : 'petalStaff',
+    name    : 'Petal Staff',
+    price   : 30,
+    rarity  : 'Common',
+    slot    : 1,
+    stars   : 0,
+    stats   : {},
+    team    : 1,
+};
+
+const brew: LiveItem = {...staff, id: 200, item: 'brewToday', name: 'Brew Today', slot: 2};
+
+const brewOffer: ShopOffer = {id: 2, item: 'brewToday', name: 'Brew Today', price: 35, rarity: 'Common', sale: 0};
+
+describe('recorder', () => {
+    it('writes a whole run to the database and joins it to the game\'s own record', () => {
+        const db = openDatabase(':memory:');
+        const names = new Map<string, string>();
+        const recorder = createRecorder(db, names);
+        const now = Date.now();
+        const push = (offset: number, overrides: Partial<Sample>): boolean => recorder
+            .push({...base, t: now + offset, ...overrides}, '0.6.5.2');
+
+        expect(push(0, {inRun: false, phase: 'menu'})).toBe(false);
+        expect(recorder.runId()).toBeNull();
+
+        expect(push(300, {items: [staff], offers: [brewOffer]})).toBe(true);
+        const runId = recorder.runId();
+        expect(runId).not.toBeNull();
+
+        push(600, {gold: 30, items: [staff, brew]});
+        push(1000, {
+            enemy           : {hp: 400, maxHp: 658},
+            enemyName       : 'Bocary',
+            gold            : 30,
+            items           : [{...staff, counters: {damageLog: 258, triggersLog: 7}}, brew],
+            phase           : 'combat',
+            totalDamage     : 258,
+            totalDamageEnemy: 40,
+        });
+        expect(push(9000, {gold: 30, items: [staff, brew], phase: 'between', trophies: 1})).toBe(true);
+
+        expect(recorder.recentEvents().map((event) => event.type)).toEqual(['buy']);
+
+        // The last fight is won, the end screen shows, and the game writes its record.
+        push(20_000, {
+            day      : win.day,
+            endScreen: true,
+            gold     : 30,
+            items    : [staff, brew],
+            lastMatch: fixtures.win,
+            lives    : win.lives,
+            phase    : 'end',
+            trophies : win.trophies,
+        });
+        expect(recorder.runId()).toBeNull();
+        expect(db.countRuns()).toBe(1);
+
+        const stored = db.getRun(runId ?? 0);
+        expect(stored?.run).toMatchObject({
+            complete     : 1,
+            game_version : '0.6.5.2',
+            gold_spent   : 35,
+            mode         : 'ranked',
+            rating_before: 6521,
+            save_hash    : win.hash,
+            source       : 'both',
+            trophies     : win.trophies,
+        });
+        expect(stored?.items).toHaveLength(win.items.length);
+        expect(db.runEvents(runId ?? 0).map((event) => event.type)).toEqual(['offer', 'buy']);
+        expect(db.runFights(runId ?? 0)).toMatchObject([{enemyName: 'Bocary', result: 'win', totalDamage: 258}]);
+        expect(names.get('brewToday')).toBe('Brew Today');
+        expect(db.itemNames().get('petalStaff')).toBe('Petal Staff');
+
+        // Staying on the end screen, then leaving it, adds nothing.
+        push(21_000, {day: win.day, endScreen: true, lastMatch: fixtures.win, phase: 'end', trophies: win.trophies});
+        push(22_000, {inRun: false, lastMatch: fixtures.win, phase: 'menu'});
+        expect(db.countRuns()).toBe(1);
+    });
+
+    it('stores an encounter and shows it in the feed', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const bishop = {id: 720, key: 'chooseBishop', name: 'Bishop', skills: ['Benediction', 'Ascendence']};
+        const skills = [
+            {id: 730, key: 'benediction', name: 'Benediction', text: null},
+            {id: 731, key: 'ascendence', name: 'Ascendence', text: null},
+        ];
+
+        recorder.push({...base, phase: 'between'}, null);
+        recorder.push({...base, encounter: {characters: [bishop], skills: []}, phase: 'between', t: 1000}, null);
+        recorder.push({...base, encounter: {characters: [], skills}, phase: 'between', t: 2000}, null);
+        recorder.push({...base, phase: 'between', t: 3000}, null);
+
+        const expected = {
+            name   : 'Bishop',
+            options: [{key: 'benediction', name: 'Benediction', picked: false, text: null}, {key: 'ascendence', name: 'Ascendence', picked: false, text: null}],
+            type   : 'encounter',
+        };
+        expect(recorder.recentEvents()).toMatchObject([expected]);
+        expect(db.runEvents(recorder.runId() ?? 0)).toMatchObject([expected]);
+    });
+
+    it('ignores a match record that cannot be decoded', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        expect(recorder.push({...base, inRun: false, lastMatch: 'not a record', phase: 'menu'}, null)).toBe(false);
+        expect(db.countRuns()).toBe(0);
+    });
+});
