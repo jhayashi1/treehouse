@@ -7,6 +7,7 @@ import {Inventory} from '@/components/inventory';
 import {ItemIcon} from '@/components/item-icon';
 import {Page} from '@/components/page';
 import {Fact, Section} from '@/components/section';
+import {CounterChips, StatFigure} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {EmptyState} from '@/components/state';
 import {Badge} from '@/components/ui/badge';
@@ -14,7 +15,7 @@ import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Switch} from '@/components/ui/switch';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
-import {describeEvent, formatNumber, formatOptional, MODE_LABELS, otherCounters, stars} from '@/lib/format';
+import {describeEvent, formatNumber, formatOptional, MODE_LABELS, stars} from '@/lib/format';
 import {useLive} from '@/lib/live';
 
 import type {HpBar, LiveItem, Phase, ReaderStatus, RunEvent, Sample, ShopOffer} from '../../shared/live';
@@ -195,7 +196,22 @@ const Fight = ({sample}: SampleProps): JSX.Element | null => {
     const opponent = sample.enemyName ?? 'Opponent';
     return (
         <Section
-            description={`You have dealt ${formatNumber(sample.totalDamage)} damage and taken ${formatNumber(sample.totalDamageEnemy)}.`}
+            description={(
+                <span className='flex gap-4'>
+                    <StatFigure
+                        label='Damage'
+                        stat='damage'
+                        suffix='dealt'
+                        value={sample.totalDamage}
+                    />
+                    <StatFigure
+                        label='Damage'
+                        stat='damage'
+                        suffix='taken'
+                        value={sample.totalDamageEnemy}
+                    />
+                </span>
+            )}
             title={`Fighting ${opponent}`}
         >
             <div className='grid grid-cols-2 gap-8'>
@@ -220,7 +236,12 @@ const ItemsTable = ({items}: ItemsTableProps): JSX.Element => (
             <TableRow className='hover:bg-transparent'>
                 <TableHead>Item</TableHead>
                 <TableHead>Place</TableHead>
-                <TableHead className='text-right'>Damage</TableHead>
+                <TableHead className='text-right'>
+                    <StatIcon
+                        className='size-5 align-middle'
+                        stat='damage'
+                    />
+                </TableHead>
                 <TableHead className='text-right'>Triggers</TableHead>
                 <TableHead>Also this fight</TableHead>
             </TableRow>
@@ -243,7 +264,7 @@ const ItemsTable = ({items}: ItemsTableProps): JSX.Element => (
                     </TableCell>
                     <TableCell className='text-right tabular-nums'>{formatNumber(item.counters.damageLog ?? 0)}</TableCell>
                     <TableCell className='text-right tabular-nums'>{formatNumber(item.counters.triggersLog ?? 0)}</TableCell>
-                    <TableCell className='text-muted-foreground'>{otherCounters(item.counters).join(', ')}</TableCell>
+                    <TableCell className='text-muted-foreground'><CounterChips counters={item.counters} /></TableCell>
                 </TableRow>
             ))}
         </TableBody>

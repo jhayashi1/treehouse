@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {RunEvent} from '../../shared/live';
 
-import {describeEvent} from './format';
+import {describeCounter, describeEvent, otherCounters} from './format';
 
 const encounter = (name: null | string, picked: null | string): RunEvent => ({
     day    : 3,
@@ -13,6 +13,39 @@ const encounter = (name: null | string, picked: null | string): RunEvent => ({
     stars  : 0,
     t      : 0,
     type   : 'encounter',
+});
+
+describe('describeCounter', () => {
+    it('gives a counter its word and the symbol the game has for it', () => {
+        expect(describeCounter('critsLog')).toEqual({label: 'Crits', name: 'critsLog', stat: 'crit'});
+        expect(describeCounter('bleedDamageLog')).toEqual({label: 'Bleed damage', name: 'bleedDamageLog', stat: 'bleedDamage'});
+    });
+
+    it('leaves a counter the game has no symbol for as its word', () => {
+        expect(describeCounter('triggersLog')).toEqual({label: 'Triggers', name: 'triggersLog', stat: null});
+        expect(describeCounter('maxhpLog').stat).toBeNull();
+        expect(describeCounter('shockDmgLog').stat).toBeNull();
+    });
+
+    it('falls back to the game\'s own name for a counter it does not know', () => {
+        expect(describeCounter('frostLog')).toEqual({label: 'frostLog', name: 'frostLog', stat: null});
+    });
+});
+
+describe('otherCounters', () => {
+    it('lists the counters above zero, without damage and triggers', () => {
+        const counters = {burnLog: 0, damageLog: 120, healLog: 14, maxhpLog: 25, poisonLog: 39, triggersLog: 7};
+
+        expect(otherCounters(counters)).toEqual([
+            {label: 'Healing', name: 'healLog', stat: 'heal', value: 14},
+            {label: 'Max HP', name: 'maxhpLog', stat: null, value: 25},
+            {label: 'Poison', name: 'poisonLog', stat: 'poison', value: 39},
+        ]);
+    });
+
+    it('is empty for an item that only dealt damage', () => {
+        expect(otherCounters({damageLog: 5, triggersLog: 1})).toEqual([]);
+    });
 });
 
 describe('describeEvent', () => {

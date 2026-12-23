@@ -1,6 +1,7 @@
 import type {JSX} from 'react';
 
 import {ItemIcon} from '@/components/item-icon';
+import {ItemStats} from '@/components/item-stats';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {stars} from '@/lib/format';
 import {useIcons} from '@/lib/queries';
@@ -62,7 +63,6 @@ const CELL = 'outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const SPECIAL_CELL = 'relative isolate rounded-xs';
 
 const ItemDetails = ({item}: ItemProps): JSX.Element => {
-    const stats = Object.entries(item.stats ?? {}).filter(([, value]) => value !== 0);
     return (
         <div>
             <p className='font-medium'>
@@ -70,19 +70,7 @@ const ItemDetails = ({item}: ItemProps): JSX.Element => {
                 {item.stars > 0 && ` ${stars(item.stars)}`}
             </p>
             {item.price !== undefined && <p className='opacity-70'>{`Bought for ${String(item.price)} gold`}</p>}
-            {stats.length > 0 && (
-                <dl className='mt-2 grid grid-cols-[auto_auto] gap-x-4 tabular-nums'>
-                    {stats.map(([stat, value]) => (
-                        <div
-                            className='contents'
-                            key={stat}
-                        >
-                            <dt className='capitalize opacity-70'>{stat}</dt>
-                            <dd className='text-right'>{value}</dd>
-                        </div>
-                    ))}
-                </dl>
-            )}
+            {item.stats && <ItemStats stats={item.stats} />}
         </div>
     );
 };

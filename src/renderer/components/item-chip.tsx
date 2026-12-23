@@ -1,6 +1,7 @@
 import type {JSX} from 'react';
 
 import {ItemIcon} from '@/components/item-icon';
+import {ItemStats} from '@/components/item-stats';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {stars} from '@/lib/format';
 
@@ -17,7 +18,6 @@ interface PouchChipProps {
 const CHIP = 'inline-flex h-6 items-center gap-1 rounded-md px-2 text-xs whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 export const ItemChip = ({item}: ItemChipProps): JSX.Element => {
-    const stats = Object.entries(item.stats).filter(([, value]) => value !== 0);
     return (
         <Tooltip>
             <TooltipTrigger asChild>
@@ -38,19 +38,7 @@ export const ItemChip = ({item}: ItemChipProps): JSX.Element => {
                 <div>
                     <p className='font-medium'>{item.name}</p>
                     <p className='opacity-70'>{`Bought for ${String(item.price)} gold`}</p>
-                    {stats.length > 0 && (
-                        <dl className='mt-2 grid grid-cols-[auto_auto] gap-x-4 tabular-nums'>
-                            {stats.map(([stat, value]) => (
-                                <div
-                                    className='contents'
-                                    key={stat}
-                                >
-                                    <dt className='capitalize opacity-70'>{stat}</dt>
-                                    <dd className='text-right'>{value}</dd>
-                                </div>
-                            ))}
-                        </dl>
-                    )}
+                    <ItemStats stats={item.stats} />
                 </div>
             </TooltipContent>
         </Tooltip>

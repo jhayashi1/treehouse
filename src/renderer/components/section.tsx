@@ -11,7 +11,7 @@ interface FactProps {
 interface SectionProps {
     action?     : ReactNode;
     children    : ReactNode;
-    description?: string;
+    description?: ReactNode;
     title       : string;
 }
 

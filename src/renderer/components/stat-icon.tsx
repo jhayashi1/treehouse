@@ -1,37 +1,85 @@
 import type {LucideIcon} from 'lucide-react';
-import type {JSX} from 'react';
+import type {JSX, ReactNode} from 'react';
 
-import {Coins, Heart, Sun, Trophy} from 'lucide-react';
+import {
+    BatteryCharging,
+    ChevronsDown,
+    ChevronsUp,
+    CloudLightning,
+    Coins,
+    Cross,
+    Crosshair,
+    Droplet,
+    Droplets,
+    Flame,
+    FlaskConical,
+    Heart,
+    HeartPlus,
+    Hourglass,
+    Layers,
+    Package,
+    Shield,
+    Sparkles,
+    Sun,
+    Sword,
+    TrendingUp,
+    Trophy
+} from 'lucide-react';
+
+import type {Stat} from '@/lib/symbols';
 
 import {useIcons} from '@/lib/queries';
+import {STAT_LABELS} from '@/lib/symbols';
 import {cn} from '@/lib/utils';
 
-type Stat = 'day' | 'gold' | 'lives' | 'trophies';
+interface Fallback {
+    icon: LucideIcon;
+    tint: string;
+}
 
 interface StatIconProps {
     className?: string;
+    // The word this symbol stands for here, when it is not the stat's usual one.
+    label?    : string;
     stat      : Stat;
 }
 
-interface StatSymbol {
-    fallback: LucideIcon;
-    label   : string;
-    tint    : string;
+interface StatLabelProps {
+    children: ReactNode;
+    stat    : Stat;
 }
 
-const SYMBOLS: Record<Stat, StatSymbol> = {
-    day     : {fallback: Sun, label: 'Day', tint: 'text-gold'},
-    gold    : {fallback: Coins, label: 'Gold', tint: 'text-gold'},
-    lives   : {fallback: Heart, label: 'Lives', tint: 'text-destructive'},
-    trophies: {fallback: Trophy, label: 'Trophies', tint: 'text-gold'},
+const FALLBACKS: Record<Stat, Fallback> = {
+    bleed      : {icon: Droplets, tint: 'text-destructive'},
+    bleedDamage: {icon: Droplet, tint: 'text-destructive'},
+    burn       : {icon: Flame, tint: 'text-chart-2'},
+    charges    : {icon: BatteryCharging, tint: 'text-chart-5'},
+    cleansed   : {icon: Sparkles, tint: 'text-chart-1'},
+    cooldown   : {icon: Hourglass, tint: 'text-muted-foreground'},
+    crit       : {icon: Crosshair, tint: 'text-destructive'},
+    damage     : {icon: Sword, tint: 'text-foreground'},
+    day        : {icon: Sun, tint: 'text-gold'},
+    generated  : {icon: Package, tint: 'text-muted-foreground'},
+    gold       : {icon: Coins, tint: 'text-gold'},
+    haste      : {icon: ChevronsUp, tint: 'text-gold'},
+    heal       : {icon: Cross, tint: 'text-gold'},
+    income     : {icon: TrendingUp, tint: 'text-gold'},
+    lifesteal  : {icon: HeartPlus, tint: 'text-destructive'},
+    lives      : {icon: Heart, tint: 'text-destructive'},
+    multicast  : {icon: Layers, tint: 'text-chart-1'},
+    poison     : {icon: FlaskConical, tint: 'text-success'},
+    shield     : {icon: Shield, tint: 'text-chart-1'},
+    shock      : {icon: CloudLightning, tint: 'text-gold'},
+    slow       : {icon: ChevronsDown, tint: 'text-muted-foreground'},
+    trophies   : {icon: Trophy, tint: 'text-gold'},
 };
 
-// The game's own symbol for one of a run's figures, standing in for the word. The word
-// stays as the name screen readers hear and as the hover title. Until the game's pictures
-// are available a plain drawn icon is shown instead.
-export const StatIcon = ({className, stat}: StatIconProps): JSX.Element => {
+// The game's own symbol for one of a run's or an item's figures, standing in for the word.
+// The word stays as the name screen readers hear and as the hover title. Until the game's
+// pictures are available a plain drawn icon is shown instead.
+export const StatIcon = ({className, stat, label = STAT_LABELS[stat]}: StatIconProps): JSX.Element => {
     const {data: icons} = useIcons();
-    const {fallback: Fallback, label, tint} = SYMBOLS[stat];
+    const {icon: Drawn, tint} = FALLBACKS[stat];
     const key = `ui:${stat}`;
     return (
         <span
@@ -48,7 +96,18 @@ export const StatIcon = ({className, stat}: StatIconProps): JSX.Element => {
                         src={icons[key]}
                     />
                 )
-                : <Fallback className={cn('size-full', tint)} />}
+                : <Drawn className={cn('size-full', tint)} />}
         </span>
     );
 };
+
+// A symbol with a short word after it, for where the symbol alone would not say enough.
+export const StatLabel = ({children, stat}: StatLabelProps): JSX.Element => (
+    <span className='inline-flex items-center gap-1 align-middle whitespace-nowrap'>
+        <StatIcon
+            className='size-5'
+            stat={stat}
+        />
+        {children}
+    </span>
+);

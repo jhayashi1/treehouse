@@ -3,9 +3,12 @@ import type {JSX} from 'react';
 import {ArrowDown, ArrowUp, ArrowUpDown, Search, Swords} from 'lucide-react';
 import {useState} from 'react';
 
+import type {Stat} from '@/lib/symbols';
+
 import {ItemIcon} from '@/components/item-icon';
 import {ModeSelect} from '@/components/mode-select';
 import {Page} from '@/components/page';
+import {StatLabel} from '@/components/stat-icon';
 import {EmptyState, ErrorState} from '@/components/state';
 import {BlurFade} from '@/components/ui/blur-fade';
 import {Button} from '@/components/ui/button';
@@ -22,6 +25,8 @@ import type {ItemStat} from '../../shared/types';
 interface Column {
     key  : SortKey;
     label: string;
+    // The game's symbol for what the column counts, shown ahead of the label.
+    stat?: Stat;
 }
 
 interface ItemRowProps {
@@ -54,7 +59,7 @@ const COLUMNS: Column[] = [
     {key: 'winRate', label: 'Win rate'},
     {key: 'avgTrophies', label: 'Avg trophies'},
     {key: 'avgStars', label: 'Avg stars'},
-    {key: 'avgDamage', label: 'Damage / fight'},
+    {key: 'avgDamage', label: '/ fight', stat: 'damage'},
     {key: 'avgTriggers', label: 'Triggers / fight'},
     {key: 'pickRate', label: 'Bought when offered'},
     {key: 'avgBuyDay', label: 'Avg day bought'},
@@ -94,7 +99,7 @@ const SortHeader = ({column, onSort, sort}: SortHeaderProps): JSX.Element => {
                 size='sm'
                 variant='ghost'
             >
-                {column.label}
+                {column.stat ? <StatLabel stat={column.stat}>{column.label}</StatLabel> : column.label}
                 <Icon className={active ? 'size-3 text-primary' : 'size-3 text-muted-foreground'} />
             </Button>
         </TableHead>

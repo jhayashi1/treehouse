@@ -1,7 +1,20 @@
 import type {RunEvent} from '../../shared/live';
 import type {RunMode, RunSummary} from '../../shared/types';
+import type {Stat} from './symbols';
 
 import {WIN_TROPHIES} from '../../shared/types';
+
+export interface Counter {
+    label: string;
+    // The counter's name in the game, e.g. poisonLog.
+    name : string;
+    // Null when the game has no symbol for this counter.
+    stat : null | Stat;
+}
+
+export interface CounterValue extends Counter {
+    value: number;
+}
 
 export interface EventText {
     amount: null | string;
@@ -44,6 +57,22 @@ const COUNTER_LABELS: Record<string, string> = {
     triggersLog   : 'Triggers',
 };
 
+const COUNTER_STATS: Record<string, Stat | undefined> = {
+    bleedDamageLog: 'bleedDamage',
+    bleedLog      : 'bleed',
+    burnLog       : 'burn',
+    cleansedLog   : 'cleansed',
+    critsLog      : 'crit',
+    damageLog     : 'damage',
+    generatedLog  : 'generated',
+    goldLog       : 'gold',
+    healLog       : 'heal',
+    incomeLog     : 'income',
+    poisonLog     : 'poison',
+    shieldLog     : 'shield',
+    shockLog      : 'shock',
+};
+
 // playedOn is a calendar date (YYYY-MM-DD), so it is read as local midnight.
 export const formatDate = (playedOn: string): string => dateFormat.format(new Date(`${playedOn}T00:00:00`));
 
@@ -58,10 +87,20 @@ const formatSigned = (value: number): string => `${value > 0 ? '+' : ''}${fullFo
 
 export const formatOptional = (value: null | number): string => (value === null ? '-' : formatNumber(value));
 
-// Every counter above zero other than damage and triggers, as "Poison 39".
-export const otherCounters = (counters: Record<string, number>): string[] => Object.entries(counters)
-    .filter(([name, value]) => value > 0 && name !== 'damageLog' && name !== 'triggersLog')
-    .map(([name, value]) => `${COUNTER_LABELS[name] ?? name} ${formatNumber(value)}`);
+// A counter's word and, where the game has one, its symbol.
+export const describeCounter = (name: string): Counter => ({
+    label: COUNTER_LABELS[name] ?? name,
+    name,
+    stat : COUNTER_STATS[name] ?? null,
+});
+
+// Damage and triggers have columns of their own; every other counter is one of these.
+const isOtherCounter = (name: string): boolean => name !== 'damageLog' && name !== 'triggersLog';
+
+// Every counter above zero other than damage and triggers.
+export const otherCounters = (counters: Record<string, number>): CounterValue[] => Object.entries(counters)
+    .filter(([name, value]) => value > 0 && isOtherCounter(name))
+    .map(([name, value]) => ({...describeCounter(name), value}));
 
 export const formatDuration = (ms: number): string => {
     const seconds = Math.round(ms / 1000);

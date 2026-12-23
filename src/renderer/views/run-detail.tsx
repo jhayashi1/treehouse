@@ -13,7 +13,8 @@ import {ItemIcon} from '@/components/item-icon';
 import {Page} from '@/components/page';
 import {ResultBadge} from '@/components/result-badge';
 import {Fact, Section} from '@/components/section';
-import {StatIcon} from '@/components/stat-icon';
+import {CounterChips} from '@/components/stat-figure';
+import {StatIcon, StatLabel} from '@/components/stat-icon';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Button} from '@/components/ui/button';
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from '@/components/ui/chart';
@@ -26,7 +27,6 @@ import {
     formatNumber,
     formatOptional,
     MODE_LABELS,
-    otherCounters,
     RESULT_LABELS,
     runResult,
     stars
@@ -230,8 +230,13 @@ const Contribution = ({fights}: FightsProps): JSX.Element => {
                 <TableRow className='hover:bg-transparent'>
                     <TableHead>Item</TableHead>
                     <TableHead className='text-right'>Fights</TableHead>
-                    <TableHead>Damage</TableHead>
-                    <TableHead className='text-right'>Per fight</TableHead>
+                    <TableHead>
+                        <StatIcon
+                            className='size-5 align-middle'
+                            stat='damage'
+                        />
+                    </TableHead>
+                    <TableHead className='text-right'><StatLabel stat='damage'>per fight</StatLabel></TableHead>
                     <TableHead className='text-right'>Triggers</TableHead>
                     <TableHead>Also</TableHead>
                 </TableRow>
@@ -264,7 +269,7 @@ const Contribution = ({fights}: FightsProps): JSX.Element => {
                             </TableCell>
                             <TableCell className='text-right tabular-nums'>{formatNumber(damage / total.fights)}</TableCell>
                             <TableCell className='text-right tabular-nums'>{formatNumber(total.counters.triggersLog ?? 0)}</TableCell>
-                            <TableCell className='text-muted-foreground'>{otherCounters(total.counters).join(', ')}</TableCell>
+                            <TableCell className='text-muted-foreground'><CounterChips counters={total.counters} /></TableCell>
                         </TableRow>
                     );
                 })}
@@ -289,7 +294,10 @@ const FightSide = ({items, title}: FightSideProps): JSX.Element => (
                         />
                         {item.name}
                         {item.stars > 0 && <span className='ml-1 text-gold'>{stars(item.stars)}</span>}
-                        <span className='ml-2 text-xs text-muted-foreground'>{otherCounters(item.counters).join(', ')}</span>
+                        <CounterChips
+                            className='ml-2 text-xs text-muted-foreground'
+                            counters={item.counters}
+                        />
                     </span>
                     <span className='shrink-0 tabular-nums'>{formatNumber(item.counters.damageLog ?? 0)}</span>
                 </li>
@@ -358,8 +366,8 @@ const Fights = ({fights}: FightsProps): JSX.Element => (
                 <TableHead>Opponent</TableHead>
                 <TableHead>Result</TableHead>
                 <TableHead className='text-right'>Length</TableHead>
-                <TableHead className='text-right'>Damage dealt</TableHead>
-                <TableHead className='text-right'>Damage taken</TableHead>
+                <TableHead className='text-right'><StatLabel stat='damage'>dealt</StatLabel></TableHead>
+                <TableHead className='text-right'><StatLabel stat='damage'>taken</StatLabel></TableHead>
             </TableRow>
         </TableHeader>
         <TableBody>
