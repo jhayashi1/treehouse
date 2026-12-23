@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to increase
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+        default: patch
+        required: true
+
+permissions:
+  contents: write
+
+# One release at a time: a second run waits for the first to finish.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      # The tests and electron-builder run on Node, and the tests need its built-in SQLite.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Nothing is bumped, tagged or published unless these three pass.
+      - name: Lint
+        run: bun run lint
+
+      - name: Check types
+        run: bun run types
+
+      - name: Test
+        run: bun run test
+
+      - name: Bump the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          bun pm version "$BUMP" --no-git-tag-version
+          echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Commit, tag and push the version
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json
+          git commit --message "chore(release): $TAG"
+          git tag "$TAG"
+          git push --atomic origin "HEAD:$GITHUB_REF_NAME" "$TAG"
+
+      - name: Build
+        run: bun run build
+
+      # electron-builder creates the release for the tag pushed above and uploads the
+      # installer and the latest.yml file the app's update check reads.
+      - name: Package and publish to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bun x electron-builder --publish always

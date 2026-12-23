@@ -1,0 +1,39 @@
+appId: com.jhayashi1.oaken-tracker
+productName: Oaken Tracker
+
+directories:
+  output: dist
+
+# Only the built app. The out folder also holds captures and screenshots from development.
+# The packages under "dependencies" in package.json are added automatically, so that list
+# must hold only what the main process loads at run time.
+files:
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
+  - package.json
+
+# koffi loads a compiled .node file, which Windows cannot open from inside the archive.
+asarUnpack:
+  - node_modules/koffi/**
+  - node_modules/@koromix/**
+
+# koffi ships ready-made binaries, so there is nothing to compile for Electron.
+npmRebuild: false
+
+win:
+  target:
+    - target: nsis
+      arch: x64
+
+nsis:
+  artifactName: oaken-tracker-setup-${version}.${ext}
+
+# The app's update check reads these releases. It skips drafts, so each one is published
+# straight away.
+publish:
+  provider: github
+  owner: jhayashi1
+  repo: oaken-tower-stats
+  private: true
+  releaseType: release
