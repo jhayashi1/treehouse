@@ -45,6 +45,14 @@ export interface BuildItem {
     stats: Record<string, number>;
 }
 
+// One encounter skill, as far as the game's text file describes it.
+export interface EncounterInfo extends Named {
+    // The name of the character who offers the skill.
+    character: null | string;
+    // What the skill does.
+    text     : null | string;
+}
+
 export interface GoldPoint {
     day : number;
     gold: number;
@@ -58,7 +66,7 @@ export interface GroupStat extends Named {
 }
 
 export interface Insights {
-    encounters: GroupStat[];
+    encounters: (EncounterInfo & GroupStat)[];
     packs     : GroupStat[];
     perks     : GroupStat[];
 }
@@ -116,7 +124,7 @@ export interface RunItem extends BuildItem {
 
 export interface RunSummary {
     complete    : boolean;
-    encounters  : Named[];
+    encounters  : EncounterInfo[];
     favourite   : boolean;
     finalDay    : null | number;
     // The day a live recording began on. Above 1 means the start of the run was missed.

@@ -1,10 +1,13 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
-import type {Named} from '../shared/types';
+import type {EncounterInfo, Named} from '../shared/types';
+
+import {skillKey, skillSource} from '../shared/encounters';
 
 export interface Catalog {
-    encounter: (key: string) => Named;
+    // Takes either way of naming a skill and answers under the key the game's record uses.
+    encounter: (key: string) => EncounterInfo;
     item     : (key: string) => string;
     perk     : (key: string) => Named;
 }
@@ -25,6 +28,20 @@ export const prettify = (key: string): string => key
     .replace(/[_-]+/g, ' ')
     .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
+// The game fills "{hp}" and the like with numbers while it runs. Here a bracketed one is
+// dropped with its brackets, and any other reads as X, or Y for a second one.
+export const readable = (text: string): string => {
+    const seen: string[] = [];
+    return text
+        .replace(/\s*[(\uFF08]\{\w+\}[)\uFF09]/g, '')
+        .replace(/\{(\w+)\}/g, (_, name: string) => {
+            if (!seen.includes(name)) {
+                seen.push(name);
+            }
+            return 'XYZ'.charAt(seen.indexOf(name)) || 'X';
+        });
+};
+
 const titleCase = (text: string): string => text.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 
 const readLocale = (gameDir: null | string): Locale => {
@@ -43,10 +60,23 @@ export const loadCatalog = (gameDir: null | string, observedNames: Map<string, s
         }
     }
 
+    // The text file writes shady_dealer for the character and shadydealer1 for his skill.
+    const encounterTexts = new Map(Object.entries(locale.encounters ?? {}).map(([key, text]) => [normalize(key), text]));
+    const encounterText = (id: string): null | string => encounterTexts.get(normalize(id)) ?? null;
+
     return {
-        encounter: (key) => ({key, name: prettify(key)}),
-        item     : (key) => observedNames.get(key) ?? localeNames.get(normalize(key)) ?? prettify(key),
-        perk     : (key): Named => {
+        encounter: (key): EncounterInfo => {
+            const source = skillSource(key);
+            const text = source ? encounterText(`${source.textId}Text`) : null;
+            return {
+                character: source ? encounterText(source.characterId) : null,
+                key      : skillKey(key),
+                name     : (source ? encounterText(`${source.textId}Name`) : null) ?? prettify(skillKey(key)),
+                text     : text === null ? null : readable(text),
+            };
+        },
+        item: (key) => observedNames.get(key) ?? localeNames.get(normalize(key)) ?? prettify(key),
+        perk: (key): Named => {
             const name = locale.encounters?.[`${key}Name`];
             return {key, name: name ? titleCase(name) : prettify(key)};
         },

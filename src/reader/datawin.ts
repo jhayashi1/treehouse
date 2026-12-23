@@ -68,22 +68,23 @@ export const packKey = (objectName: string): null | string => (objectName.starts
     : null);
 
 // Each entry of the OBJT chunk starts with a pointer to its name and holds its parent's index.
+export const parseObjects = (objects: Chunk, strings: Chunk): GameObjects => {
+    const entries = entryPointers(objects).map((entry) => entry - objects.start);
+    return {
+        names  : entries.map((entry) => stringAt(strings, objects.data.readUInt32LE(entry))),
+        parents: entries.map((entry) => objects.data.readInt32LE(entry + OBJECT_PARENT)),
+    };
+};
+
 export const readObjects = (dataWinPath: string): GameObjects => {
     const file = openSync(dataWinPath, 'r');
     try {
         const chunks = locateChunks(file);
         const objectsAt = chunks.get('OBJT');
         const stringsAt = chunks.get('STRG');
-        if (!objectsAt || !stringsAt) {
-            return {names: [], parents: []};
-        }
-        const objects = readChunk(file, objectsAt);
-        const strings = readChunk(file, stringsAt);
-        const entries = entryPointers(objects).map((entry) => entry - objects.start);
-        return {
-            names  : entries.map((entry) => stringAt(strings, objects.data.readUInt32LE(entry))),
-            parents: entries.map((entry) => objects.data.readInt32LE(entry + OBJECT_PARENT)),
-        };
+        return objectsAt && stringsAt
+            ? parseObjects(readChunk(file, objectsAt), readChunk(file, stringsAt))
+            : {names: [], parents: []};
     } finally {
         closeSync(file);
     }
