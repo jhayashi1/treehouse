@@ -98,6 +98,15 @@ export type Neighbour = 'above' | 'below' | 'left' | 'right';
 
 export type Phase = 'between' | 'combat' | 'end' | 'menu' | 'shop';
 
+// A potion or consumable sitting in the player's inventory, ready to be used.
+export interface Potion {
+    id    : number;
+    item  : string;
+    name  : string;
+    price : number;
+    rarity: null | string;
+}
+
 export interface ReaderMessage {
     sample?: Sample;
     status?: ReaderStatus;
@@ -135,7 +144,8 @@ export interface RunEvent {
 // way (rewards, merges). income: gold at the start of a day. gold: any other change in gold.
 // encounter: a character was chosen and their two skills were offered; name is the character.
 // freeze: an item on the shelf was frozen, to be offered again the next day.
-export type RunEventType = 'buy' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade';
+// use: a potion or consumable was used from the player's inventory.
+export type RunEventType = 'buy' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade' | 'use';
 
 // One reading of the game's state. Every field comes from an allowlisted variable.
 export interface Sample {
@@ -165,6 +175,8 @@ export interface Sample {
     perk            : null | string;
     phase           : Phase;
     player          : HpBar | null;
+    // Potions and consumables currently held in the player's inventory.
+    potions         : Potion[];
     rating          : null | number;
     reroll          : null | RerollState;
     // The items a chest or a reward lets the player choose from. Empty when none is open.

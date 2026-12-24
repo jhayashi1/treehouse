@@ -55,7 +55,7 @@ export const dayRows = (events: RunEvent[], fights: FightRecord[]): DayRow[] => 
             day,
             freeRerolls: rerolls.filter((event) => event.gold === 0).length,
             gained     : todays.reduce((sum, event) => sum + Math.max(event.gold, 0), 0),
-            other      : todays.filter((event) => ['encounter', 'gain', 'level', 'lose', 'sell', 'upgrade'].includes(event.type)),
+            other      : todays.filter((event) => ['encounter', 'gain', 'level', 'lose', 'sell', 'upgrade', 'use'].includes(event.type)),
             rerolls    : rerolls.length,
             results    : fights.filter((fight) => fight.day === day).map((fight) => fight.result),
             spent      : todays.reduce((sum, event) => sum + Math.max(-event.gold, 0), 0),

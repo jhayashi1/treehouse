@@ -28,6 +28,7 @@ const reading = (t: number, player: number, enemy: number, overrides: Partial<Sa
     perk            : null,
     phase           : 'combat',
     player          : {hp: player, maxHp: 1000},
+    potions         : [],
     rating          : null,
     reroll          : null,
     rewards         : [],

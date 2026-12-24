@@ -56,6 +56,7 @@ const PERK_SPRITE = /^spr_(perk\d+)$/;
 const PACK_PARENT = 'obj_typeParent';
 // The characters met in an encounter and the skills they offer are objects below these.
 const CHARACTER_PARENT = 'obj_encounterParent';
+const POTION_PARENT = 'obj_potionParent';
 const SKILL_PARENT = 'obj_encounterSkillParent';
 // A character is drawn tall and narrow, and the Live page shows only the head and shoulders.
 const CHARACTER_SIZE = 260;
@@ -63,7 +64,7 @@ const SPRITE_PREFIX = /^spr_/;
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 9;
+const CACHE_VERSION = 10;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -346,6 +347,7 @@ interface Cut {
 const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
     const specialSlots = descendantsOf(lineage, SPECIAL_SLOT_PARENT);
     const characters = descendantsOf(lineage, CHARACTER_PARENT);
+    const potions = descendantsOf(lineage, POTION_PARENT);
     const skills = descendantsOf(lineage, SKILL_PARENT);
     const chunks = locateChunks(file);
     const [objectsAt, spritesAt, pagesAt, stringsAt] = ['OBJT', 'SPRT', 'TPAG', 'STRG'].map((name) => chunks.get(name));
@@ -384,6 +386,8 @@ const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
         }
         if (name.startsWith(OBJECT_PREFIX) && name.endsWith(SHOP_SUFFIX)) {
             keep(name.slice(OBJECT_PREFIX.length, -SHOP_SUFFIX.length), spriteEntry, ITEM_SIZE);
+        } else if (potions.has(name)) {
+            keep(name.slice(OBJECT_PREFIX.length), spriteEntry, ITEM_SIZE);
         } else if (pack !== null) {
             // A plate is stretched to fit the name written on it, which needs its frame to
             // start at the picture's very edge.

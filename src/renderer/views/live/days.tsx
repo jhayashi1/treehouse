@@ -130,6 +130,12 @@ const Happening = ({event}: HappeningProps): JSX.Element => {
                             +
                         </span>
                     )}
+                    {event.type === 'use' && (
+                        <span
+                            aria-hidden
+                            className='absolute top-0.5 right-0.5 size-2 rounded-full bg-violet'
+                        />
+                    )}
                     {event.stars > 0 && (
                         <span
                             aria-hidden

@@ -202,5 +202,7 @@ export const describeEvent = (event: RunEvent): EventText => {
             return about('Sold');
         case 'upgrade':
             return about('Upgraded', `to ${stars(event.stars)}`);
+        case 'use':
+            return about('Used');
     }
 };

@@ -30,6 +30,7 @@ const base: Sample = {
     perk            : 'perk24',
     phase           : 'shop',
     player          : {hp: 500, maxHp: 500},
+    potions         : [],
     rating          : 6521,
     reroll          : {price: 3, rolls: 0},
     rewards         : [],
@@ -169,6 +170,26 @@ describe('shop', () => {
         ]);
 
         expect(events(actions)).toEqual(['buy:phantomBrew:-60']);
+    });
+
+    it('records potion usage when a potion leaves inventory outside combat, and ignores covered screens', () => {
+        const potion = {id: 500, item: 'lesserDamagePotion', name: 'Lesser Damage Potion', price: 15, rarity: 'Common'};
+        const used = play([
+            {items: [staff], potions: [potion]},
+            {items: [staff], potions: []},
+        ]);
+        const covered = play([
+            {items: [staff], phase: 'between', potions: [potion]},
+            {items: [], phase: 'between', potions: []},
+        ]);
+        const toCombat = play([
+            {items: [staff], phase: 'shop', potions: [potion]},
+            {items: [staff], phase: 'combat', potions: []},
+        ]);
+
+        expect(events(used)).toEqual(['use:lesserDamagePotion:0']);
+        expect(events(covered).filter((entry) => entry.startsWith('use:'))).toEqual([]);
+        expect(events(toCombat)).toEqual([]);
     });
 
     it('records a free reroll, which swaps the offers without touching gold or the counter', () => {

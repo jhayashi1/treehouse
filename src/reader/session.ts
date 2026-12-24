@@ -1,4 +1,4 @@
-import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Neighbour, Phase, RerollState, Sample, ShopOffer, SpecialSlot} from '../shared/live';
+import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Neighbour, Phase, Potion, RerollState, Sample, ShopOffer, SpecialSlot} from '../shared/live';
 import type {RunMode} from '../shared/types';
 import type {Calibration} from './calibrate';
 import type {Region} from './win32';
@@ -75,6 +75,7 @@ const OFFER_NAME = /^obj_(.+)Shop$/;
 const NEIGHBOURS: [string, Neighbour][] = [['buffTop', 'above'], ['buffBot', 'below'], ['buffLeft', 'left'], ['buffRight', 'right']];
 const OBJECT_PREFIX = /^obj_/;
 const CHARACTER_PARENT = 'obj_encounterParent';
+const POTION_PARENT = 'obj_potionParent';
 const SKILL_PARENT = 'obj_encounterSkillParent';
 const OPPONENT = 2;
 
@@ -129,6 +130,7 @@ export const attach = (): null | Session => {
     const vtable = pointerBytes(calibration.instanceVtable);
     const objects = {names: calibration.objectNames, parents: calibration.objectParents};
     const characterObjects = descendantsOf(objects, CHARACTER_PARENT);
+    const potionObjects = descendantsOf(objects, POTION_PARENT);
     const skillObjects = descendantsOf(objects, SKILL_PARENT);
     const specialSlotObjects = descendantsOf(objects, SPECIAL_SLOT_PARENT);
     const labels = new Map<number, ItemLabel>();
@@ -317,6 +319,7 @@ export const attach = (): null | Session => {
         const speed = Math.max(1, numberIn(globals, 'speedup') ?? 1);
 
         const items: LiveItem[] = [];
+        const potions: Potion[] = [];
         const offers: ShopOffer[] = [];
         const rewards: ShopOffer[] = [];
         const yOf = (instance: Instance): number => read(instance.address + INSTANCE_Y, 4)?.readFloatLE(0) ?? Number.NaN;
@@ -342,6 +345,14 @@ export const attach = (): null | Session => {
                 skills.push(skillOf(instance, vars));
             } else if (specialSlotObjects.has(instance.name)) {
                 slots.push(specialSlotOf(instance, vars));
+            } else if (potionObjects.has(instance.name)) {
+                const item = instance.name.replace(OBJECT_PREFIX, '');
+                potions.push({
+                    id   : instance.id,
+                    item,
+                    ...labelOf(instance, vars, item),
+                    price: numberIn(vars, 'price') ?? 0,
+                });
             } else if (offer && priceSlot !== undefined && vars.has(priceSlot)) {
                 (onShelf(instance) ? offers : rewards).push({
                     frozen: (numberIn(vars, 'freezeShop') ?? 0) !== 0,
@@ -410,6 +421,7 @@ export const attach = (): null | Session => {
             perk            : perk === null ? null : `perk${String(perk)}`,
             phase,
             player          : inRun ? hpBar(named('obj_playerHp')) : null,
+            potions,
             rating          : masked('rating'),
             reroll          : phase === 'shop' ? rerollOf(named('obj_reroll')) : null,
             rewards,

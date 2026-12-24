@@ -398,6 +398,15 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         emit('level', {item: null, name: `level ${String(sample.level)}`}, spend());
     }
 
+    // Potions held in inventory disappear when used. Ignore combat transitions and covered
+    // screens (where items are empty too) so we never record a false use.
+    if (!inCombat && previous.phase !== 'combat' && (sample.phase === 'shop' || sample.items.length > 0)) {
+        const currentPotionIds = new Set(sample.potions.map((potion) => potion.id));
+        for (const potion of previous.potions.filter((before) => !currentPotionIds.has(before.id))) {
+            emit('use', potion, 0);
+        }
+    }
+
     const previousOwned = owned(previous);
     const currentOwned = owned(sample);
     const previousIds = new Set(previousOwned.map((item) => item.id));

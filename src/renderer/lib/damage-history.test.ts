@@ -58,6 +58,7 @@ const reading = (day: number, entries: Entry[], phase: Sample['phase'] = 'combat
     perk            : null,
     phase,
     player          : {hp: 400, maxHp: 500},
+    potions         : [],
     rating          : null,
     reroll          : null,
     rewards         : [],
