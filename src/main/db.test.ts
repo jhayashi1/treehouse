@@ -436,3 +436,30 @@ describe('item rarities', () => {
         expect([...db.itemRarities()]).toEqual([['wildfire', 'Rare']]);
     });
 });
+
+describe('deleteRun', () => {
+    it('deletes a live run and cascades its events, fights and snapshots', () => {
+        const db = open();
+        const runId = db.startRun(startOf(), null);
+        db.addEvent(runId, event('buy', 'brewToday', -35));
+        db.addSnapshot(runId, {data: {items: [], lives: 10, offers: [], rolls: 0}, day: 1, gold: 30, phase: 'shop', t: 1});
+        db.endRun(runId, endOf());
+
+        expect(db.deleteRun(runId)).toBe(true);
+        expect(db.deleteRun(runId)).toBe(false);
+        expect(db.getRun(runId)).toBeUndefined();
+        expect(db.runEvents(runId)).toEqual([]);
+        expect(db.runGold(runId)).toEqual([]);
+    });
+
+    it('prevents a deleted save-file run from being re-imported', () => {
+        const db = open();
+        expect(db.importMatch(win)).toBe('inserted');
+        const [{run}] = db.listRuns({});
+
+        expect(db.deleteRun(run.id)).toBe(true);
+        expect(db.countRuns()).toBe(0);
+        expect(db.importMatch(win)).toBe('known');
+        expect(db.countRuns()).toBe(0);
+    });
+});

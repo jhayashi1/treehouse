@@ -411,6 +411,7 @@ const nothing = (): void => undefined;
 // The same answers the app gives, apart from the ones that would act on this computer.
 const handlersFor = (shot: Shot): Handlers => ({
     checkForUpdates: nothing,
+    deleteRun      : () => false,
     icons          : () => (shot.pictures === false ? {} : icons),
     insights       : (filter) => insights(db, catalog, filter),
     installUpdate  : nothing,

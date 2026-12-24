@@ -1,7 +1,8 @@
 import type {JSX} from 'react';
 
 import {Link, useNavigate} from '@tanstack/react-router';
-import {History, Star} from 'lucide-react';
+import {History, Star, Trash2} from 'lucide-react';
+import {useState} from 'react';
 
 import type {ResultFilter, SourceFilter} from '@/lib/filters';
 
@@ -193,12 +194,23 @@ const SourceBadge = ({run}: {run: RunSummary}): JSX.Element => (
 const RunRow = ({isLive, run}: RunRowProps): JSX.Element => {
     const navigate = useNavigate();
     const link = {params: {runId: String(run.id)}, search: keepFilters, to: '/runs/$runId'} as const;
+    const [confirming, setConfirming] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const onDelete = async (): Promise<void> => {
+        setDeleting(true);
+        try {
+            await window.api.deleteRun(run.id);
+        } finally {
+            setDeleting(false);
+            setConfirming(false);
+        }
+    };
     return (
         <TableRow
-            className='h-13 cursor-pointer has-[a:focus-visible]:bg-muted/50'
+            className='group h-13 cursor-pointer has-[a:focus-visible]:bg-muted/50'
             onClick={(event) => {
-                // The link looks after its own clicks, and the build is there to be looked at.
-                if (!(event.target as Element).closest('a, ul')) {
+                // The link and delete controls handle their own clicks, and the build is there to be looked at.
+                if (!(event.target as Element).closest('a, button, ul')) {
                     void navigate(link);
                 }
             }}
@@ -255,7 +267,45 @@ const RunRow = ({isLive, run}: RunRowProps): JSX.Element => {
                     )
                     : '-'}
             </TableCell>
-            <TableCell className='pr-4'>{isLive && run.items.length === 0 ? <LiveBuild /> : <BuildStrip items={run.items} />}</TableCell>
+            <TableCell className='relative pr-4'>
+                {isLive && run.items.length === 0 ? <LiveBuild /> : <BuildStrip items={run.items} />}
+                {!isLive && (confirming
+                    ? (
+                        <span className='absolute top-1/2 right-3 inline-flex -translate-y-1/2 items-center gap-1 rounded-md bg-card/95 p-1 shadow-sm'>
+                            <Button
+                                disabled={deleting}
+                                onClick={() => void onDelete()}
+                                size='xs'
+                                variant='destructive'
+                            >
+                                Delete
+                            </Button>
+                            <Button
+                                disabled={deleting}
+                                onClick={() => {
+                                    setConfirming(false);
+                                }}
+                                size='xs'
+                                variant='secondary'
+                            >
+                                Cancel
+                            </Button>
+                        </span>
+                    )
+                    : (
+                        <Button
+                            aria-label={`Delete run from ${formatDate(run.playedOn)}`}
+                            className='absolute top-1/2 right-3 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100'
+                            onClick={() => {
+                                setConfirming(true);
+                            }}
+                            size='icon-xs'
+                            variant='ghost'
+                        >
+                            <Trash2 />
+                        </Button>
+                    ))}
+            </TableCell>
         </TableRow>
     );
 };

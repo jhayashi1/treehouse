@@ -22,6 +22,7 @@ export interface Database {
     buildStats      : (filter: RunFilter) => BuildStatRow[];
     close           : () => void;
     countRuns       : () => number;
+    deleteRun       : (runId: number) => boolean;
     endRun          : (runId: number, end: RunEnd) => void;
     fightStats      : (filter: RunFilter) => FightStatRow[];
     getRun          : (runId: number) => StoredRun | undefined;
@@ -258,6 +259,8 @@ const MIGRATIONS = [
     'ALTER TABLE fights ADD COLUMN fatigue INTEGER; ALTER TABLE fight_items ADD COLUMN stats TEXT;',
     // Average opponent rating faced across a ranked run.
     'ALTER TABLE runs ADD COLUMN avg_enemy_rating INTEGER;',
+    // Keeps a user-deleted save-file match from being re-imported on the next save read.
+    'ALTER TABLE save_matches ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -342,6 +345,11 @@ export const openDatabase = (file: string): Database => {
     const importMatch = (match: SaveMatch): ImportOutcome => transaction(() => {
         db.prepare('INSERT OR IGNORE INTO save_matches (hash, json, first_seen) VALUES (?, ?, ?)')
             .run(match.hash, match.json, Date.now());
+
+        const matchRow = db.prepare('SELECT deleted FROM save_matches WHERE hash = ?').get(match.hash) as undefined | {deleted: number};
+        if (matchRow?.deleted === 1) {
+            return 'known';
+        }
 
         const known = db.prepare('SELECT id FROM runs WHERE save_hash = ?').get(match.hash) as Id | undefined;
         if (known) {
@@ -477,6 +485,18 @@ export const openDatabase = (file: string): Database => {
             WHERE id = ?
         `).run(save.save_hash, save.favourite, save.encounters, save.perk, runId);
     };
+
+    const deleteRun = (runId: number): boolean => transaction(() => {
+        const row = db.prepare('SELECT save_hash FROM runs WHERE id = ?').get(runId) as undefined | {save_hash: null | string};
+        if (!row) {
+            return false;
+        }
+        if (row.save_hash !== null) {
+            db.prepare('UPDATE save_matches SET deleted = 1 WHERE hash = ?').run(row.save_hash);
+        }
+        const result = db.prepare('DELETE FROM runs WHERE id = ?').run(runId);
+        return result.changes > 0;
+    });
 
     const endRun = (runId: number, end: RunEnd): void => {
         saveProgress(runId, end);
@@ -703,6 +723,7 @@ export const openDatabase = (file: string): Database => {
             db.close();
         },
         countRuns,
+        deleteRun,
         endRun,
         fightStats,
         getRun,

@@ -1,7 +1,8 @@
 import type {JSX} from 'react';
 
-import {Link, useParams} from '@tanstack/react-router';
-import {ArrowLeft, HeartPulse, Info, SearchX} from 'lucide-react';
+import {Link, useNavigate, useParams} from '@tanstack/react-router';
+import {ArrowLeft, HeartPulse, Info, SearchX, Trash2} from 'lucide-react';
+import {useState} from 'react';
 
 import {Page} from '@/components/page';
 import {Pill} from '@/components/pill';
@@ -26,6 +27,10 @@ import {DamageChart} from './damage-chart';
 import {Gold} from './gold';
 import {Timeline} from './timeline';
 
+interface DeleteActionProps {
+    runId: number;
+}
+
 interface FactsProps {
     fights : FightRecord[];
     rerolls: number;
@@ -46,6 +51,62 @@ const BackLink = (): JSX.Element => (
         </Link>
     </Button>
 );
+
+const DeleteAction = ({runId}: DeleteActionProps): JSX.Element => {
+    const navigate = useNavigate();
+    const [confirming, setConfirming] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const onDelete = async (): Promise<void> => {
+        setDeleting(true);
+        try {
+            if (await window.api.deleteRun(runId)) {
+                await navigate({search: keepFilters, to: '/runs'});
+            }
+        } finally {
+            setDeleting(false);
+            setConfirming(false);
+        }
+    };
+
+    if (confirming) {
+        return (
+            <div className='flex items-center gap-1.5'>
+                <Button
+                    disabled={deleting}
+                    onClick={() => void onDelete()}
+                    size='sm'
+                    variant='destructive'
+                >
+                    Confirm delete
+                </Button>
+                <Button
+                    disabled={deleting}
+                    onClick={() => {
+                        setConfirming(false);
+                    }}
+                    size='sm'
+                    variant='secondary'
+                >
+                    Cancel
+                </Button>
+            </div>
+        );
+    }
+
+    return (
+        <Button
+            onClick={() => {
+                setConfirming(true);
+            }}
+            size='sm'
+            variant='ghost'
+        >
+            <Trash2 />
+            Delete
+        </Button>
+    );
+};
 
 const formatRatingHint = (before: null | number, after: null | number): string | undefined => {
     if (before === null || after === null) {
@@ -191,7 +252,12 @@ export const RunDetail = (): JSX.Element => {
     );
     return (
         <Page
-            actions={<BackLink />}
+            actions={(
+                <div className='flex items-center gap-2'>
+                    <DeleteAction runId={run.id} />
+                    <BackLink />
+                </div>
+            )}
             before={<ResultBadge result={runResult(run)} />}
             subtitle={recorded ? 'Recorded live, day by day' : 'From the game\'s save file'}
             tags={run.mode !== 'unknown' && <Pill tone='muted'>{MODE_LABELS[run.mode]}</Pill>}

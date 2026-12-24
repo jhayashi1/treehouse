@@ -149,12 +149,19 @@ const start = (): void => {
 
     registerIpc({
         checkForUpdates: updates.check,
-        icons          : () => icons,
-        insights       : (filter) => insights(db, catalog, filter),
-        installUpdate  : updates.install,
-        itemStats      : (filter) => itemStats(db, catalog, filter),
-        live           : liveState,
-        openPath       : (which) => {
+        deleteRun      : (runId) => {
+            const deleted = db.deleteRun(runId);
+            if (deleted) {
+                broadcast('data-changed');
+            }
+            return deleted;
+        },
+        icons        : () => icons,
+        insights     : (filter) => insights(db, catalog, filter),
+        installUpdate: updates.install,
+        itemStats    : (filter) => itemStats(db, catalog, filter),
+        live         : liveState,
+        openPath     : (which) => {
             const path = knownPaths()[which];
             if (path) {
                 shell.showItemInFolder(path);

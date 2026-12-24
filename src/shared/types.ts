@@ -12,6 +12,8 @@ export const WIN_TROPHIES = 10;
 export interface Api {
     // Starts a check and returns at once; the outcome arrives through updates().
     checkForUpdates: () => Promise<void>;
+    // Removes a run and marks any linked save-file match as deleted so it is not re-imported.
+    deleteRun      : (runId: number) => Promise<boolean>;
     // Item key -> its picture as a data URL. Empty until the game's files have been read.
     icons          : () => Promise<Record<string, string>>;
     insights       : (filter: RunFilter) => Promise<Insights>;
@@ -194,6 +196,7 @@ export interface UpdateState {
 
 export const API_METHODS = [
     'checkForUpdates',
+    'deleteRun',
     'icons',
     'insights',
     'installUpdate',
