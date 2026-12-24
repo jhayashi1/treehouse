@@ -104,15 +104,7 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
                                 {heading}
                             </SortHeader>
                             <SortHeader
-                                className='w-2/5'
-                                column='winRate'
-                                onSort={onSort}
-                                sort={sort}
-                            >
-                                Win rate
-                            </SortHeader>
-                            <SortHeader
-                                align='right'
+                                align='center'
                                 column='runs'
                                 onSort={onSort}
                                 sort={sort}
@@ -120,7 +112,31 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
                                 Runs
                             </SortHeader>
                             <SortHeader
-                                align='right'
+                                align='center'
+                                column='wins'
+                                onSort={onSort}
+                                sort={sort}
+                            >
+                                Wins
+                            </SortHeader>
+                            <SortHeader
+                                align='center'
+                                column='losses'
+                                onSort={onSort}
+                                sort={sort}
+                            >
+                                Losses
+                            </SortHeader>
+                            <SortHeader
+                                align='center'
+                                column='winRate'
+                                onSort={onSort}
+                                sort={sort}
+                            >
+                                Win rate
+                            </SortHeader>
+                            <SortHeader
+                                align='center'
                                 column='avgTrophies'
                                 onSort={onSort}
                                 sort={sort}
@@ -144,19 +160,19 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
                                 key={row.key}
                             >
                                 <TableCell className='pl-4 font-medium'>{name(row)}</TableCell>
+                                <TableCell className='text-center tabular-nums'>{row.runs}</TableCell>
+                                <TableCell className='text-center text-success tabular-nums'>{row.wins}</TableCell>
+                                <TableCell className='text-center text-destructive tabular-nums'>{row.runs - row.wins}</TableCell>
                                 <TableCell>
                                     <WinRate
-                                        className='w-full'
+                                        bar={false}
+                                        className='mx-auto'
                                         runs={row.runs}
                                         wins={row.wins}
                                     />
                                 </TableCell>
-                                <TableCell className='text-right tabular-nums'>
-                                    {row.runs}
-                                    <span className='block text-xs text-muted-foreground'>{`${String(row.wins)} won, ${String(row.runs - row.wins)} lost`}</span>
-                                </TableCell>
-                                <TableCell className={cn('text-right font-semibold tabular-nums', row.avgTrophies >= WIN_TROPHIES && 'text-gold')}>
-                                    <span className='inline-flex items-center justify-end gap-1'>
+                                <TableCell className={cn('text-center font-semibold tabular-nums', row.avgTrophies >= WIN_TROPHIES && 'text-gold')}>
+                                    <span className='inline-flex items-center justify-center gap-1'>
                                         <StatIcon
                                             bare
                                             className={cn('size-3.5', row.avgTrophies < WIN_TROPHIES && 'opacity-65')}

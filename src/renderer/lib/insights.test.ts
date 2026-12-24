@@ -11,6 +11,11 @@ describe('sortGroups', () => {
         expect(sortGroups(rows, {descending: true, key: 'winRate'}).map(({key}) => key)).toEqual(['darkness', 'lucky', 'rareFind', 'gathering']);
         expect(sortGroups(rows, {descending: false, key: 'name'})[0].key).toBe('darkness');
     });
+
+    it('sorts by wins and by losses, which are the runs not won', () => {
+        expect(sortGroups(rows, {descending: true, key: 'wins'}).map(({key}) => key)).toEqual(['rareFind', 'darkness', 'gathering', 'lucky']);
+        expect(sortGroups(rows, {descending: true, key: 'losses'}).map(({key}) => key)).toEqual(['gathering', 'rareFind', 'darkness', 'lucky']);
+    });
 });
 
 describe('groupHighlights', () => {

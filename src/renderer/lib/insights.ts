@@ -11,7 +11,7 @@ export interface GroupHighlights<Row extends GroupStat = GroupStat> {
 
 export type GroupKind = 'encounters' | 'packs' | 'perks';
 
-export type GroupSortKey = 'avgTrophies' | 'name' | 'runs' | 'winRate';
+export type GroupSortKey = 'avgTrophies' | 'losses' | 'name' | 'runs' | 'winRate' | 'wins';
 
 const KINDS: GroupKind[] = ['encounters', 'packs'];
 
@@ -23,7 +23,12 @@ export const readGroupKind = ({tab}: Record<string, unknown>): {tab?: GroupKind}
 
 // Ties go to whichever has more runs behind it.
 export const sortGroups = <Row extends GroupStat>(rows: Row[], sort: Sort<GroupSortKey>): Row[] => rows.toSorted((a, b) => {
-    const value = (row: Row): number => (sort.key === 'winRate' ? percent(row.wins, row.runs) : row[sort.key as 'avgTrophies' | 'runs']);
+    const value = (row: Row): number => {
+        if (sort.key === 'winRate') {
+            return percent(row.wins, row.runs);
+        }
+        return sort.key === 'losses' ? row.runs - row.wins : row[sort.key as 'avgTrophies' | 'runs' | 'wins'];
+    };
     const order = sort.key === 'name' ? a.name.localeCompare(b.name) : value(a) - value(b);
     return (sort.descending ? -order : order) || b.runs - a.runs || a.name.localeCompare(b.name);
 });
