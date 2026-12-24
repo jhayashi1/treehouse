@@ -9,6 +9,9 @@ export interface DayRow {
     // The rerolls that cost nothing, which are among the day's rerolls.
     freeRerolls: number;
     gained     : number;
+    // The max health gained that day, by what gave it. What items added in the day's fight
+    // comes last, under no name.
+    health     : HealthGain[];
     other      : RunEvent[];
     rerolls    : number;
     results    : FightResult[];
@@ -27,6 +30,13 @@ export interface GoldSeriesPoint {
     day  : number;
     gold : number;
     index: number;
+}
+
+export interface HealthGain {
+    amount: number;
+    // The level or potion it came from, or null when that was not seen or it was a fight.
+    from  : null | string;
+    inFight: boolean;
 }
 
 export interface ItemTotal {
@@ -50,15 +60,22 @@ export const dayRows = (events: RunEvent[], fights: FightRecord[]): DayRow[] => 
     return days.map((day) => {
         const todays = events.filter((event) => event.day === day && event.type !== 'offer');
         const rerolls = todays.filter((event) => event.type === 'reroll');
+        const inFights = fights.filter((fight) => fight.day === day)
+            .flatMap((fight) => fight.items.filter((item) => item.team === PLAYER))
+            .reduce((sum, item) => sum + (item.counters.maxhpLog ?? 0), 0);
         return {
             bought     : todays.filter((event) => event.type === 'buy'),
             day,
             freeRerolls: rerolls.filter((event) => event.gold === 0).length,
             gained     : todays.reduce((sum, event) => sum + Math.max(event.gold, 0), 0),
-            other      : todays.filter((event) => ['encounter', 'gain', 'level', 'lose', 'sell', 'upgrade', 'use'].includes(event.type)),
-            rerolls    : rerolls.length,
-            results    : fights.filter((fight) => fight.day === day).map((fight) => fight.result),
-            spent      : todays.reduce((sum, event) => sum + Math.max(-event.gold, 0), 0),
+            health     : [
+                ...todays.filter((event) => event.type === 'health').map((event) => ({amount: event.health ?? 0, from: event.name, inFight: false})),
+                ...inFights > 0 ? [{amount: inFights, from: null, inFight: true}] : [],
+            ],
+            other  : todays.filter((event) => ['encounter', 'gain', 'health', 'level', 'lose', 'sell', 'upgrade', 'use'].includes(event.type)),
+            rerolls: rerolls.length,
+            results: fights.filter((fight) => fight.day === day).map((fight) => fight.result),
+            spent  : todays.reduce((sum, event) => sum + Math.max(-event.gold, 0), 0),
         };
     });
 };

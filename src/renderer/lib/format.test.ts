@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {RunEvent, RunEventType} from '../../shared/live';
 
-import {describeCounter, describeEvent, otherCounters} from './format';
+import {describeCounter, describeEvent, describeHealth, otherCounters} from './format';
 
 const encounter = (name: null | string, picked: null | string): RunEvent => ({
     day    : 3,
@@ -57,6 +57,18 @@ const about = (type: RunEventType, overrides: Partial<RunEvent> = {}): RunEvent 
     t      : 0,
     type,
     ...overrides,
+});
+
+describe('describeHealth', () => {
+    it('says the total and what each part came from', () => {
+        expect(describeHealth([{amount: 879, from: 'level 4', inFight: false}, {amount: 150, from: null, inFight: true}]))
+            .toBe('+1,029 max health: level 4 +879, in the fight +150');
+        expect(describeHealth([{amount: 15_000, from: 'Holy Water', inFight: false}])).toBe('+15,000 max health: Holy Water +15,000');
+    });
+
+    it('says only the total when nothing is known about where it came from', () => {
+        expect(describeHealth([{amount: 40, from: null, inFight: false}])).toBe('+40 max health');
+    });
 });
 
 describe('describeEvent', () => {

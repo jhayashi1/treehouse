@@ -79,3 +79,8 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 ## 17. A row's figures run under the item's name across the whole row
 - **Context**: The figures under an item's name (counters and gains) shared the name's column and were cut off mid-number once gains were added: "+120" read as "+12".
 - **Decision**: In the Live damage panel the Triggers and Damage numbers sit on the name's line and the figures run under it across the row. One that still does not fit wraps out of sight whole.
+
+## 18. Max health gained is recorded as it rises, with what raised it
+- **Context**: Max health grows through a run from levels, potions such as Holy Water, and items that add to it in fights. Only the run's final figure was kept.
+- **Decision**: `reduce.ts` emits a `health` event whenever `maxHp` rises outside a fight, carrying the amount (`RunEvent.health`) and, as its name, the level or potion seen within `HEALTH_CAUSE_MS` before it. A rise with no cause in sight is recorded under no name; a fall is not recorded. What items add during a fight is not an event: it is already in their `maxhpLog` counters, and `dayRows` adds those in as the day's fight share.
+- **Consequence**: The Live day cards show the day's total beside the game's heart, with the parts in its tooltip; the run page lists each gain with the day's other changes. Runs recorded before this have no health events.

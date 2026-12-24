@@ -15,7 +15,7 @@ import {Switch} from '@/components/ui/switch';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {storyOfEvent} from '@/lib/encounters';
 import {keepFilters} from '@/lib/filters';
-import {describeEvent, formatFull, plural, stars} from '@/lib/format';
+import {describeEvent, describeHealth, formatFull, formatNumber, plural, stars} from '@/lib/format';
 import {useIcons, useRun} from '@/lib/queries';
 import {dayRows} from '@/lib/run-detail';
 import {describeDayFight, joinEvents, livesLost} from '@/lib/stage';
@@ -213,6 +213,16 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
                         {level.replace('level', 'Level')}
                     </Figure>
                 )}
+                {row.health.length > 0 && (
+                    <Figure says={describeHealth(row.health)}>
+                        <StatIcon
+                            bare
+                            className='size-3.5'
+                            stat='maxhp'
+                        />
+                        {`+${formatNumber(row.health.reduce((sum, gain) => sum + gain.amount, 0))}`}
+                    </Figure>
+                )}
                 {row.rerolls > 0 && (
                     <Figure says={`${plural(row.rerolls, 'reroll')} ${when}${free}`}>
                         <StatIcon
@@ -254,7 +264,7 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
 };
 
 const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps): JSX.Element => {
-    const things = [...row.bought, ...row.other.filter((event) => event.type !== 'level' && event.type !== 'lose')].toSorted((a, b) => a.t - b.t);
+    const things = [...row.bought, ...row.other.filter((event) => !['health', 'level', 'lose'].includes(event.type))].toSorted((a, b) => a.t - b.t);
     const most = rows * (today ? ACROSS_TODAY : ACROSS_PAST);
     const shown = things.length > most ? things.slice(1 - most) : things;
     return (
@@ -321,7 +331,7 @@ export const Days = ({day, live, runId}: DaysProps): JSX.Element => {
     const fights = detail?.fights ?? [];
     const rows = dayRows(joinEvents(detail?.events ?? [], live), fights);
     const lost = livesLost(detail?.gold ?? []);
-    const today = rows.find((row) => row.day === day) ?? {bought: [], day: day ?? 1, freeRerolls: 0, gained: 0, other: [], rerolls: 0, results: [], spent: 0};
+    const today = rows.find((row) => row.day === day) ?? {bought: [], day: day ?? 1, freeRerolls: 0, gained: 0, health: [], other: [], rerolls: 0, results: [], spent: 0};
     // Laid out from the right with today first, so the strip starts out showing the latest
     // days and is scrolled back to reach the first ones. Its height leaves room for the
     // scrollbar a long run brings, so that nothing moves when it appears. The cards take

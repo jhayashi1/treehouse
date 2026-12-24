@@ -53,6 +53,26 @@ describe('dayRows', () => {
         expect(row.bought).toEqual([]);
     });
 
+    it('adds up the max health gained in a day, by what gave it, with the fight\'s share last', () => {
+        const [row] = dayRows(
+            [
+                {...event(4, 'health', 0), health: 879, name: 'level 4'},
+                {...event(4, 'health', 0, 'holyWater'), health: 15_000, name: 'Holy Water'},
+                {...event(4, 'health', 0), health: 40},
+            ],
+            [fight(4, 'win', [fightItem('bloodPact', {maxhpLog: 120}), fightItem('bloodPact', {maxhpLog: 30}), fightItem('wildfire', {maxhpLog: 999}, {team: 2})])]
+        );
+
+        expect(row.health).toEqual([
+            {amount: 879, from: 'level 4', inFight: false},
+            {amount: 15_000, from: 'Holy Water', inFight: false},
+            {amount: 40, from: null, inFight: false},
+            {amount: 150, from: null, inFight: true},
+        ]);
+        // They are listed with the day's other changes on the run's page.
+        expect(row.other.map((other) => other.type)).toEqual(['health', 'health', 'health']);
+    });
+
     it('summarises each day from its events and fights, leaving shop offers out', () => {
         const rows = dayRows(
             [

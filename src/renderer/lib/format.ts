@@ -138,6 +138,13 @@ export const describeGain = (gain: {from: number; kept?: boolean; stat: string; 
     return `${label} ${formatStat(gain.stat, gain.from)} to ${formatStat(gain.stat, gain.to)}, ${how ?? 'in this fight'}`;
 };
 
+// A day's max health gains in words, e.g. "+1,037 max health: level 4 +879, in the fight +158".
+export const describeHealth = (gains: {amount: number; from: null | string; inFight: boolean}[]): string => {
+    const total = gains.reduce((sum, gain) => sum + gain.amount, 0);
+    const parts = gains.map((gain) => `${gain.inFight ? 'in the fight' : gain.from ?? 'other'} +${formatFull(gain.amount)}`);
+    return `+${formatFull(total)} max health${gains.length > 1 || gains[0]?.from || gains[0]?.inFight ? `: ${parts.join(', ')}` : ''}`;
+};
+
 // Green from 60%, amber from 40%, red below.
 export const winRateColor = (rate: number): string => {
     if (rate >= 60) {
@@ -193,6 +200,8 @@ export const describeEvent = (event: RunEvent): EventText => {
             return about('Gained');
         case 'gold':
             return words(event.gold > 0 ? 'Gold gained' : 'Gold spent');
+        case 'health':
+            return words(`+${formatFull(event.health ?? 0)} max health${event.name === null ? '' : ` from ${event.name}`}`);
         case 'income':
             return words('Income');
         case 'level':

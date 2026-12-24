@@ -119,6 +119,8 @@ interface ActiveRun {
     frozen      : number[];
     goldGained  : number;
     goldSpent   : number;
+    // The level or potion that max health gained just now is put down to.
+    healthCause : HealthCause | null;
     last        : InRun;
     // The encounter characters seen since the last encounter was recorded.
     met         : EncounterCharacter[];
@@ -129,6 +131,12 @@ interface ActiveRun {
     // The player's items as last read outside a fight, which is how they go into the next.
     rested      : LiveItem[];
     signature   : string;
+}
+
+interface HealthCause {
+    at  : number;
+    item: null | string;
+    name: string;
 }
 
 // A sample taken during a run, with the values a run cannot do without.
@@ -157,6 +165,8 @@ const RESULT_WAIT_MS = 5000;
 const SWAP_SIZE = 3;
 // How long the game has to be out of a run before the run counts as left.
 const LEFT_RUN_MS = 3000;
+// Max health can move a reading after the level or the potion that raised it shows.
+const HEALTH_CAUSE_MS = 2000;
 // A ranked run takes this much rating as it starts and gives it back with the run's result.
 // A rating read once the run is under way is that much below what the player came in with.
 const RANKED_STAKE = 100;
@@ -408,11 +418,22 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         type: RunEventType,
         subject: null | {item: null | string; name: string; stars?: number},
         gold: number,
-        options: EncounterChoice[] = []
+        options: EncounterChoice[] = [],
+        health?: number
     ): void => {
         actions.push({
-            event: {day: sample.day, gold, item: subject?.item ?? null, name: subject?.name ?? null, options, stars: subject?.stars ?? 0, t: sample.t, type},
-            kind : 'event',
+            event: {
+                day  : sample.day,
+                gold,
+                ...health === undefined ? {} : {health},
+                item : subject?.item ?? null,
+                name : subject?.name ?? null,
+                options,
+                stars: subject?.stars ?? 0,
+                t    : sample.t,
+                type,
+            },
+            kind: 'event',
         });
     };
 
@@ -451,8 +472,10 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     }
 
     // Experience is bought with gold; reaching the next level is what shows.
+    let healthCause = run.healthCause;
     if (sample.level !== null && previous.level !== null && sample.level > previous.level) {
         emit('level', {item: null, name: `level ${String(sample.level)}`}, spend());
+        healthCause = {at: sample.t, item: null, name: `level ${String(sample.level)}`};
     }
 
     // Potions held in inventory disappear when used. Ignore combat transitions and covered
@@ -461,7 +484,15 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         const currentPotionIds = new Set(sample.potions.map((potion) => potion.id));
         for (const potion of previous.potions.filter((before) => !currentPotionIds.has(before.id))) {
             emit('use', potion, 0);
+            healthCause = {at: sample.t, item: potion.item, name: potion.name};
         }
+    }
+
+    // Max health gained outside a fight, put down to the level or potion just seen. What
+    // items add during a fight is in their own counters, and is left to those.
+    const healthGained = inCombat || run.fight || sample.maxHp === null || previous.maxHp === null ? 0 : sample.maxHp - previous.maxHp;
+    if (healthGained > 0) {
+        emit('health', healthCause && sample.t - healthCause.at <= HEALTH_CAUSE_MS ? healthCause : null, 0, [], healthGained);
     }
 
     const previousOwned = owned(previous);
@@ -585,6 +616,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         frozen       : [...run.frozen, ...newlyFrozen.map((offer) => offer.id)],
         goldGained   : run.goldGained + Math.max(goldDelta, 0),
         goldSpent    : run.goldSpent + Math.max(-goldDelta, 0),
+        healthCause,
         last         : sample,
         met          : newSkills.length > 0 ? [] : met,
         offered      : [...run.offered, ...newOffers.map((offer) => offer.id)],
@@ -611,6 +643,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
         frozen       : [],
         goldGained   : 0,
         goldSpent    : 0,
+        healthCause  : null,
         last         : sample,
         met          : sample.encounter.characters,
         offered      : sample.offers.map((offer) => offer.id),

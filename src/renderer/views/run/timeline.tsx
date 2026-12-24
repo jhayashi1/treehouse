@@ -303,13 +303,28 @@ const Decisions = ({row}: Pick<DayProps, 'row'>): JSX.Element => {
                             key={`${String(event.t)}:${event.type}:${event.item ?? ''}`}
                         >
                             <span className='flex min-w-0 items-center gap-2'>
-                                {event.item !== null && (
-                                    <ItemIcon
-                                        className='size-5'
-                                        item={event.item}
-                                    />
-                                )}
-                                {label}
+                                {event.type === 'health'
+                                    ? (
+                                        <>
+                                            <StatIcon
+                                                className='size-5'
+                                                stat='maxhp'
+                                            />
+                                            <span className='tabular-nums'>{`+${formatFull(event.health ?? 0)}`}</span>
+                                            {event.name !== null && <span className='truncate text-muted-foreground'>{event.name}</span>}
+                                        </>
+                                    )
+                                    : (
+                                        <>
+                                            {event.item !== null && (
+                                                <ItemIcon
+                                                    className='size-5'
+                                                    item={event.item}
+                                                />
+                                            )}
+                                            {label}
+                                        </>
+                                    )}
                             </span>
                             {amount && <Gold className='text-xs text-muted-foreground'>{amount}</Gold>}
                         </li>

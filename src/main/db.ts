@@ -524,7 +524,7 @@ export const openDatabase = (file: string): Database => {
 
     const addEvent = (runId: number, event: RunEvent): void => {
         db.prepare('INSERT INTO events (run_id, t, day, type, item, payload) VALUES (?, ?, ?, ?, ?, ?)')
-            .run(runId, event.t, event.day, event.type, event.item, JSON.stringify({gold: event.gold, name: event.name, options: event.options, stars: event.stars}));
+            .run(runId, event.t, event.day, event.type, event.item, JSON.stringify({gold: event.gold, health: event.health, name: event.name, options: event.options, stars: event.stars}));
     };
 
     const addFight = (runId: number, fight: FightRecord): void => {
@@ -591,10 +591,11 @@ export const openDatabase = (file: string): Database => {
             .all(runId) as unknown as EventRow[];
         return rows.map((row) => {
             // Rows written before encounters were recorded have no options.
-            const payload = JSON.parse(row.payload) as {gold: number; name?: null | string; options?: EncounterChoice[]; stars: number};
+            const payload = JSON.parse(row.payload) as {gold: number; health?: number; name?: null | string; options?: EncounterChoice[]; stars: number};
             return {
                 day    : row.day,
                 gold   : payload.gold,
+                ...payload.health === undefined ? {} : {health: payload.health},
                 item   : row.item,
                 name   : payload.name ?? null,
                 options: payload.options ?? [],

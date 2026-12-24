@@ -152,6 +152,8 @@ export interface RunEvent {
     day  : number;
     // Gold change tied to this event: negative when spent, positive when received.
     gold : number;
+    // For a health event, the max health gained. Its name says what from, when that is known.
+    health?: number;
     item : null | string;
     name : null | string;
     // For an encounter, the skills that were offered. Empty for every other event.
@@ -167,7 +169,8 @@ export interface RunEvent {
 // encounter: a character was chosen and their two skills were offered; name is the character.
 // freeze: an item on the shelf was frozen, to be offered again the next day.
 // use: a potion or consumable was used from the player's inventory.
-export type RunEventType = 'buy' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade' | 'use';
+// health: max health went up outside a fight, as from a level or a potion.
+export type RunEventType = 'buy' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'health' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade' | 'use';
 
 // One reading of the game's state. Every field comes from an allowlisted variable.
 export interface Sample {

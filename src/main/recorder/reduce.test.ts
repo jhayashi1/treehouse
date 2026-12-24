@@ -173,9 +173,50 @@ describe('shop', () => {
             {gold: 3, level: 2, maxHp: 658, offers: shop},
         ]);
 
-        expect(events(actions)).toEqual(['level::-52']);
+        expect(events(actions)).toEqual(['level::-52', 'health::0']);
         expect(actions.find((action) => action.kind === 'event' && action.event.type === 'level'))
             .toMatchObject({event: {name: 'level 2'}});
+    });
+
+    const healthEvents = (actions: Action[]): RunEvent[] => actions.flatMap((action) => (action.kind === 'event' && action.event.type === 'health' ? [action.event] : []));
+
+    it('puts max health gained down to the level that raised it, even a reading late', () => {
+        const together = play([{level: 1, offers: shop}, {level: 2, maxHp: 658, offers: shop}]);
+        const late = play([{level: 1, offers: shop}, {level: 2, offers: shop}, {level: 2, maxHp: 658, offers: shop}]);
+
+        expect(healthEvents(together)).toMatchObject([{health: 158, item: null, name: 'level 2'}]);
+        expect(healthEvents(late)).toMatchObject([{health: 158, name: 'level 2'}]);
+    });
+
+    it('puts max health gained down to the potion that was just used', () => {
+        const water = {id: 502, item: 'holyWater', name: 'Holy Water', price: 30, rarity: 'Rare'};
+        const actions = play([
+            {items: [staff], potions: [water]},
+            {items: [staff], maxHp: 15_500, potions: []},
+        ]);
+
+        expect(healthEvents(actions)).toMatchObject([{health: 15_000, item: 'holyWater', name: 'Holy Water'}]);
+    });
+
+    it('records max health gained with no cause in sight under no name, and never a loss', () => {
+        const actions = play([
+            {offers: shop},
+            {maxHp: 540, offers: shop},
+            {maxHp: 520, offers: shop},
+        ]);
+
+        expect(healthEvents(actions)).toMatchObject([{health: 40, item: null, name: null}]);
+    });
+
+    it('leaves max health that moves during a fight to the items\' own counters', () => {
+        const fightReading = (t: number, maxHp: number): Partial<Sample> => ({enemy: {hp: 400, maxHp: 600}, maxHp, phase: 'combat', player: {hp: 300, maxHp}, t});
+        const actions = play([
+            {items: [staff], offers: shop},
+            {...fightReading(1000, 500), items: [staff]},
+            {...fightReading(5000, 620), items: [staff]},
+        ]);
+
+        expect(healthEvents(actions)).toEqual([]);
     });
 
     it('records a potion, which is used on the spot and never joins the tower', () => {

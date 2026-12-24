@@ -198,6 +198,17 @@ describe('recorder', () => {
         expect(db.getRun(id ?? 0)?.run).toMatchObject({complete: 1, conceded: 1, lives: 9, rating_after: 6440, rating_before: 6565, trophies: 0});
     });
 
+    it('stores max health gained with its amount and what it came from', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        recorder.push({...base, items: [staff], level: 1, maxHp: 500, t: 0}, null);
+        recorder.push({...base, gold: 3, items: [staff], level: 2, maxHp: 658, t: 500}, null);
+
+        expect(db.runEvents(recorder.runId() ?? 0).filter((event) => event.type === 'health')).toMatchObject([{health: 158, name: 'level 2'}]);
+        // An event that is not about health carries no health figure.
+        expect(db.runEvents(recorder.runId() ?? 0).find((event) => event.type === 'level')).not.toHaveProperty('health');
+    });
+
     it('carries a run on when the app is restarted in the middle of it', () => {
         const db = openDatabase(':memory:');
         const first = createRecorder(db, new Map());
