@@ -318,18 +318,23 @@ const snapshotOf = (sample: InRun): RunSnapshot => ({
 
 // An item's stats before the fight are the ones it rested at, so that what it gains as
 // combat starts counts. One not seen until the fight has only its first reading in it.
-const toFightItem = ({counters, id, item, lasting, name, slot, stars, stats, team}: LiveItem, rested: LiveItem[]): FightItem => ({
-    before: rested.find((earlier) => earlier.id === id)?.stats ?? stats,
-    counters,
-    id,
-    item,
-    lasting,
-    name,
-    slot,
-    stars,
-    stats,
-    team,
-});
+const toFightItem = ({counters, id, item, lasting, name, slot, stars, stats, team}: LiveItem, rested: LiveItem[]): FightItem => {
+    const earlier = rested.find((candidate) => candidate.id === id);
+    const beforeLasting = team === 1 ? earlier?.lasting ?? lasting : undefined;
+    return {
+        before: earlier?.stats ?? stats,
+        ...beforeLasting ? {beforeLasting} : {},
+        counters,
+        id,
+        item,
+        lasting,
+        name,
+        slot,
+        stars,
+        stats,
+        team,
+    };
+};
 
 // Counters only grow during a fight and reset shortly after it, so the highest value seen wins.
 const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean, rested: LiveItem[] = []): FightItem[] => {

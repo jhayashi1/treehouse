@@ -25,7 +25,9 @@ import {Panel} from './scenery';
 
 interface DamagePanelProps {
     // Each item's stats before this fight began, by instance id.
-    before : ReadonlyMap<number, Record<string, number>>;
+    before        : ReadonlyMap<number, Record<string, number>>;
+    // Each player item's lasting stats before this fight began, by instance id.
+    beforeLasting?: ReadonlyMap<number, Record<string, number>>;
     // Status damage (burn, poison, bleed, shock) dealt by this side.
     dots?  : DotDamage;
     // What fatigue has dealt to each side, which is in neither side's total.
@@ -53,10 +55,11 @@ interface HealthProps {
 }
 
 interface ItemRowProps {
-    before: ReadonlyMap<number, Record<string, number>>;
-    item  : LiveItem;
-    most  : number;
-    tower : LiveItem[];
+    before        : ReadonlyMap<number, Record<string, number>>;
+    beforeLasting?: ReadonlyMap<number, Record<string, number>>;
+    item          : LiveItem;
+    most          : number;
+    tower         : LiveItem[];
 }
 
 const formatNetHealth = (value: number): string => {
@@ -136,10 +139,10 @@ export const Health = ({average, bar, beside, name, netHealth = null, pace, thei
     );
 };
 
-const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
+const ItemRow = ({before, beforeLasting, item, most, tower}: ItemRowProps): JSX.Element => {
     const damage = item.counters.damageLog ?? 0;
-    const own = gainsInFight(before.get(item.id) ?? item.stats, item);
-    const given = gainsGiven(item, tower, before);
+    const own = gainsInFight(before.get(item.id) ?? item.stats, item, beforeLasting?.get(item.id));
+    const given = gainsGiven(item, tower, before, beforeLasting);
     const segments = barSegments(item.counters);
     const bar = (
         <span className='absolute right-0 bottom-0.5 left-10.5 flex h-1.5 overflow-hidden rounded-full bg-well'>
@@ -242,7 +245,7 @@ const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
 ];
 
 // What each item in one tower has done so far, beside that tower.
-export const DamagePanel = ({before, dots, fatigue, items, slots = [], title, total}: DamagePanelProps): JSX.Element => {
+export const DamagePanel = ({before, beforeLasting, dots, fatigue, items, slots = [], title, total}: DamagePanelProps): JSX.Element => {
     const [sort, setSort] = useState<Sort>({descending: true, key: 'damageLog'});
     const onSort = (key: string): void => {
         // Names read best from the top; a counter is asked for its largest first.
@@ -360,6 +363,7 @@ export const DamagePanel = ({before, dots, fatigue, items, slots = [], title, to
                     {sortLiveItems(items, sort).map((item) => (
                         <ItemRow
                             before={before}
+                            beforeLasting={beforeLasting}
                             item={item}
                             key={item.id}
                             most={most}

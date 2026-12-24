@@ -69,12 +69,28 @@ export const gainsBetween = (from: Stats, to: Stats): Gain[] => ITEM_STATS
 // What a fight has changed on an item since the stats it had before, told apart: what it
 // keeps, such as Nightfall's damage, and what it has only for the fight, such as the
 // damage a Warhorn hands out. Charges count down as an item fires, which is no gain.
-export const gainsInFight = (before: Stats, after: {lasting?: Stats; stats: Stats}): Gain[] => {
+// When beforeLasting is known, a pre-fight temporary bonus (such as a Shield Slot's +25
+// in shieldTemp) is subtracted from the permanent delta instead of appearing as a fake
+// permanent loss cancelled by a temporary gain.
+export const gainsInFight = (before: Stats, after: {lasting?: Stats; stats: Stats}, beforeLasting?: Stats): Gain[] => {
     const {lasting, stats} = after;
     if (!lasting) {
         return gainsBetween(before, stats);
     }
     return ITEM_STATS.filter((stat) => stat in before && stat in stats && stat in lasting).flatMap((stat): Gain[] => {
+        if (beforeLasting && stat in beforeLasting) {
+            const keptDelta = lasting[stat] - beforeLasting[stat];
+            const split = before[stat] + keptDelta;
+            const kept = {from: before[stat], kept: true, stat, to: split};
+            const forNow = {from: split, kept: false, stat, to: stats[stat]};
+            return [kept, ...stat === 'charges' ? [] : [forNow]].filter((gain) => Math.abs(gain.to - gain.from) >= NOTICEABLE);
+        }
+        // Without beforeLasting (older records or opponent items), an exact cancellation
+        // (such as -25 permanent and +25 temporary on a Shield Slot) is a pre-fight temp
+        // bonus rather than a real change.
+        if (stat !== 'charges' && Math.abs(stats[stat] - before[stat]) < NOTICEABLE) {
+            return [];
+        }
         const kept = {from: before[stat], kept: true, stat, to: lasting[stat]};
         const forNow = {from: lasting[stat], kept: false, stat, to: stats[stat]};
         return [kept, ...stat === 'charges' ? [] : [forNow]].filter((gain) => Math.abs(gain.to - gain.from) >= NOTICEABLE);
@@ -97,7 +113,12 @@ export const neighbourSlot = (slot: number, where: Neighbour): null | number => 
 };
 
 // What has changed, since the given earlier stats, on the neighbours an item acts on.
-export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyMap<number, Stats>): NeighbourGain[] => {
+export const gainsGiven = (
+    item: LiveItem,
+    tower: LiveItem[],
+    earlier: ReadonlyMap<number, Stats>,
+    earlierLasting?: ReadonlyMap<number, Stats>
+): NeighbourGain[] => {
     const allowed = GIVEN_STATS[item.item];
     if (!allowed) {
         return [];
@@ -106,7 +127,7 @@ export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyM
         const slot = neighbourSlot(item.slot, where);
         const neighbour = tower.find((other) => other.team === item.team && other.slot === slot);
         const gains = neighbour
-            ? gainsInFight(earlier.get(neighbour.id) ?? neighbour.stats, neighbour)
+            ? gainsInFight(earlier.get(neighbour.id) ?? neighbour.stats, neighbour, earlierLasting?.get(neighbour.id))
                 .filter((gain) => allowed.includes(gain.stat))
             : [];
         return neighbour && gains.length > 0 ? [{gains, neighbour, where}] : [];
@@ -118,3 +139,13 @@ export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyM
 // never seen before it, and take theirs from the game's record of the opponent.
 export const statsBefore = (known: ReadonlyMap<number, Stats>, items: LiveItem[], fighting: boolean, opponent?: null | Opponent): ReadonlyMap<number, Stats> => new Map(items
     .map((item): [number, Stats] => [item.id, statsBeforeCombat(fighting ? known.get(item.id) ?? item.stats : item.stats, item, opponent)]));
+
+// Each player item's lasting stats as they stood before the fight under way. Opponent items
+// are omitted because the opponent record only carries pre-combat effective totals.
+export const lastingBefore = (known: ReadonlyMap<number, Stats>, items: LiveItem[], fighting: boolean): ReadonlyMap<number, Stats> => new Map(items
+    .flatMap((item): [number, Stats][] => {
+        if (item.team !== 1 || !item.lasting) {
+            return [];
+        }
+        return [[item.id, fighting ? known.get(item.id) ?? item.lasting : item.lasting]];
+    }));

@@ -59,7 +59,7 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - **Stats (`ITEM_STATS`)**: `damage`, `crit`, `shield`, `heal`, `poison`, `burn`, `bleed`, `shock`, `multicast`, `cooldown`, `charges`, `lifesteal`, `haste`, `slow`
   - `<stat>`: permanent value
   - `<stat>Orig`: printed base value
-  - `<stat>Temp`: in-fight temporary bonus (`0` outside combat) for additive stats. Two exceptions hold the live value itself rather than a delta:
+  - `<stat>Temp`: in-fight temporary bonus for additive stats. **Outside combat, `<stat>Temp` is not always `0`**: special slots and some passive effects apply their bonus into `<stat>Temp` in the shop too (verified on Shield Slot putting `+25` in `shieldTemp`, Melee Slot putting its bonus in `damageTemp`, Magic Slot lowering `cooldownTemp`, and `stake` / `bloodPact` / `crimsonAmulet` / `handOfBlood` putting `+1` in `lifestealTemp`). Two exceptions hold the live value itself rather than a delta:
     - `cooldownTemp`: current cooldown (`=== cooldown` outside combat, divided by `speedup` while `incombat === 1`).
     - `chargesTemp`: current remaining charges (`=== charges` outside combat, counting down toward `0` as the item fires in combat).
 - **Combat-log counters (`ITEM_COUNTERS`)**:

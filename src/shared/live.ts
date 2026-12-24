@@ -44,8 +44,11 @@ export interface EncounterSkill {
 export interface FightItem {
     // The item's stats before the fight, so that what it gains as combat starts counts.
     // Empty for fights recorded before these were kept.
-    before  : Record<string, number>;
-    counters: Record<string, number>;
+    before        : Record<string, number>;
+    // The lasting part of before, for player items. Missing for opponent items and fights
+    // recorded before it was kept.
+    beforeLasting?: Record<string, number>;
+    counters      : Record<string, number>;
     id      : number;
     item    : string;
     // The part of stats that outlasts the fight, as the fight ended. Missing for fights

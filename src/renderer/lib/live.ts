@@ -4,7 +4,7 @@ import type {DotDamage, Sample} from '../../shared/live';
 import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
-import {statsBefore} from './gains';
+import {lastingBefore, statsBefore} from './gains';
 import {damageDealt, damagePace, fightDots, fightFatigue, healthPace, isOak, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
@@ -13,7 +13,9 @@ export interface LiveView extends LiveState {
     // The damage each side has dealt a second over the whole of the fight on screen.
     average   : DamagePace | null;
     // Each item's stats before the fight under way, by instance id.
-    before    : ReadonlyMap<number, Record<string, number>>;
+    before       : ReadonlyMap<number, Record<string, number>>;
+    // Each player item's lasting stats before the fight under way, by instance id.
+    beforeLasting: ReadonlyMap<number, Record<string, number>>;
     // Net health change each second for each side over the last few seconds of combat.
     healthPace: DamagePace | null;
     // The game has the run covered, so the items shown are the ones last seen.
@@ -33,6 +35,7 @@ const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
 let state: LiveView | null = null;
 let readings: Sample[] = [];
 let before: ReadonlyMap<number, Record<string, number>> = new Map();
+let beforeLasting: ReadonlyMap<number, Record<string, number>> = new Map();
 let fatigue = 0;
 // The fight's own clock, which runs with the game's speed, and the averages it gives.
 let fightMs = 0;
@@ -98,7 +101,9 @@ const publish = (next: LiveState): void => {
         const fighting = sample.phase === 'combat' || sample.items.some((item) => item.team !== 1);
         // What an item gains as combat starts is counted from the stats it had before. Only
         // a rematch with the Oak, which has no shop before it, starts from its first reading.
-        before = statsBefore(startingCombat && againstOak ? new Map() : before, sample.items, fighting, sample.opponent);
+        const fresh = startingCombat && againstOak;
+        before = statsBefore(fresh ? new Map() : before, sample.items, fighting, sample.opponent);
+        beforeLasting = lastingBefore(fresh ? new Map() : beforeLasting, sample.items, fighting);
     }
     // The average holds once the fight is over, for as long as the fight stays on screen.
     if (sample?.phase === 'combat') {
@@ -121,6 +126,7 @@ const publish = (next: LiveState): void => {
         ...next,
         average,
         before,
+        beforeLasting,
         healthPace: healthPace(readings),
         outOfSight,
         pace      : damagePace(readings),

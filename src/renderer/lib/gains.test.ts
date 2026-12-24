@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {LiveItem, Opponent} from '../../shared/live';
 
-import {gainsBetween, gainsByStat, gainsGiven, gainsInFight, neighbourSlot, statsBefore} from './gains';
+import {gainsBetween, gainsByStat, gainsGiven, gainsInFight, lastingBefore, neighbourSlot, statsBefore} from './gains';
 
 const item = (id: number, slot: number, stats: Record<string, number>, overrides: Partial<LiveItem> = {}): LiveItem => ({
     base    : {},
@@ -48,6 +48,26 @@ describe('gainsInFight', () => {
 
     it('cannot tell the two apart in a record without lasting values', () => {
         expect(gainsInFight({damage: 40}, {stats: {damage: 185}})).toEqual([{from: 40, stat: 'damage', to: 185}]);
+    });
+
+    it('subtracts pre-fight temporary bonuses using beforeLasting', () => {
+        // Shield Slot puts +25 in shieldTemp outside combat: lasting stays 0, stats stays 25.
+        expect(gainsInFight({shield: 25}, {lasting: {shield: 0}, stats: {shield: 25}}, {shield: 0})).toEqual([]);
+        // Melee Slot adds +91 in damageTemp while Bone Club permanently gains +54 (364 -> 418).
+        expect(gainsInFight({damage: 455}, {lasting: {damage: 418}, stats: {damage: 509}}, {damage: 364}))
+            .toEqual([{from: 455, kept: true, stat: 'damage', to: 509}]);
+        // Both permanent (+54) and extra temporary (+29) changes are reported cleanly.
+        expect(gainsInFight({damage: 455}, {lasting: {damage: 418}, stats: {damage: 538}}, {damage: 364})).toEqual([
+            {from: 455, kept: true, stat: 'damage', to: 509},
+            {from: 509, kept: false, stat: 'damage', to: 538},
+        ]);
+    });
+
+    it('suppresses exact permanent/temporary cancellations when beforeLasting is missing', () => {
+        // Legacy Shield Slot record: before=25, lasting=0, stats=25.
+        expect(gainsInFight({shield: 25}, {lasting: {shield: 0}, stats: {shield: 25}})).toEqual([]);
+        // Legacy Magic Slot record: before=2.25, lasting=3, stats=2.25.
+        expect(gainsInFight({cooldown: 2.25}, {lasting: {cooldown: 3}, stats: {cooldown: 2.25}})).toEqual([]);
     });
 });
 
@@ -155,5 +175,18 @@ describe('statsBefore', () => {
         expect(first.get(1)).toEqual({crit: 10});
         // The record goes a moment before the tower does; what it said stands.
         expect(statsBefore(first, [{...theirs, stats: {crit: 90, haste: 0}}], true, null).get(2)).toEqual({crit: 60, haste: 0});
+    });
+});
+
+describe('lastingBefore', () => {
+    it('follows player items outside a fight, holds them through one, and omits opponent items', () => {
+        const mine = item(1, 1, {shield: 25}, {lasting: {shield: 0}});
+        const theirs = item(2, 7, {shield: 25}, {lasting: {shield: 0}, team: 2});
+        const shop = lastingBefore(new Map(), [mine], false);
+        const fight = lastingBefore(shop, [{...mine, lasting: {shield: 10}, stats: {shield: 35}}, theirs], true);
+
+        expect(fight.get(1)).toEqual({shield: 0});
+        expect(fight.has(2)).toBe(false);
+        expect(lastingBefore(fight, [{...mine, lasting: {shield: 10}, stats: {shield: 35}}], false).get(1)).toEqual({shield: 10});
     });
 });

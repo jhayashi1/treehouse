@@ -780,7 +780,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters, stats) VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
         for (const item of fight.items) {
-            insertFightItem.run(inserted.lastInsertRowid, item.team, item.slot, item.item, item.stars, JSON.stringify(item.counters), JSON.stringify({before: item.before, lasting: item.lasting, stats: item.stats}));
+            insertFightItem.run(inserted.lastInsertRowid, item.team, item.slot, item.item, item.stars, JSON.stringify(item.counters), JSON.stringify({before: item.before, beforeLasting: item.beforeLasting, lasting: item.lasting, stats: item.stats}));
         }
     };
 

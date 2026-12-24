@@ -37,11 +37,12 @@ describe('fight items', () => {
     it('keeps what an item held on to apart from what it had for the fight', () => {
         const db = openDatabase(':memory:');
         const runId = db.startRun({day: 1, mode: 'casual', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);
-        db.addFight(runId, fight([item({lasting: {damage: 65}}), item({id: 2, item: 'boneClub', name: 'Bone Club'})]));
+        db.addFight(runId, fight([item({beforeLasting: {damage: 40}, lasting: {damage: 65}}), item({id: 2, item: 'boneClub', name: 'Bone Club'})]));
 
         const [stored] = db.runFights(runId);
-        expect(stored.items[0]).toMatchObject({before: {damage: 40}, lasting: {damage: 65}, stats: {damage: 185}});
+        expect(stored.items[0]).toMatchObject({before: {damage: 40}, beforeLasting: {damage: 40}, lasting: {damage: 65}, stats: {damage: 185}});
         // A fight recorded before lasting values were kept has none to give back.
+        expect(stored.items[1].beforeLasting).toBeUndefined();
         expect(stored.items[1].lasting).toBeUndefined();
         db.close();
     });

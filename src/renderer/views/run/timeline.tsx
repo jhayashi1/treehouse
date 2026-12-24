@@ -230,10 +230,10 @@ const Side = ({color, dots, fatigue, items, marked, onMark, owner}: SideProps): 
                                             className='empty:hidden'
                                             counters={item.counters}
                                         />
-                                        {gainsInFight(item.before, item).length > 0 && (
+                                        {gainsInFight(item.before, item, item.beforeLasting).length > 0 && (
                                             <GainChips
                                                 given={[]}
-                                                own={gainsInFight(item.before, item)}
+                                                own={gainsInFight(item.before, item, item.beforeLasting)}
                                             />
                                         )}
                                     </span>

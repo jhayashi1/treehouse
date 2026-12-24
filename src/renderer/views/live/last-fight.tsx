@@ -294,7 +294,7 @@ const HealthMeter = ({hp, maxHp, name, theirs = false}: HealthMeterProps): JSX.E
 const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
     const damage = item.counters.damageLog ?? 0;
     const triggers = item.counters.triggersLog ?? 0;
-    const own = gainsInFight(item.before, item);
+    const own = gainsInFight(item.before, item, item.beforeLasting);
     const hasChips = otherCounters(item.counters).length > 0 || own.length > 0;
     const segments = barSegments(item.counters);
     const bar = (
