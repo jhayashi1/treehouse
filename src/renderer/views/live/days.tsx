@@ -306,11 +306,16 @@ const DayCard = ({combat = null, fights, lost, measure, row, rows, runId, today}
                     {/* The whole card is the link. */}
                     <Link
                         aria-label={`Day ${String(row.day)}, open it in the run`}
-                        className='text-base leading-5 font-semibold whitespace-nowrap tabular-nums outline-none after:absolute after:inset-0'
+                        className='inline-flex items-center gap-1.5 text-base leading-5 font-semibold whitespace-nowrap tabular-nums outline-none after:absolute after:inset-0'
                         params={{runId: String(runId)}}
                         search={(address) => ({...keepFilters(address), day: row.day})}
                         to='/runs/$runId'
                     >
+                        <StatIcon
+                            bare
+                            className='size-4'
+                            stat='day'
+                        />
                         {today ? `Today, day ${String(row.day)}` : `Day ${String(row.day)}`}
                     </Link>
                     <Outcome
@@ -394,7 +399,7 @@ export const Strip = ({children, enabled, packs, runId}: StripProps): JSX.Elemen
         className='flex min-h-49 flex-[0_1000_auto] flex-col px-4 py-2 @min-[72rem]:px-6'
     >
         <div className='mb-2 flex min-h-8 shrink-0 items-center gap-4'>
-            <h2 className='shrink-0 text-base font-semibold'>This run so far</h2>
+            <h2 className='sr-only'>This run so far</h2>
             <PackBadges packs={packs} />
             <div className='ml-auto flex shrink-0 items-center gap-3'>
                 <CaptureSwitch enabled={enabled} />
