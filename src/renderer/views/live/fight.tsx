@@ -11,6 +11,7 @@ import {SortButton, SortHeader} from '@/components/sort-header';
 import {CounterChips} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
 import {gainsBetween, gainsGiven} from '@/lib/gains';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
@@ -98,6 +99,20 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     const own = gainsBetween(before.get(item.id) ?? item.stats, item.stats);
     const given = gainsGiven(item, tower, before);
     const segments = barSegments(item.counters);
+    const bar = (
+        <span className='absolute right-0 bottom-0.5 left-10.5 flex h-1.5 overflow-hidden rounded-full bg-well'>
+            {segments.map((segment) => (
+                <span
+                    className='block h-full first:rounded-l-full last:rounded-r-full'
+                    key={segment.key}
+                    style={{
+                        backgroundColor: segment.color,
+                        width          : `${String(percent(segment.value, most))}%`,
+                    }}
+                />
+            ))}
+        </span>
+    );
     return (
         <TableRow className='relative h-13 border-0 hover:bg-foreground/4'>
             <TableCell className='pt-0.5 pr-1 pb-2.5 pl-0'>
@@ -138,19 +153,32 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
             </TableCell>
             <TableCell className={cn('pt-0.5 pr-0 pb-2.5 pl-0 text-right text-base tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
                 {formatFull(damage)}
-                <span className='absolute right-0 bottom-0.5 left-10.5 flex h-1.5 overflow-hidden rounded-full bg-well'>
-                    {segments.map((segment) => (
-                        <span
-                            className='block h-full first:rounded-l-full last:rounded-r-full'
-                            key={segment.key}
-                            style={{
-                                backgroundColor: segment.color,
-                                width          : `${String(percent(segment.value, most))}%`,
-                            }}
-                            title={`${segment.label}: ${formatFull(segment.value)}`}
-                        />
-                    ))}
-                </span>
+                {segments.length > 0
+                    ? (
+                        <Tooltip>
+                            <TooltipTrigger asChild>{bar}</TooltipTrigger>
+                            <TooltipContent>
+                                <ul className='flex flex-col gap-1 tabular-nums'>
+                                    {segments.map((segment) => (
+                                        <li
+                                            className='flex items-center justify-between gap-4'
+                                            key={segment.key}
+                                        >
+                                            <span className='flex items-center gap-1.5'>
+                                                <span
+                                                    className='size-2 shrink-0 rounded-full'
+                                                    style={{backgroundColor: segment.color}}
+                                                />
+                                                {segment.label}
+                                            </span>
+                                            <span className='font-semibold'>{formatFull(segment.value)}</span>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </TooltipContent>
+                        </Tooltip>
+                    )
+                    : bar}
             </TableCell>
         </TableRow>
     );

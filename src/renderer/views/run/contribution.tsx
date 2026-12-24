@@ -8,7 +8,8 @@ import {ItemIcon} from '@/components/item-icon';
 import {Section} from '@/components/section';
 import {Segmented} from '@/components/segmented';
 import {CounterChips} from '@/components/stat-figure';
-import {formatNumber, percent, plural, stars} from '@/lib/format';
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
+import {formatFull, formatNumber, percent, plural, stars} from '@/lib/format';
 import {itemTotals, rankItems} from '@/lib/run-detail';
 
 import type {FightRecord} from '../../../shared/live';
@@ -67,45 +68,78 @@ export const Contribution = ({fights}: ContributionProps): JSX.Element => {
                 ? <p className='text-sm text-muted-foreground'>None of the fights were recorded item by item.</p>
                 : (
                     <ol className='flex flex-col gap-1.5'>
-                        {ranked.map((total) => (
-                            <li
-                                className='grid grid-cols-[minmax(9rem,13rem)_minmax(5rem,1fr)_4rem_4rem_minmax(8rem,17rem)] items-center gap-x-4 rounded-lg px-3 py-1.5 text-sm well'
-                                key={total.item}
-                            >
-                                <span className='flex min-w-0 items-center gap-2 font-medium'>
-                                    <ItemIcon
-                                        className='size-7'
-                                        item={total.item}
-                                    />
-                                    <span className='truncate'>{total.name}</span>
-                                    {total.stars > 0 && <span className='shrink-0 text-gold'>{stars(total.stars)}</span>}
-                                </span>
+                        {ranked.map((total) => {
+                            const activeSegments = SEGMENTS[lens]
+                                .map((segment) => ({...segment, amount: total.counters[segment.key] ?? 0}))
+                                .filter((segment) => segment.amount > 0);
+                            const bar = (
                                 <span className='flex h-2 overflow-hidden rounded-full bg-secondary'>
-                                    {SEGMENTS[lens].map((segment) => {
-                                        const amount = total.counters[segment.key] ?? 0;
-                                        return amount > 0
-                                            ? (
-                                                <span
-                                                    className='block h-full first:rounded-l-full last:rounded-r-full'
-                                                    key={segment.key}
-                                                    style={{
-                                                        backgroundColor: segment.color,
-                                                        width          : `${String(percent(amount, most))}%`,
-                                                    }}
-                                                    title={`${segment.label}: ${formatNumber(amount)}`}
-                                                />
-                                            )
-                                            : null;
-                                    })}
+                                    {activeSegments.map((segment) => (
+                                        <span
+                                            className='block h-full first:rounded-l-full last:rounded-r-full'
+                                            key={segment.key}
+                                            style={{
+                                                backgroundColor: segment.color,
+                                                width          : `${String(percent(segment.amount, most))}%`,
+                                            }}
+                                        />
+                                    ))}
                                 </span>
-                                <span className='text-right font-semibold tabular-nums'>{formatNumber(total.value)}</span>
-                                <span className='text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums'>{plural(total.fights, 'fight')}</span>
-                                <CounterChips
-                                    className='justify-end text-xs text-muted-foreground'
-                                    counters={total.counters}
-                                />
-                            </li>
-                        ))}
+                            );
+                            return (
+                                <li
+                                    className='grid grid-cols-[minmax(9rem,13rem)_minmax(5rem,1fr)_4rem_4rem_minmax(8rem,17rem)] items-center gap-x-4 rounded-lg px-3 py-1.5 text-sm well'
+                                    key={total.item}
+                                >
+                                    <span className='flex min-w-0 items-center gap-2 font-medium'>
+                                        <ItemIcon
+                                            className='size-7'
+                                            item={total.item}
+                                        />
+                                        <span className='truncate'>{total.name}</span>
+                                        {total.stars > 0 && <span className='shrink-0 text-gold'>{stars(total.stars)}</span>}
+                                    </span>
+                                    {activeSegments.length > 0
+                                        ? (
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>{bar}</TooltipTrigger>
+                                                <TooltipContent>
+                                                    <ul className='flex flex-col gap-1 tabular-nums'>
+                                                        {activeSegments.map((segment) => (
+                                                            <li
+                                                                className='flex items-center justify-between gap-4'
+                                                                key={segment.key}
+                                                            >
+                                                                <span className='flex items-center gap-1.5'>
+                                                                    <span
+                                                                        className='size-2 shrink-0 rounded-full'
+                                                                        style={{backgroundColor: segment.color}}
+                                                                    />
+                                                                    {segment.label}
+                                                                </span>
+                                                                <span className='font-semibold'>{formatFull(segment.amount)}</span>
+                                                            </li>
+                                                        ))}
+                                                        {activeSegments.length > 1 && (
+                                                            <li className='flex items-center justify-between gap-4 border-t border-border/40 pt-1'>
+                                                                <span className='text-muted-foreground'>Total</span>
+                                                                <span className='font-semibold'>{formatFull(total.value)}</span>
+                                                            </li>
+                                                        )}
+                                                    </ul>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        )
+                                        : bar}
+                                    <span className='text-right font-semibold tabular-nums'>{formatNumber(total.value)}</span>
+                                    <span className='text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums'>{plural(total.fights, 'fight')}</span>
+                                    <CounterChips
+                                        className='justify-end text-xs text-muted-foreground'
+                                        counters={total.counters}
+                                    />
+                                </li>
+                            );
+                        })}
                     </ol>
                 )}
         </Section>
