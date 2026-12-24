@@ -200,7 +200,21 @@ const COLUMNS: Column[] = [
     },
     {cell: (stat) => (stat.pouchRuns > 0 ? stat.pouchRuns : null), key: 'pouchRuns', label: 'Only in the pouch', lenses: ['build']},
     {cell: (stat) => (stat.fights > 0 ? stat.fights : null), key: 'fights', label: 'Combats', lenses: ['combat']},
-    {cell: (stat) => (stat.avgDamage === null ? null : formatNumber(stat.avgDamage)), key: 'avgDamage', label: 'Damage per combat', lenses: ['all', 'combat']},
+    {
+        cell : (stat) => (stat.avgDamage === null ? null : formatNumber(stat.avgDamage)),
+        key  : 'avgDamage',
+        label: (
+            <span className='inline-flex items-center gap-1.5'>
+                <StatIcon
+                    bare
+                    className='size-3.5'
+                    stat='damage'
+                />
+                Damage per combat
+            </span>
+        ),
+        lenses: ['all', 'combat'],
+    },
     {
         cell : (stat) => stat.avgTriggers?.toFixed(1),
         key  : 'avgTriggers',
@@ -230,7 +244,22 @@ const COLUMNS: Column[] = [
         label : 'Bought when offered',
         lenses: ['all', 'combat'],
     },
-    {cell: (stat) => stat.avgBuyDay?.toFixed(1), key: 'avgBuyDay', label: 'Avg day first bought', lenses: ['all', 'combat'], roomy: true},
+    {
+        cell : (stat) => stat.avgBuyDay?.toFixed(1),
+        key  : 'avgBuyDay',
+        label: (
+            <span className='inline-flex items-center gap-1.5'>
+                <StatIcon
+                    bare
+                    className='size-3.5'
+                    stat='day'
+                />
+                Avg day first bought
+            </span>
+        ),
+        lenses: ['all', 'combat'],
+        roomy : true,
+    },
 ];
 
 const Highlight = ({featured = false, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
