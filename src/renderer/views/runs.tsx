@@ -329,9 +329,36 @@ const RunTable = ({runs}: RunsProps): JSX.Element => {
                     <TableRow className='hover:bg-transparent'>
                         <TableHead className='pl-4'>Played</TableHead>
                         <TableHead>Result</TableHead>
-                        <TableHead className='text-right'>Trophies</TableHead>
-                        <TableHead className='text-right'>Lives</TableHead>
-                        <TableHead className='text-right'>Day</TableHead>
+                        <TableHead className='text-right'>
+                            <span className='inline-flex items-center justify-end gap-1.5'>
+                                <StatIcon
+                                    bare
+                                    className='size-3.5'
+                                    stat='trophies'
+                                />
+                                Trophies
+                            </span>
+                        </TableHead>
+                        <TableHead className='text-right'>
+                            <span className='inline-flex items-center justify-end gap-1.5'>
+                                <StatIcon
+                                    bare
+                                    className='size-3.5'
+                                    stat='lives'
+                                />
+                                Lives
+                            </span>
+                        </TableHead>
+                        <TableHead className='text-right'>
+                            <span className='inline-flex items-center justify-end gap-1.5'>
+                                <StatIcon
+                                    bare
+                                    className='size-3.5'
+                                    stat='day'
+                                />
+                                Day
+                            </span>
+                        </TableHead>
                         <TableHead>Mode</TableHead>
                         <TableHead>Perk</TableHead>
                         <TableHead className='pr-4'>Final tower</TableHead>
