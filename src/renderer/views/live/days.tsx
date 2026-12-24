@@ -1,6 +1,7 @@
 import type {JSX, ReactNode} from 'react';
 
 import {Link} from '@tanstack/react-router';
+import {ChevronDown, ChevronUp} from 'lucide-react';
 import {useState} from 'react';
 
 import type {DayRow} from '@/lib/run-detail';
@@ -219,13 +220,26 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
             </div>
             <div className='flex items-center'>
                 {row.gained + row.spent > 0 && (
-                    <Figure says={`${formatFull(row.gained)} gold came in and ${formatFull(row.spent)} went out ${when}`}>
+                    <Figure says={`${formatFull(row.gained)} gold received and ${formatFull(row.spent)} spent ${when}`}>
                         <StatIcon
                             bare
                             className='size-3.5'
                             stat='gold'
                         />
-                        {`${formatFull(row.gained)} in, ${formatFull(row.spent)} out`}
+                        <span className='inline-flex items-center text-success'>
+                            <ChevronUp
+                                aria-hidden
+                                className='size-3.5'
+                            />
+                            {formatFull(row.gained)}
+                        </span>
+                        <span className='inline-flex items-center text-destructive'>
+                            <ChevronDown
+                                aria-hidden
+                                className='size-3.5'
+                            />
+                            {formatFull(row.spent)}
+                        </span>
                     </Figure>
                 )}
             </div>
