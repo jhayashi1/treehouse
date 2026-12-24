@@ -467,16 +467,23 @@ export const openDatabase = (file: string): Database => {
     });
 
     const startRun = (start: RunStart, version: null | string): number => {
-        // The same run seen again after a break: same mode, no further back in days or
-        // trophies than it had got to. The perk is not compared, because it can change.
+        // The same run seen again after a break: same mode, packs and starting rating, no
+        // further back in days or trophies than it had got to. A run's packs do not change,
+        // and its rating stays where it started until the end screen. Packs or a rating
+        // that either reading lacks tell nothing. The perk is not compared: it can change.
         const resumable = db.prepare(`
             SELECT id FROM runs
             WHERE complete = 0 AND source = 'live' AND mode = :mode
               AND final_day <= :day AND COALESCE(trophies, 0) <= :trophies AND started_at >= :since
+              AND (rating_before IS NULL OR :rating IS NULL OR rating_before = :rating)
+              AND (:packs = '[]' OR COALESCE(packs, '[]') = '[]'
+                OR :packs = (SELECT json_group_array(value) FROM (SELECT value FROM json_each(runs.packs) ORDER BY value)))
             ORDER BY id DESC LIMIT 1
         `).get({
             day     : start.day,
             mode    : start.mode,
+            packs   : JSON.stringify(start.packs.toSorted()),
+            rating  : start.rating,
             since   : start.startedAt - RESUME_WINDOW_MS,
             trophies: start.trophies,
         }) as Id | undefined;

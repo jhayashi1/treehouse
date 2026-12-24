@@ -247,6 +247,26 @@ describe('recorder', () => {
         expect(offersLogged()).toBe(2);
     });
 
+    it('opens a run of its own for one begun after another was left on its first day', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        recorder.push({...base, items: [staff], t: 0}, null);
+        const left = recorder.runId();
+        // Back to the menu, and long enough for the run to count as left.
+        recorder.push({...base, inRun: false, phase: 'menu', t: 1000}, null);
+        recorder.push({...base, inRun: false, phase: 'menu', t: 5000}, null);
+        recorder.push({...base, inRun: false, phase: 'menu', t: 6000}, null);
+        expect(recorder.runId()).toBeNull();
+
+        recorder.push({...base, packs: ['storm', 'flame'], rating: 6421, t: 9000}, null);
+
+        expect(recorder.runId()).not.toBe(left);
+        expect(db.countRuns()).toBe(2);
+        expect(db.getRun(left ?? 0)?.run).toMatchObject({complete: 0, packs: '["moon","witch"]', rating_before: 6621});
+        expect(db.getRun(recorder.runId() ?? 0)?.run).toMatchObject({packs: '["storm","flame"]', rating_before: 6521});
+    });
+
     it('switches to a fresh runId and clears recentEvents when starting a new run straight from the end screen', () => {
         const db = openDatabase(':memory:');
         const recorder = createRecorder(db, new Map());
