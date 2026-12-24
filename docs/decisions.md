@@ -99,3 +99,8 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: Shop offers and a chest's choices are the same kind of object, told apart by whether they stand on a shelf (`obj_shelf`, `obj_shelfSmall`). The reader never saw a shelf, so from the day the two were split every offer was filed as a chest's choice. With no offers, a purchase was recorded as an item gained plus gold lost, no offer was logged, and the gold breakdown put item spending under "Other".
 - **Decision**: With no shelf in sight, what is offered is taken for the shop's. A migration (`REPAIR_PURCHASES` in `db.ts`) turns a gain and a gold loss that share a reading back into a purchase, and a gold loss that shares a reading with an upgrade into a purchase of that item. Readings with more than one of either are left alone.
 - **Consequence**: Until the shelves are read properly a chest's choices show as shop offers again. Offers shown during the affected runs were never recorded, so pick rates for them stay short.
+
+## 22. Shelves are read although they have no variables
+- **Context**: The reader skipped every instance without a variable map, which is right for telling real objects from stray matches but dropped the shop's two shelves (decision 21).
+- **Decision**: `listInstances` keeps a map-less instance when it is one of `SHELVES`. Offers are filed by whether they stand just above a shelf; the fallback of decision 21 stays for a shop whose shelves cannot be found.
+- **Consequence**: A chest's choices are told apart from the shop's offers again.

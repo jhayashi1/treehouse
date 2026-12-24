@@ -156,7 +156,9 @@ export const attach = (): null | Session => {
             const id = header.readUInt32LE(INSTANCE_ID);
             const name = calibration.objectNames.at(header.readUInt32LE(INSTANCE_OBJECT));
             const map = readPointer(header, INSTANCE_MAP);
-            if (name !== undefined && map !== 0 && id >= MIN_INSTANCE_ID && id < MAX_INSTANCE_ID) {
+            // An object with no variables of its own has no map. The shop's shelves are such
+            // objects, and are wanted for where they stand.
+            if (name !== undefined && (map !== 0 || SHELVES.includes(name)) && id >= MIN_INSTANCE_ID && id < MAX_INSTANCE_ID) {
                 const found = (header.readUInt32LE(INSTANCE_FLAGS) & FLAG_LIVE) === 0 ? other : live;
                 found.set(id, {address, id, map, name});
             }

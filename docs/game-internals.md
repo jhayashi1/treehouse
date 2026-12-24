@@ -82,3 +82,8 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 ## Max health
 
 - `_obf_playermaxhp` rises in the same reading as the level that raises it (500 to 658 at level 2), and when a potion such as Holy Water is used. An item's `maxhpLog` counts the max health it added in the current fight; whether that outlasts the fight has not been verified.
+
+## Shelves and what stands on them
+
+- `obj_shelf` (y 258) and `obj_shelfSmall` (y 454) are live in every shop and have **no variables**: their instance's map pointer (`+0x08`) is 0. A scan that skips map-less instances never sees them.
+- Shop offers stand about 45 px above a shelf (y around 212 and 409). A chest's or reward's choices are drawn at y around 320, between the shelves, beside `obj_chooseShop`.
