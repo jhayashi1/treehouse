@@ -65,7 +65,7 @@ const Figures = ({stat}: StatProps): JSX.Element => {
             <StatTile
                 hint={stat.fights > 0 ? `${(stat.avgTriggers ?? 0).toFixed(1)} triggers, over ${plural(stat.fights, 'combat')}` : 'No combats recorded'}
                 icon={<StatIcon stat='damage' />}
-                label='Damage a combat'
+                label='Damage per combat'
                 value={stat.avgDamage === null ? '-' : formatNumber(stat.avgDamage)}
             />
             <StatTile

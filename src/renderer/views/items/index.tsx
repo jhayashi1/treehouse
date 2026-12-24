@@ -24,7 +24,7 @@ import {WinRate} from '@/components/win-rate';
 import {isFiltered, toRunFilter, useFilters} from '@/lib/filters';
 import {formatNumber, percent, plural} from '@/lib/format';
 import {HIGHLIGHT_RUNS, itemHighlights, itemsInLens, sortItems} from '@/lib/items';
-import {useItemStats} from '@/lib/queries';
+import {useItemStats, useRuns} from '@/lib/queries';
 import {nextSort} from '@/lib/sort';
 import {cn} from '@/lib/utils';
 
@@ -44,7 +44,6 @@ interface Column {
 }
 
 interface HighlightProps {
-    detail   : string;
     featured?: boolean;
     label    : string;
     onOpen   : (item: string) => void;
@@ -53,8 +52,12 @@ interface HighlightProps {
 }
 
 interface HighlightsProps {
+    // The fewest runs the page is filtered to, which the best win rate goes by as well.
+    min   : number;
     onOpen: (item: string) => void;
     stats : ItemStat[];
+    // How many finished runs the figures are drawn from, once that is known.
+    total : null | number;
 }
 
 interface ItemRowProps {
@@ -142,7 +145,8 @@ const COLUMNS: Column[] = [
         cell: (stat) => (stat.runs > 0
             ? (
                 <WinRate
-                    className='ml-auto'
+                    bar={false}
+                    className='mx-auto'
                     runs={stat.runs}
                     wins={stat.wins}
                 />
@@ -155,7 +159,7 @@ const COLUMNS: Column[] = [
     {
         cell: (stat) => (stat.runs > 0
             ? (
-                <span className={cn('inline-flex items-center justify-end gap-1 font-semibold', stat.avgTrophies >= WIN_TROPHIES && 'text-gold')}>
+                <span className={cn('inline-flex items-center justify-center gap-1 font-semibold', stat.avgTrophies >= WIN_TROPHIES && 'text-gold')}>
                     <StatIcon
                         bare
                         className={cn('size-3.5', stat.avgTrophies < WIN_TROPHIES && 'opacity-65')}
@@ -178,11 +182,41 @@ const COLUMNS: Column[] = [
         ),
         lenses: ['all', 'build'],
     },
-    {cell: (stat) => (stat.runs > 0 ? stat.avgStars.toFixed(1) : null), key: 'avgStars', label: 'Avg stars', lenses: ['all', 'build'], roomy: true},
+    {
+        cell : (stat) => (stat.runs > 0 ? stat.avgStars.toFixed(1) : null),
+        key  : 'avgStars',
+        label: (
+            <span className='inline-flex items-center gap-1.5'>
+                <StatIcon
+                    bare
+                    className='size-3.5'
+                    stat='stars'
+                />
+                Avg stars
+            </span>
+        ),
+        lenses: ['all', 'build'],
+        roomy : true,
+    },
     {cell: (stat) => (stat.pouchRuns > 0 ? stat.pouchRuns : null), key: 'pouchRuns', label: 'Only in the pouch', lenses: ['build']},
     {cell: (stat) => (stat.fights > 0 ? stat.fights : null), key: 'fights', label: 'Combats', lenses: ['combat']},
-    {cell: (stat) => (stat.avgDamage === null ? null : formatNumber(stat.avgDamage)), key: 'avgDamage', label: 'Damage a combat', lenses: ['all', 'combat']},
-    {cell: (stat) => stat.avgTriggers?.toFixed(1), key: 'avgTriggers', label: 'Triggers a combat', lenses: ['all', 'combat'], roomy: true},
+    {cell: (stat) => (stat.avgDamage === null ? null : formatNumber(stat.avgDamage)), key: 'avgDamage', label: 'Damage per combat', lenses: ['all', 'combat']},
+    {
+        cell : (stat) => stat.avgTriggers?.toFixed(1),
+        key  : 'avgTriggers',
+        label: (
+            <span className='inline-flex items-center gap-1.5'>
+                <StatIcon
+                    bare
+                    className='size-3.5'
+                    stat='triggers'
+                />
+                Triggers per combat
+            </span>
+        ),
+        lenses: ['all', 'combat'],
+        roomy : true,
+    },
     {
         cell: (stat) => (stat.offered === 0
             ? null
@@ -199,7 +233,7 @@ const COLUMNS: Column[] = [
     {cell: (stat) => stat.avgBuyDay?.toFixed(1), key: 'avgBuyDay', label: 'Avg day first bought', lenses: ['all', 'combat'], roomy: true},
 ];
 
-const Highlight = ({detail, featured = false, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
+const Highlight = ({featured = false, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
     <button
         className={cn(
             'flex min-w-0 items-center gap-3.5 rounded-md p-3.5 text-left outline-none hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent',
@@ -221,14 +255,18 @@ const Highlight = ({detail, featured = false, label, onOpen, stat, value}: Highl
         </span>
         <span className='min-w-0'>
             <span className='block truncate text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase'>{label}</span>
-            <span className='mt-0.5 block truncate text-sm font-semibold'>{`${stat.name}, ${value}`}</span>
-            <span className='mt-0.5 block truncate text-xs text-muted-foreground tabular-nums'>{detail}</span>
+            <span className='mt-0.5 block truncate text-sm font-semibold tabular-nums'>
+                {stat.name}
+                <span className='mx-2 font-normal text-muted-foreground'>|</span>
+                {value}
+            </span>
         </span>
     </button>
 );
 
-const Highlights = ({onOpen, stats}: HighlightsProps): JSX.Element | null => {
-    const {damage, played, winning} = itemHighlights(stats);
+const Highlights = ({min, onOpen, stats, total}: HighlightsProps): JSX.Element | null => {
+    const fewest = min > 0 ? min : HIGHLIGHT_RUNS;
+    const {damage, played, winning} = itemHighlights(stats, fewest);
     const rate = (stat: ItemStat): string => `${String(Math.round(percent(stat.wins, stat.runs)))}%`;
     if (!damage && !played && !winning) {
         return null;
@@ -237,30 +275,27 @@ const Highlights = ({onOpen, stats}: HighlightsProps): JSX.Element | null => {
         <div className='grid grid-cols-3 gap-3'>
             {winning && (
                 <Highlight
-                    detail={`Won ${String(winning.wins)} of ${plural(winning.runs, 'run')}, ${winning.avgTrophies.toFixed(1)} trophies on average`}
                     featured
-                    label={`Best win rate (${String(HIGHLIGHT_RUNS)}+)`}
+                    label={`Best win rate (${String(fewest)}+)`}
                     onOpen={onOpen}
                     stat={winning}
-                    value={rate(winning)}
+                    value={`${rate(winning)} WR`}
                 />
             )}
             {played && (
                 <Highlight
-                    detail={`Won ${rate(played)} of them, ${played.avgStars.toFixed(1)} stars on average`}
                     label='Most played'
                     onOpen={onOpen}
                     stat={played}
-                    value={plural(played.runs, 'run')}
+                    value={total === null ? plural(played.runs, 'run') : `${String(played.runs)} / ${plural(total, 'run')}`}
                 />
             )}
             {damage && (
                 <Highlight
-                    detail={`Over ${plural(damage.fights, 'recorded combat')}`}
-                    label='Most damage a combat'
+                    label='Highest damage done'
                     onOpen={onOpen}
                     stat={damage}
-                    value={formatNumber(damage.avgDamage ?? 0)}
+                    value={`${formatNumber(damage.avgDamage ?? 0)} Damage`}
                 />
             )}
         </div>
@@ -300,7 +335,7 @@ const ItemRow = ({all, columns, onOpen, stat}: ItemRowProps): JSX.Element => (
         </TableCell>
         {columns.map((column) => (
             <TableCell
-                className={cn('text-right tabular-nums last:pr-4', column.roomy && all && 'max-xl:hidden')}
+                className={cn('text-center tabular-nums', column.roomy && all && 'max-xl:hidden')}
                 key={column.key}
             >
                 {column.cell(stat) ?? <span className='text-muted-foreground/50'>-</span>}
@@ -377,8 +412,8 @@ const ItemTable = ({onOpen, stats}: ItemTableProps): JSX.Element => {
                             </SortHeader>
                             {columns.map((column) => (
                                 <SortHeader
-                                    align='right'
-                                    className={cn('last:pr-4', column.roomy && lens === 'all' && 'max-xl:hidden')}
+                                    align='center'
+                                    className={cn(column.roomy && lens === 'all' && 'max-xl:hidden')}
                                     column={column.key}
                                     key={column.key}
                                     onSort={onSort}
@@ -423,6 +458,7 @@ const ItemTable = ({onOpen, stats}: ItemTableProps): JSX.Element => {
 export const Items = (): JSX.Element => {
     const {filters} = useFilters();
     const stats = useItemStats(toRunFilter(filters));
+    const runs = useRuns(toRunFilter(filters));
     const {setView, view} = useItemsView();
     const onOpen = (item: string | undefined): void => {
         setView({item});
@@ -463,8 +499,10 @@ export const Items = (): JSX.Element => {
         <Page title='Items'>
             <div className='flex flex-col gap-3'>
                 <Highlights
+                    min={view.min ?? 0}
                     onOpen={onOpen}
                     stats={stats.data}
+                    total={runs.data ? runs.data.filter((run) => run.complete).length : null}
                 />
                 <ItemTable
                     onOpen={onOpen}

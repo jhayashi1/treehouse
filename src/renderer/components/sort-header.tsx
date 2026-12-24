@@ -20,8 +20,9 @@ interface SortButtonProps<Key extends string> {
 }
 
 interface SortHeaderProps<Key extends string> extends SortButtonProps<Key> {
-    // Right for a column of numbers, so the label ends where the numbers do.
-    align?: 'left' | 'right';
+    // Right for a column of numbers, so the label ends where the numbers do. Centre for a
+    // table whose figures sit under the middle of their headings.
+    align?: 'center' | 'left' | 'right';
 }
 
 // The clickable part of a sortable column's header: its label and an arrow for the direction.
@@ -46,11 +47,11 @@ export const SortButton = <Key extends string>({children, className, column, onS
 export const SortHeader = <Key extends string>({align = 'left', className, ...button}: SortHeaderProps<Key>): JSX.Element => (
     <TableHead
         aria-sort={ariaSort(button.sort, button.sort.key === button.column)}
-        className={cn('whitespace-normal', align === 'right' && 'text-right', className)}
+        className={cn('whitespace-normal', {center: 'text-center', left: '', right: 'text-right'}[align], className)}
     >
         <SortButton
             {...button}
-            className={align === 'right' ? '-mr-2 flex-row-reverse' : '-ml-2'}
+            className={{center: 'text-center', left: '-ml-2', right: '-mr-2 flex-row-reverse'}[align]}
         />
     </TableHead>
 );

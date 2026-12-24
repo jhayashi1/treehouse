@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {Frame, Image} from './icons';
 
-import {STAT_LABELS} from '../renderer/lib/symbols';
+import {DRAWN_SYMBOLS, STAT_LABELS} from '../renderer/lib/symbols';
 import {cutIcon, decodePage, decodeQoi, encodePng, SYMBOL_SPRITES, trimmed} from './icons';
 
 const qoi = (width: number, height: number, codes: number[]): Buffer => {
@@ -122,7 +122,9 @@ describe('cutIcon', () => {
 
 describe('SYMBOL_SPRITES', () => {
     it('names a sprite for every symbol the screens draw, and no others', () => {
-        expect(Object.keys(SYMBOL_SPRITES).toSorted()).toEqual(Object.keys(STAT_LABELS).map((stat) => `ui:${stat}`).toSorted());
+        const fromTheGame = Object.keys(STAT_LABELS).filter((stat) => !DRAWN_SYMBOLS.some((drawn) => drawn === stat));
+
+        expect(Object.keys(SYMBOL_SPRITES).toSorted()).toEqual(fromTheGame.map((stat) => `ui:${stat}`).toSorted());
     });
 });
 

@@ -9,7 +9,7 @@ describe('isStat', () => {
     });
 
     it('turns down names the game has no symbol for', () => {
-        expect(isStat('triggers')).toBe(false);
+        expect(isStat('shockDamage')).toBe(false);
         // Every object has a toString; it is not a stat.
         expect(isStat('toString')).toBe(false);
     });
