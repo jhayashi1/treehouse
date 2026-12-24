@@ -1,7 +1,7 @@
 import type {JSX, ReactNode} from 'react';
 
 import {useNavigate, useSearch} from '@tanstack/react-router';
-import {ChevronRight} from 'lucide-react';
+import {ChevronRight, Timer} from 'lucide-react';
 
 import type {DayRow} from '@/lib/run-detail';
 
@@ -13,16 +13,16 @@ import {Section} from '@/components/section';
 import {CounterChips, Gold} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {storyOfEvent} from '@/lib/encounters';
-import {describeEvent, formatDuration, formatNumber, plural, stars} from '@/lib/format';
+import {describeEvent, formatDuration, formatFull, formatNumber, percent, plural, stars} from '@/lib/format';
 import {gainsBetween} from '@/lib/gains';
 import {dayRows, fightDamage} from '@/lib/run-detail';
-import {describeFight} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
 import type {FightItem, FightRecord, RunEvent} from '../../../shared/live';
 
 interface ColumnProps {
     children: ReactNode;
+    end?    : ReactNode;
     title   : ReactNode;
 }
 
@@ -35,6 +35,13 @@ interface DayProps {
 
 interface FightProps {
     fight: FightRecord;
+}
+
+interface HealthBarProps {
+    hp     : number;
+    maxHp  : number;
+    name   : string;
+    theirs?: boolean;
 }
 
 interface SideProps {
@@ -51,15 +58,56 @@ interface TimelineProps {
 
 const PLAYER = 1;
 
-const Column = ({children, title}: ColumnProps): JSX.Element => (
+const Column = ({children, end, title}: ColumnProps): JSX.Element => (
     <div className='min-w-0'>
-        <h4 className='flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase'>{title}</h4>
+        <div className='flex items-center justify-between gap-2'>
+            <h4 className='flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase'>{title}</h4>
+            {end}
+        </div>
         <div className='mt-2'>{children}</div>
     </div>
 );
 
+const HealthBar = ({hp, maxHp, name, theirs = false}: HealthBarProps): JSX.Element => {
+    const remaining = Math.max(0, hp);
+    const fill = Math.min(Math.max(percent(remaining, maxHp), 0), 100);
+    return (
+        <div className='min-w-0 flex-1'>
+            <div className={cn('mb-1 flex items-baseline justify-between gap-2 text-xs tabular-nums', theirs && 'flex-row-reverse')}>
+                <span className='truncate font-medium'>{name}</span>
+                <span className='shrink-0 text-muted-foreground'>
+                    <span className='font-semibold text-foreground'>{formatFull(remaining)}</span>
+                    {` / ${formatFull(maxHp)}`}
+                </span>
+            </div>
+            <div
+                aria-label={`${name} health remaining`}
+                aria-valuemax={maxHp}
+                aria-valuemin={0}
+                aria-valuenow={remaining}
+                className={cn('flex h-2.5 overflow-hidden rounded-full bg-secondary', theirs && 'justify-end')}
+                role='meter'
+            >
+                <span
+                    className='h-full rounded-full'
+                    style={{
+                        backgroundColor: theirs ? 'var(--destructive)' : 'var(--success)',
+                        width          : `${String(fill)}%`,
+                    }}
+                />
+            </div>
+        </div>
+    );
+};
+
 const Side = ({color, items, owner}: SideProps): JSX.Element => (
     <Column
+        end={items.length > 0 && (
+            <span className='flex shrink-0 items-center gap-3 text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase'>
+                <span className='w-12 text-right'>Triggers</span>
+                <span className='w-14 text-right'>Damage</span>
+            </span>
+        )}
         title={(
             <>
                 <span
@@ -103,7 +151,15 @@ const Side = ({color, items, owner}: SideProps): JSX.Element => (
                                     </span>
                                 </span>
                             </span>
-                            <span className='shrink-0 leading-6 font-semibold tabular-nums'>{formatNumber(item.counters.damageLog ?? 0)}</span>
+                            <span className='flex shrink-0 items-baseline gap-3 tabular-nums'>
+                                <span
+                                    className='w-12 text-right text-xs leading-6 text-muted-foreground'
+                                    title='Triggers'
+                                >
+                                    {formatNumber(item.counters.triggersLog ?? 0)}
+                                </span>
+                                <span className='w-14 text-right leading-6 font-semibold'>{formatNumber(item.counters.damageLog ?? 0)}</span>
+                            </span>
                         </li>
                     ))}
                 </ul>
@@ -113,9 +169,36 @@ const Side = ({color, items, owner}: SideProps): JSX.Element => (
 
 const Fight = ({fight}: FightProps): JSX.Element => {
     const inTower = fight.items.filter((item) => item.slot > 0);
+    const hasBars = fight.playerHpEnd !== null && fight.playerMaxHp !== null && fight.enemyHpEnd !== null && fight.enemyMaxHp !== null;
     return (
         <div className='col-span-2'>
-            <p className='mb-3 text-xs text-muted-foreground tabular-nums'>{`${describeFight(fight)}.`}</p>
+            <div className='mb-4 flex items-center gap-4'>
+                {hasBars && (
+                    <HealthBar
+                        hp={fight.playerHpEnd ?? 0}
+                        maxHp={fight.playerMaxHp ?? 1}
+                        name='You'
+                    />
+                )}
+                <span
+                    className='inline-flex shrink-0 items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground tabular-nums'
+                    title={`Fight lasted ${formatDuration(fight.durationMs)}`}
+                >
+                    <Timer
+                        aria-hidden
+                        className='size-3.5'
+                    />
+                    {formatDuration(fight.durationMs)}
+                </span>
+                {hasBars && (
+                    <HealthBar
+                        hp={fight.enemyHpEnd ?? 0}
+                        maxHp={fight.enemyMaxHp ?? 1}
+                        name={fight.enemyName ?? 'Opponent'}
+                        theirs
+                    />
+                )}
+            </div>
             {inTower.length === 0
                 ? <p className='rounded-lg p-3 text-xs text-muted-foreground well'>This fight was not recorded item by item.</p>
                 : (
@@ -206,13 +289,21 @@ const Day = ({fights, onToggle, open, row}: DayProps): JSX.Element => {
                     <ChevronRight className={cn('size-4 text-primary transition-transform motion-reduce:transition-none', open && 'rotate-90')} />
                     <span className='font-semibold'>{`Day ${String(row.day)}`}</span>
                     <span>{fights[0] && <ResultBadge result={fights[0].result} />}</span>
-                    <span className='truncate'>
+                    <span className='flex min-w-0 items-center gap-2'>
                         {fights[0]
                             ? (
                                 <>
-                                    <span className='text-muted-foreground'>{'against '}</span>
-                                    {fights[0].enemyName ?? 'an opponent'}
-                                    <span className='text-muted-foreground'>{`, ${formatDuration(fights[0].durationMs)}`}</span>
+                                    <span className='truncate'>
+                                        <span className='text-muted-foreground'>{'against '}</span>
+                                        {fights[0].enemyName ?? 'an opponent'}
+                                    </span>
+                                    <span className='inline-flex shrink-0 items-center gap-1 text-muted-foreground'>
+                                        <Timer
+                                            aria-hidden
+                                            className='size-3.5'
+                                        />
+                                        {formatDuration(fights[0].durationMs)}
+                                    </span>
                                 </>
                             )
                             : <span className='text-muted-foreground'>No fight recorded</span>}

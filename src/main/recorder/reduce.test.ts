@@ -193,6 +193,16 @@ describe('shop', () => {
         expect(events(toCombat)).toEqual([]);
     });
 
+    it('records a potion purchased into inventory even outside a regular shop shelf', () => {
+        const potion = {id: 501, item: 'lesserHealthPotion', name: 'Lesser Health Potion', price: 15, rarity: 'Common'};
+        const actions = play([
+            {gold: 50, items: [staff], phase: 'between', potions: []},
+            {gold: 35, items: [staff], phase: 'between', potions: [potion]},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:lesserHealthPotion:-15']);
+    });
+
     it('records a free reroll, which swaps the offers without touching gold or the counter', () => {
         const swapped = [offer(41, 'talon', 30), offer(42, 'hook', 25), offer(43, 'wrench', 35)];
         const actions = play([

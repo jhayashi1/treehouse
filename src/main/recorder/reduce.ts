@@ -437,6 +437,24 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         emit('buy', purchase, -purchase.price);
         unexplained += purchase.price;
     }
+
+    // Potions bought into inventory (e.g. from the Potion Market or an encounter shop)
+    // leave unexplained gold behind when not already covered by purchasesOf.
+    const previousPotionIds = new Set(previous.potions.map((potion) => potion.id));
+    const arrivedPotions = sample.potions.filter((potion) => !previousPotionIds.has(potion.id));
+    const boughtPotionKeys = purchases.map((purchase) => purchase.item);
+    for (const potion of arrivedPotions) {
+        const matched = boughtPotionKeys.indexOf(potion.item);
+        if (matched !== -1) {
+            boughtPotionKeys.splice(matched, 1);
+        } else if (!inCombat && unexplained < 0) {
+            const cost = spend(potion.price > 0 ? potion.price : undefined);
+            if (cost < 0) {
+                emit('buy', potion, cost);
+            }
+        }
+    }
+
     for (const merge of merges) {
         emit('upgrade', merge.item, 0);
     }
