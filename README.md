@@ -32,7 +32,7 @@
 ## Requirements
 
 - **Windows (x64)** (live memory capture uses Win32 APIs via `koffi`, and the packaged app targets Windows NSIS).
-- **Bun** (`1.3.x`, see `packageManager` in `package.json`) and **Node.js 24+** (for built-in SQLite in tests and `electron-builder`).
+- **Bun** (`1.3.x`, see `packageManager` in `package.json`) and **Node.js 26+** (for built-in SQLite in tests, `electron-builder`, and `semantic-release`).
 
 ## Development
 
