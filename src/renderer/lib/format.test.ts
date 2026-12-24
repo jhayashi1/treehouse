@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {RunEvent, RunEventType} from '../../shared/live';
 
-import {describeCounter, describeEvent, describeGain, describeHealth, otherCounters} from './format';
+import {describeCounter, describeEvent, describeGain, describeHealth, describeIncome, otherCounters} from './format';
 
 const encounter = (name: null | string, picked: null | string): RunEvent => ({
     day    : 3,
@@ -97,6 +97,12 @@ describe('describeEvent for a potion', () => {
 
         expect(describeEvent(used).label).toBe('Used Lesser Damage Potion');
         expect(describeEvent({...used, on: {item: 'hook', name: 'Hook'}}).label).toBe('Used Lesser Damage Potion on Hook');
+    });
+});
+
+describe('describeIncome', () => {
+    it('says the total and which items added it', () => {
+        expect(describeIncome([{amount: 1017, name: 'Midas Diary'}, {amount: 2, name: 'Brass Knife'}])).toBe('+1,019 income in combat: Midas Diary +1,017, Brass Knife +2');
     });
 });
 

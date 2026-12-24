@@ -12,6 +12,8 @@ export interface DayRow {
     // The max health gained that day, by what gave it. What items added in the day's fight
     // comes last, under no name.
     health     : HealthGain[];
+    // The income the player's items added in the day's combat, most first.
+    income     : ItemAmount[];
     other      : RunEvent[];
     rerolls    : number;
     results    : FightResult[];
@@ -37,6 +39,13 @@ export interface HealthGain {
     // The level or potion it came from, or null when that was not seen or it was a fight.
     from  : null | string;
     inFight: boolean;
+}
+
+// What one of the player's items made of something, as in the gold it logged in combat.
+export interface ItemAmount {
+    amount: number;
+    item  : string;
+    name  : string;
 }
 
 export interface ItemTotal {
@@ -72,6 +81,7 @@ export const dayRows = (events: RunEvent[], fights: FightRecord[]): DayRow[] => 
                 ...todays.filter((event) => event.type === 'health').map((event) => ({amount: event.health ?? 0, from: event.name, inFight: false})),
                 ...inFights > 0 ? [{amount: inFights, from: null, inFight: true}] : [],
             ],
+            income : itemAmounts(fights.filter((fight) => fight.day === day), 'incomeLog'),
             other  : todays.filter((event) => ['encounter', 'gain', 'health', 'level', 'lose', 'sell', 'upgrade', 'use'].includes(event.type)),
             rerolls: rerolls.length,
             results: fights.filter((fight) => fight.day === day).map((fight) => fight.result),
@@ -110,6 +120,13 @@ export const itemTotals = (fights: FightRecord[]): ItemTotal[] => {
     }
     return [...totals.values()];
 };
+
+// What each of the player's tower items logged under one of the game's counters across
+// these fights, most first.
+export const itemAmounts = (fights: FightRecord[], counter: string): ItemAmount[] => itemTotals(fights)
+    .map(({counters, item, name}) => ({amount: counters[counter] ?? 0, item, name}))
+    .filter(({amount}) => amount > 0)
+    .toSorted((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 
 const LENS_COUNTERS: Record<Lens, string[]> = {
     damage  : ['damageLog', 'bleedDamageLog', 'shockDmgLog'],

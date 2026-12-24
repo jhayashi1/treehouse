@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
 import type {Lens} from './run-detail';
 
-import {dayRows, fightDamage, fightDps, goldSeries, itemTotals, rankItems} from './run-detail';
+import {dayRows, fightDamage, fightDps, goldSeries, itemAmounts, itemTotals, rankItems} from './run-detail';
 
 const event = (day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
     day,
@@ -84,6 +84,19 @@ describe('dayRows', () => {
         expect(row.other.map((other) => other.type)).toEqual(['health', 'health', 'health']);
     });
 
+    it('lists the income the player\'s items added in a day\'s combat, most first', () => {
+        const rows = dayRows(
+            [event(5, 'income', 45)],
+            [
+                fight(5, 'win', [fightItem('brassKnife', {incomeLog: 2}), fightItem('midasDiary', {incomeLog: 17}), fightItem('nugget', {incomeLog: 9}, {team: 2})]),
+                fight(6, 'win', [fightItem('midasDiary', {goldLog: 30})]),
+            ]
+        );
+
+        expect(rows[0].income).toEqual([{amount: 17, item: 'midasDiary', name: 'midasDiary'}, {amount: 2, item: 'brassKnife', name: 'brassKnife'}]);
+        expect(rows[1].income).toEqual([]);
+    });
+
     it('summarises each day from its events and fights, leaving shop offers out', () => {
         const rows = dayRows(
             [
@@ -119,6 +132,17 @@ describe('itemTotals', () => {
 
         expect(totals.map((total) => total.item)).toEqual(['wasps', 'airBlast']);
         expect(totals[0]).toMatchObject({counters: {damageLog: 400, triggersLog: 10}, fights: 2, stars: 1});
+    });
+});
+
+describe('itemAmounts', () => {
+    it('adds up one counter for each of the player\'s tower items, leaving out those with none', () => {
+        const amounts = itemAmounts([
+            fight(1, 'win', [fightItem('hook', {goldLog: 18}), fightItem('midasDiary', {goldLog: 40}), fightItem('wasps', {damageLog: 100})]),
+            fight(2, 'win', [fightItem('hook', {goldLog: 30}), fightItem('hook', {goldLog: 500}, {team: 2}), fightItem('goblet', {goldLog: 60}, {slot: -2})]),
+        ], 'goldLog');
+
+        expect(amounts).toEqual([{amount: 48, item: 'hook', name: 'hook'}, {amount: 40, item: 'midasDiary', name: 'midasDiary'}]);
     });
 });
 

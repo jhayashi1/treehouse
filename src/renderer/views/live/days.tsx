@@ -15,7 +15,7 @@ import {Switch} from '@/components/ui/switch';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {storyOfEvent} from '@/lib/encounters';
 import {keepFilters} from '@/lib/filters';
-import {describeEvent, describeHealth, formatFull, formatNumber, plural, stars} from '@/lib/format';
+import {describeEvent, describeHealth, describeIncome, formatFull, formatNumber, plural, stars} from '@/lib/format';
 import {useIcons, useRun} from '@/lib/queries';
 import {dayRows} from '@/lib/run-detail';
 import {describeDayFight, joinEvents, livesLost} from '@/lib/stage';
@@ -195,7 +195,7 @@ const Outcome = ({lost, row}: Pick<DayCardProps, 'lost' | 'row'>): JSX.Element |
 };
 
 // The day's counts along the foot of its card: the level reached and the rerolls, then
-// the gold that came in and went out.
+// the gold that came in and went out and the income items added in combat.
 const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element => {
     const level = row.other.findLast((event) => event.type === 'level')?.name ?? null;
     const when = today ? 'today' : 'that day';
@@ -234,7 +234,7 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
                     </Figure>
                 )}
             </div>
-            <div className='flex items-center'>
+            <div className='flex items-center gap-2'>
                 {row.gained + row.spent > 0 && (
                     <Figure says={`${formatFull(row.gained)} gold received and ${formatFull(row.spent)} spent ${when}`}>
                         <StatIcon
@@ -256,6 +256,16 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
                             />
                             {formatFull(row.spent)}
                         </span>
+                    </Figure>
+                )}
+                {row.income.length > 0 && (
+                    <Figure says={describeIncome(row.income)}>
+                        <StatIcon
+                            bare
+                            className='size-3.5'
+                            stat='income'
+                        />
+                        {`+${formatNumber(row.income.reduce((sum, gain) => sum + gain.amount, 0))}`}
                     </Figure>
                 )}
             </div>
@@ -331,7 +341,7 @@ export const Days = ({day, live, runId}: DaysProps): JSX.Element => {
     const fights = detail?.fights ?? [];
     const rows = dayRows(joinEvents(detail?.events ?? [], live), fights);
     const lost = livesLost(detail?.gold ?? []);
-    const today = rows.find((row) => row.day === day) ?? {bought: [], day: day ?? 1, freeRerolls: 0, gained: 0, health: [], other: [], rerolls: 0, results: [], spent: 0};
+    const today = rows.find((row) => row.day === day) ?? {bought: [], day: day ?? 1, freeRerolls: 0, gained: 0, health: [], income: [], other: [], rerolls: 0, results: [], spent: 0};
     // Laid out from the right with today first, so the strip starts out showing the latest
     // days and is scrolled back to reach the first ones. Its height leaves room for the
     // scrollbar a long run brings, so that nothing moves when it appears. The cards take
