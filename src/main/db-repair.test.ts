@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {describe, expect, it} from 'vitest';
 
-import {REPAIR_DOUBLE_FALLS, REPAIR_PURCHASES} from './db';
+import {REPAIR_DOUBLE_FALLS, REPAIR_EARLY_STAKES, REPAIR_PURCHASES} from './db';
 
 // The events of one run, as "type:item:gold", after the repair has run over them.
 const repaired = (events: [t: number, type: string, item: null | string, gold: number][]): string[] => {
@@ -123,5 +123,29 @@ describe('REPAIR_DOUBLE_FALLS', () => {
 
         expect(resultsAfterRepair(3, [won, lost, misread, second])).toEqual(['win', 'loss', 'win', 'win']);
         expect(resultsAfterRepair(2, [won, lost, misread, second])).toEqual(['win', 'loss', 'loss', 'loss']);
+    });
+});
+
+// The rating each run began on, after the repair, given what each began and ended on.
+const startsAfterRepair = (runs: [mode: string, before: number, after: number][]): number[] => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE runs (id INTEGER PRIMARY KEY, mode TEXT, source TEXT, started_at INTEGER, ended_at INTEGER, rating_before INTEGER, rating_after INTEGER)');
+    const insert = db.prepare('INSERT INTO runs (mode, source, started_at, ended_at, rating_before, rating_after) VALUES (?, \'live\', ?, ?, ?, ?)');
+    for (const [index, [mode, before, after]] of runs.entries()) {
+        insert.run(mode, index * 1000, index * 1000 + 900, before, after);
+    }
+    db.exec(REPAIR_EARLY_STAKES);
+    const rows = db.prepare('SELECT rating_before FROM runs ORDER BY id').all() as unknown as {rating_before: number}[];
+    db.close();
+    return rows.map((row) => row.rating_before);
+};
+
+describe('REPAIR_EARLY_STAKES', () => {
+    it('takes the stake back off a ranked run that reads exactly that much above the run before it', () => {
+        expect(startsAfterRepair([['ranked', 6710, 6695], ['ranked', 6795, 6673], ['ranked', 6673, 6690]])).toEqual([6710, 6695, 6673]);
+    });
+
+    it('leaves alone a first run, a run that follows on, any other gap and a run that is not ranked', () => {
+        expect(startsAfterRepair([['ranked', 6795, 6673], ['ranked', 6673, 6690], ['ranked', 6700, 6710], ['casual', 6810, 6810]])).toEqual([6795, 6673, 6700, 6810]);
     });
 });

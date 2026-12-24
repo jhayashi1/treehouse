@@ -5,6 +5,7 @@ import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch} fro
 import type {ReadingChunk} from './recorder/readings';
 import type {RunEnd, RunProgress, RunSnapshot, RunStart} from './recorder/reduce';
 
+import {toOpponent} from '../reader/opponent';
 import {WIN_TROPHIES} from '../shared/types';
 import {readStretches} from './recorder/readings';
 
@@ -25,6 +26,9 @@ export interface Database {
     buildStats      : (filter: RunFilter) => BuildStatRow[];
     close           : () => void;
     countRuns       : () => number;
+    // The run a game found in endless play is carrying on, when the recorder did not see
+    // it decided: the last one recorded, if its packs match and it ended before that day.
+    decidedRun      : (day: number, packs: string[], at: number) => number | undefined;
     deleteRun       : (runId: number) => boolean;
     endRun          : (runId: number, end: RunEnd) => void;
     fightStats      : (filter: RunFilter) => FightStatRow[];
@@ -34,6 +38,8 @@ export interface Database {
     itemNames       : () => Map<string, string>;
     itemRarities    : () => Map<string, string>;
     listRuns        : (filter: RunFilter) => StoredRun[];
+    // Notes the first day a decided run was played on in endless.
+    markEndless     : (runId: number, day: number) => void;
     // The size on disk of every run's stored readings.
     readingBytes    : () => number;
     rememberItemName: (item: string, name: string) => void;
@@ -44,6 +50,7 @@ export interface Database {
     runReadings     : (runId: number) => Sample[][];
     saveProgress    : (runId: number, progress: RunProgress) => void;
     setFightResult  : (runId: number, startedAt: number, result: FightResult) => void;
+    setStartRating  : (runId: number, rating: number) => void;
     shopStats       : (filter: RunFilter) => ShopStatRow[];
     startRun        : (start: RunStart, version: null | string) => number;
     transaction     : <T>(work: () => T) => T;
@@ -72,6 +79,8 @@ export interface RunRow {
     conceded        : number;
     encounters   : null | string;
     ended_at     : null | number;
+    // The first day played on after the run was decided, or null if it was not played on.
+    endless_from : null | number;
     favourite    : number;
     final_day    : null | number;
     first_day    : null | number;
@@ -150,6 +159,9 @@ interface FightRow {
     // Null for fights recorded before the fight's own clock was kept.
     fight_ms          : null | number;
     id                : number;
+    // The opponent as the game's record had them, as JSON. Null for fights recorded before
+    // it was read.
+    opponent          : null | string;
     player_hp_end     : null | number;
     player_max_hp     : null | number;
     result            : FightResult;
@@ -225,6 +237,19 @@ export const REPAIR_DOUBLE_FALLS = `
           AND r.trophies = (SELECT COUNT(*) FROM fights x WHERE x.run_id = r.id AND x.result = 'win')
                          + (SELECT COUNT(*) FROM falls y WHERE y.run_id = r.id)
     );
+`;
+
+// A ranked run's first reading can come before the game takes its stake, and the stake was
+// added to it all the same. Such a run reads exactly the stake above what the run before it
+// ended on.
+export const REPAIR_EARLY_STAKES = `
+    UPDATE runs SET rating_before = rating_before - 100
+    WHERE mode = 'ranked' AND source IN ('live', 'both')
+      AND rating_before - 100 = (
+          SELECT p.rating_after FROM runs p
+          WHERE p.source IN ('live', 'both') AND p.ended_at <= runs.started_at
+          ORDER BY p.ended_at DESC LIMIT 1
+      );
 `;
 
 const MIGRATIONS = [
@@ -355,6 +380,13 @@ const MIGRATIONS = [
     CREATE INDEX run_readings_bytes ON run_readings(LENGTH(data));
     `,
     REPAIR_DOUBLE_FALLS,
+    REPAIR_EARLY_STAKES,
+    // The first day of endless play on a run. Its fights, events and snapshots from that
+    // day on are the endless part; the run's own columns stay as it was decided.
+    'ALTER TABLE runs ADD COLUMN endless_from INTEGER;',
+    // The opponent of a fight as the game's own record had them: perk, skills taken, rating,
+    // level and their items' stats before the fight. Never their account id.
+    'ALTER TABLE fights ADD COLUMN opponent TEXT;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -370,6 +402,15 @@ const MATCHES_FILTER = `(:mode IS NULL OR r.mode = :mode)
     AND (:perk IS NULL OR r.perk = :perk)
     AND (:pack IS NULL OR EXISTS (SELECT 1 FROM json_each(r.packs) WHERE value = :pack))
     AND (:encounter IS NULL OR EXISTS (SELECT 1 FROM json_each(r.encounters) WHERE value = :encounter))`;
+
+// True of a row of runs whose packs are the ones given as :packs, a sorted JSON list. Packs
+// that either side lacks tell nothing.
+const SAME_PACKS = `(:packs = '[]' OR COALESCE(packs, '[]') = '[]'
+    OR :packs = (SELECT json_group_array(value) FROM (SELECT value FROM json_each(runs.packs) ORDER BY value)))`;
+
+// Narrows rows of a run r that carry a day to the ones from before it was played on in
+// endless. What happens there is not part of the run the figures across runs are about.
+const BEFORE_ENDLESS = (rows: string): string => `(r.endless_from IS NULL OR ${rows}.day < r.endless_from)`;
 
 const filterValues = (filter: RunFilter): Record<string, null | string> => ({
     encounter: filter.encounter ?? null,
@@ -504,8 +545,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             WHERE complete = 0 AND source = 'live' AND mode = :mode
               AND final_day <= :day AND COALESCE(trophies, 0) <= :trophies AND started_at >= :since
               AND (rating_before IS NULL OR :rating IS NULL OR rating_before = :rating)
-              AND (:packs = '[]' OR COALESCE(packs, '[]') = '[]'
-                OR :packs = (SELECT json_group_array(value) FROM (SELECT value FROM json_each(runs.packs) ORDER BY value)))
+              AND ${SAME_PACKS}
             ORDER BY id DESC LIMIT 1
         `).get({
             day     : start.day,
@@ -556,6 +596,23 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             progress.goldSpent,
             runId
         );
+    };
+
+    const decidedRun = (day: number, packs: string[], at: number): number | undefined => {
+        const row = db.prepare(`
+            SELECT id FROM runs
+            WHERE id = (SELECT MAX(id) FROM runs WHERE source IN ('live', 'both'))
+              AND complete = 1 AND ended_at >= :since AND COALESCE(endless_from, final_day + 1) <= :day AND ${SAME_PACKS}
+        `).get({day, packs: JSON.stringify(packs.toSorted()), since: at - RESUME_WINDOW_MS}) as Id | undefined;
+        return row?.id;
+    };
+
+    const markEndless = (runId: number, day: number): void => {
+        db.prepare('UPDATE runs SET endless_from = COALESCE(endless_from, ?) WHERE id = ?').run(day, runId);
+    };
+
+    const setStartRating = (runId: number, rating: number): void => {
+        db.prepare('UPDATE runs SET rating_before = ? WHERE id = ?').run(rating, runId);
     };
 
     const updateRating = (runId: number, rating: number): void => {
@@ -644,6 +701,11 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             dots,
             fight.fightMs ?? null
         );
+        // Written field by field, so that nothing else an opponent was handed in with is kept.
+        const opponent = toOpponent(fight.opponent);
+        if (opponent) {
+            db.prepare('UPDATE fights SET opponent = ? WHERE id = ?').run(JSON.stringify(opponent), inserted.lastInsertRowid);
+        }
         const insertFightItem = db.prepare(
             'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters, stats) VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
@@ -715,6 +777,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         const itemsByFight = Map.groupBy(itemRows, (row) => row.fight_id);
         return fights.map((fight) => {
             const dots = fight.dots ? JSON.parse(fight.dots) as {enemy?: DotDamage; player?: DotDamage} : null;
+            const opponent = fight.opponent === null ? null : toOpponent(JSON.parse(fight.opponent));
             return {
                 day       : fight.day,
                 durationMs: fight.duration_ms,
@@ -734,6 +797,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
                     stars   : row.stars,
                     team    : row.team,
                 })),
+                ...opponent ? {opponent} : {},
                 playerDots      : dots?.player,
                 playerHpEnd     : fight.player_hp_end,
                 playerMaxHp     : fight.player_max_hp,
@@ -777,7 +841,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         FROM fight_items fi
         JOIN fights f ON f.id = fi.fight_id
         JOIN runs r ON r.id = f.run_id
-        WHERE fi.team = :player AND fi.slot > 0 AND ${MATCHES_FILTER}
+        WHERE fi.team = :player AND fi.slot > 0 AND ${BEFORE_ENDLESS('f')} AND ${MATCHES_FILTER}
         GROUP BY fi.item
     `).all({...filterValues(filter), player: PLAYER}) as unknown as FightStatRow[];
 
@@ -786,7 +850,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             SELECT e.run_id, e.item, e.type, e.day
             FROM events e
             JOIN runs r ON r.id = e.run_id
-            WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND ${MATCHES_FILTER}
+            WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND ${BEFORE_ENDLESS('e')} AND ${MATCHES_FILTER}
         ),
         first_buys AS (
             SELECT item, AVG(first_day) AS avgBuyDay
@@ -879,6 +943,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             db.close();
         },
         countRuns,
+        decidedRun,
         deleteRun,
         endRun,
         fightStats,
@@ -888,6 +953,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         itemNames,
         itemRarities,
         listRuns,
+        markEndless,
         readingBytes,
         rememberItemName,
         runEvents,
@@ -896,6 +962,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         runReadings,
         saveProgress,
         setFightResult,
+        setStartRating,
         shopStats,
         startRun,
         transaction,

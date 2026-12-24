@@ -9,6 +9,7 @@ const run = (id: number, overrides: Partial<RunSummary> = {}): RunSummary => ({
     complete      : true,
     conceded      : false,
     encounters    : [],
+    endlessFrom   : null,
     favourite     : false,
     finalDay      : 12,
     firstDay      : null,

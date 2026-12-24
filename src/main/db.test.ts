@@ -350,6 +350,22 @@ describe('statistics', () => {
         expect(seeded().fightStats({})).toEqual([{avgDamage: 200, avgTriggers: 6, fights: 2, item: 'petalStaff'}]);
     });
 
+    it('leaves what a run did in endless out of the figures across runs', () => {
+        const db = seeded();
+        const runId = db.listRuns({}).find(({run}) => run.source === 'live')?.run.id ?? 0;
+        const before = {fights: db.fightStats({}), shop: db.shopStats({})};
+        db.addFight(runId, {...fight([fightItem('petalStaff', {damageLog: 9000, triggersLog: 90}), fightItem('nugget', {damageLog: 1})]), day: 12});
+        db.addEvent(runId, event('offer', 'nugget', 0, 12));
+        db.addEvent(runId, event('buy', 'brewToday', -35, 12));
+        expect(db.fightStats({})).not.toEqual(before.fights);
+
+        db.markEndless(runId, 12);
+        db.markEndless(runId, 14);
+
+        expect(db.getRun(runId)?.run.endless_from).toBe(12);
+        expect({fights: db.fightStats({}), shop: db.shopStats({})}).toEqual(before);
+    });
+
     it('counts how often an item was offered and bought, and averages the day it was first bought per run', () => {
         const db = seeded();
         // Buying a second copy later in the same run should not shift the first-bought day.

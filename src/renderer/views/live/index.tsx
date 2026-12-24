@@ -5,6 +5,7 @@ import {ArrowRight} from 'lucide-react';
 
 import type {LiveView} from '@/lib/live';
 
+import {OpponentFigures} from '@/components/opponent-figures';
 import {PlayerName} from '@/components/player-name';
 import {StatIcon} from '@/components/stat-icon';
 import {Button} from '@/components/ui/button';
@@ -111,7 +112,8 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
         ? Math.round(sample.totalEnemyRating / sample.day)
         : detail?.run.avgEnemyRating ?? null;
 
-    if (sample.phase === 'end') {
+    // The end screen stays up behind a run that is played on, which is not over to look at.
+    if (sample.phase === 'end' && (detail?.run.endlessFrom ?? null) === null) {
         const wonRun = (sample.trophies ?? 0) >= WIN_TROPHIES;
         const ratingBefore = detail?.run.ratingBefore ?? null;
         const ratingAfter = sample.rating ?? detail?.run.ratingAfter ?? null;
@@ -307,6 +309,14 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                     <Health
                         average={oak ? null : average?.enemy ?? null}
                         bar={oak ? null : sample.enemy}
+                        beside={sample.opponent && live.opponent && (
+                            <OpponentFigures
+                                brief
+                                className='shrink-0 flex-nowrap self-center text-xs game-lettering'
+                                opponent={sample.opponent}
+                                text={live.opponent}
+                            />
+                        )}
                         name={opponent}
                         pace={oak ? null : pace?.enemy ?? null}
                         theirs

@@ -27,6 +27,7 @@ const run = (id: number, tower: string[], pouch: string[] = []): RunSummary => (
     complete      : true,
     conceded      : false,
     encounters    : [],
+    endlessFrom   : null,
     favourite     : false,
     finalDay      : 10,
     firstDay      : null,

@@ -113,6 +113,19 @@ describe('ranked rating', () => {
         expect(start).toMatchObject({kind: 'start', start: {mode: 'ranked', rating: 6627}});
     });
 
+    it('takes a rating read before the stake came off as the one the run began on', () => {
+        const actions = play([{mode: 'ranked', rating: 6695}, {mode: 'ranked', rating: 6695}, {mode: 'ranked', rating: 6595}, {mode: 'ranked', rating: 6595}]);
+
+        expect(actions.filter((action) => action.kind === 'startRating')).toEqual([{kind: 'startRating', rating: 6695}]);
+    });
+
+    it('reads nothing into a rating that moves otherwise, or on the end screen', () => {
+        const moved = play([{mode: 'ranked', rating: 6595}, {mode: 'ranked', rating: 6573}, {mode: 'casual', rating: 6473}]);
+        const scored = play([{mode: 'ranked', rating: 6595}, {endScreen: true, mode: 'ranked', phase: 'end', rating: 6495}]);
+
+        expect([...moved, ...scored].filter((action) => action.kind === 'startRating')).toEqual([]);
+    });
+
     it('has no rating to correct when none was read', () => {
         const [start] = play([{mode: 'ranked', rating: null}]);
 
@@ -954,6 +967,78 @@ describe('run end', () => {
 
 // From a real run: three characters between days, Count Vlado chosen a moment later, and
 // his two skills on screen for about a second before one was taken.
+describe('endless', () => {
+    const dagger = item(401, 'poisonDagger', {slot: 7, team: 2});
+    // A run decided on day 13 with its tenth trophy, the end screen staying up from there on.
+    const decided: Partial<Sample>[] = [
+        {day: 13, gold: 61, items: [staff], phase: 'between', trophies: 9},
+        {day: 13, endScreen: true, gold: 61, items: [staff], phase: 'end', trophies: 10},
+    ];
+    const on = (day: number, more: Partial<Sample>): Partial<Sample> => ({day, endScreen: true, gold: 126, items: [staff, brew], phase: 'end', trophies: 10, ...more});
+    const kinds = (actions: Action[]): string[] => actions.map((action) => action.kind);
+
+    it('carries a decided run on through the days played after it, and leaves what it was decided on alone', () => {
+        const actions = play([
+            ...decided,
+            // The day moves on behind the end screen before the next shop opens.
+            {day: 14, endScreen: true, gold: 61, items: [staff], phase: 'end', trophies: 10},
+            on(14, {gold: 161, items: [staff], offers: shop, phase: 'shop'}),
+            on(14, {offers: [shop[0], shop[2]], phase: 'shop'}),
+            on(14, {enemy: {hp: 400, maxHp: 658}, enemyName: 'Bocary', items: [staff, brew, dagger], phase: 'combat', totalDamage: 258}),
+            on(14, {enemy: {hp: -4, maxHp: 658}, enemyName: 'Bocary', items: [staff, brew, dagger], phase: 'combat', totalDamage: 662}),
+            on(14, {}),
+            on(15, {}),
+            {inRun: false, phase: 'menu', t: 10_000},
+            {inRun: false, phase: 'menu', t: 14_000},
+        ]);
+        const from = actions.findIndex((action) => action.kind === 'endless');
+
+        expect(ends(actions)).toHaveLength(1);
+        expect(ends(actions)[0]).toMatchObject({complete: true, day: 13, trophies: 10});
+        expect(actions[from]).toMatchObject({day: 14, kind: 'endless', packs: ['moon', 'witch']});
+        expect(kinds(actions.slice(0, from))).toContain('end');
+        expect(kinds(actions.slice(from + 1)).filter((kind) => !['event', 'snapshot'].includes(kind))).toEqual(['fight', 'left']);
+        expect(events(actions.slice(from))).toEqual(['income::100', 'buy:brewToday:-35']);
+        expect(fights(actions)).toMatchObject([{day: 14, enemyName: 'Bocary', result: 'win'}]);
+    });
+
+    it('reads nothing into the day moving on behind an end screen that is then left', () => {
+        const actions = play([
+            ...decided,
+            {day: 14, endScreen: true, gold: 61, items: [staff], phase: 'end', trophies: 10},
+            {inRun: false, phase: 'menu', t: 10_000},
+        ]);
+
+        expect(kinds(actions)).not.toContain('endless');
+        expect(kinds(actions)).not.toContain('left');
+    });
+
+    it('takes up endless play it comes in on, from the next day that opens', () => {
+        const actions = play([
+            on(15, {phase: 'shop'}),
+            on(15, {}),
+            on(16, {gold: 226, offers: shop, phase: 'shop'}),
+            on(16, {gold: 211, offers: shop.slice(1), phase: 'shop'}),
+        ]);
+
+        expect(kinds(actions)).not.toContain('start');
+        expect(actions.find((action) => action.kind === 'endless')).toMatchObject({day: 16});
+        expect(events(actions)).toEqual(['buy:boneClub:-15']);
+    });
+
+    it('closes endless and opens the next run when one begins without the menu being seen', () => {
+        const actions = play([
+            ...decided,
+            on(14, {offers: shop, phase: 'shop'}),
+            // Quitting puts the numbers back a moment before a new run has a shop.
+            {day: 1, gold: 55, items: [], lives: 10, phase: 'between', trophies: 0},
+            {day: 1, gold: 55, items: [], lives: 10, offers: shop, phase: 'shop', trophies: 0},
+        ]);
+
+        expect(kinds(actions).filter((kind) => ['end', 'endless', 'left', 'start'].includes(kind))).toEqual(['start', 'end', 'endless', 'left', 'start']);
+    });
+});
+
 describe('encounters', () => {
     const vlado: EncounterCharacter = {id: 700, key: 'chooseDraven', name: 'Count Vlado', skills: ['Gain Amulet', 'Cursed Item']};
     const lyra: EncounterCharacter = {id: 701, key: 'chooseLyra', name: 'Lyra', skills: ['Restoration', 'Free Rolls']};

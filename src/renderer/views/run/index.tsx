@@ -13,6 +13,7 @@ import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
+import {Switch} from '@/components/ui/switch';
 import {keepFilters} from '@/lib/filters';
 import {formatDate, formatNumber, formatOptional, MODE_LABELS, percent, plural, runResult} from '@/lib/format';
 import {countRerolls} from '@/lib/gold';
@@ -223,6 +224,7 @@ const SaveOnly = (): JSX.Element => (
 export const RunDetail = (): JSX.Element => {
     const {runId} = useParams({from: '/runs/$runId'});
     const detail = useRun(Number(runId));
+    const [withEndless, setWithEndless] = useState(true);
 
     if (detail.isPending) {
         return (
@@ -264,9 +266,17 @@ export const RunDetail = (): JSX.Element => {
         );
     }
 
-    const {events, fights, gold, run} = detail.data;
+    const {opponents, run} = detail.data;
+    const {endlessFrom} = run;
+    // The run as it was decided, and with the switch on what was played on after it.
+    const upTo = <Row extends {day: number}>(rows: Row[], endless: boolean): Row[] => (endlessFrom === null || endless
+        ? rows
+        : rows.filter((row) => row.day < endlessFrom));
+    const events = upTo(detail.data.events, withEndless);
+    const fights = upTo(detail.data.fights, withEndless);
+    const gold = upTo(detail.data.gold, withEndless);
     const recorded = run.source !== 'save';
-    const rerollCounts = countRerolls(events);
+    const rerollCounts = countRerolls(upTo(detail.data.events, false));
     const rerolls = rerollCounts.free + rerollCounts.paid;
     const build = (
         <Build
@@ -278,6 +288,15 @@ export const RunDetail = (): JSX.Element => {
         <Page
             actions={(
                 <div className='flex items-center gap-2'>
+                    {endlessFrom !== null && (
+                        <label className='mr-2 flex items-center gap-2 text-xs text-muted-foreground'>
+                            Endless
+                            <Switch
+                                checked={withEndless}
+                                onCheckedChange={setWithEndless}
+                            />
+                        </label>
+                    )}
                     <DeleteAction runId={run.id} />
                     <BackLink />
                 </div>
@@ -304,7 +323,7 @@ export const RunDetail = (): JSX.Element => {
         >
             <div className='flex flex-col gap-4'>
                 <RunFacts
-                    fights={fights}
+                    fights={upTo(detail.data.fights, false)}
                     rerolls={rerolls}
                     run={run}
                 />
@@ -339,8 +358,10 @@ export const RunDetail = (): JSX.Element => {
                         )}
                         <Timeline
                             build={run.items}
+                            endlessFrom={withEndless ? endlessFrom : null}
                             events={events}
                             fights={fights}
+                            opponents={opponents}
                         />
                     </>
                 )}

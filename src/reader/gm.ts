@@ -16,6 +16,12 @@ export interface RValue {
     pointer: number;
 }
 
+export interface StringPlace {
+    length: number;
+    // The address of the text itself.
+    text  : number;
+}
+
 export const KIND = {
     array    : 2,
     bool     : 13,
@@ -106,7 +112,9 @@ export const readCString = (read: Read, address: number, maxLength: number): nul
     return buffer.toString('utf8', 0, end === -1 ? buffer.length : end);
 };
 
-export const readString = (read: Read, address: number | undefined, maxLength = 256): null | string => {
+// Where a string value keeps its text and how long that is, without reading the text. The
+// game never changes a string in place: a new value is a new text somewhere else.
+export const locateString = (read: Read, address: number | undefined): null | StringPlace => {
     if (address === undefined) {
         return null;
     }
@@ -115,12 +123,16 @@ export const readString = (read: Read, address: number | undefined, maxLength = 
         return null;
     }
     const ref = read(value.pointer, 16);
-    if (!ref) {
+    return ref ? {length: ref.readInt32LE(12), text: readPointer(ref, 0)} : null;
+};
+
+export const readString = (read: Read, address: number | undefined, maxLength = 256): null | string => {
+    const place = locateString(read, address);
+    if (!place) {
         return null;
     }
-    const length = ref.readInt32LE(12);
-    const wanted = length > 0 && length < maxLength ? length + 1 : maxLength;
-    return readCString(read, readPointer(ref, 0), wanted);
+    const wanted = place.length > 0 && place.length < maxLength ? place.length + 1 : maxLength;
+    return readCString(read, place.text, wanted);
 };
 
 export const readArray = (read: Read, address: number | undefined, limit = 64): RValue[] => {

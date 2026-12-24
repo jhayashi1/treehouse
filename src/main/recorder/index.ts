@@ -74,6 +74,17 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
             }
             return false;
         }
+        if (action.kind === 'endless') {
+            // The run whose end screen is up. After the app is restarted that is the last
+            // one on record, if this can be it.
+            const decided = endedRunId ?? db.decidedRun(action.day, action.packs, action.t) ?? null;
+            if (decided !== null) {
+                db.markEndless(decided, action.day);
+            }
+            runId = decided;
+            endedRunId = decided;
+            return decided !== null;
+        }
         if (runId === null) {
             return false;
         }
@@ -100,6 +111,10 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
                     rememberName(item.item, item.name);
                 }
                 return true;
+            case 'left':
+                endedRunId = runId;
+                runId = null;
+                return true;
             case 'progress':
                 db.saveProgress(runId, action.progress);
                 return false;
@@ -109,6 +124,9 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
             case 'snapshot':
                 db.addSnapshot(runId, action.snapshot);
                 return false;
+            case 'startRating':
+                db.setStartRating(runId, action.rating);
+                return true;
         }
     };
 

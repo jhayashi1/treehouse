@@ -185,6 +185,73 @@ describe('recorder', () => {
         expect(db.countRuns()).toBe(0);
     });
 
+    it('stores the rating a ranked run began on when the stake comes off after its first reading', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        recorder.push({...base, day: 1, mode: 'ranked', rating: 6695, t: 0}, null);
+        const id = recorder.runId() ?? 0;
+        expect(db.getRun(id)?.run.rating_before).toBe(6795);
+
+        expect(recorder.push({...base, day: 1, mode: 'ranked', rating: 6595, t: 1000}, null)).toBe(true);
+        expect(db.getRun(id)?.run.rating_before).toBe(6695);
+
+        // Picked up again by a restarted app, it is the same run.
+        const restarted = createRecorder(db, new Map());
+        restarted.push({...base, day: 2, mode: 'ranked', rating: 6595, t: 2000}, null);
+        expect(restarted.runId()).toBe(id);
+        expect(db.countRuns()).toBe(1);
+    });
+
+    it('records endless days against the run they follow, which stays as it was decided', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const now = Date.now();
+        const push = (offset: number, overrides: Partial<Sample>): boolean => recorder.push({...base, t: now + offset, ...overrides}, null);
+        const on = (day: number, more: Partial<Sample>): Partial<Sample> => ({day, endScreen: true, gold: 126, items: [staff], phase: 'end', trophies: 10, ...more});
+
+        push(0, {day: 13, gold: 61, items: [staff], trophies: 9});
+        const id = recorder.runId() ?? 0;
+        push(1000, on(13, {gold: 61, rating: 6555}));
+        const asDecided = db.getRun(id)?.run;
+        expect(asDecided).toMatchObject({complete: 1, endless_from: null, final_day: 13, rating_after: 6555, trophies: 10});
+
+        push(2000, on(14, {gold: 161, offers: [brewOffer], phase: 'shop'}));
+        push(3000, on(14, {items: [staff, brew], phase: 'shop'}));
+        push(4000, on(15, {gold: 400, rating: 6400, trophies: 11}));
+        expect(recorder.runId()).toBe(id);
+        expect(db.getRun(id)?.run).toEqual({...asDecided, endless_from: 14});
+        expect(db.runEvents(id).filter((event) => event.day === 14).map((event) => event.type)).toEqual(['offer', 'income', 'buy']);
+
+        // A restarted app finds the run that is being played on, and no other.
+        const restarted = createRecorder(db, new Map());
+        restarted.push({...base, ...on(15, {gold: 400}), t: now + 5000}, null);
+        restarted.push({...base, ...on(16, {gold: 500, offers: [brewOffer], phase: 'shop'}), t: now + 6000}, null);
+        expect(restarted.runId()).toBe(id);
+        expect(db.getRun(id)?.run.endless_from).toBe(14);
+
+        push(7000, {inRun: false, phase: 'menu'});
+        push(11_000, {inRun: false, phase: 'menu'});
+        push(12_000, {inRun: false, phase: 'menu'});
+        expect(recorder.runId()).toBeNull();
+        expect(db.countRuns()).toBe(1);
+    });
+
+    it('records no endless play it cannot put to the last run on record', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const on = (day: number, more: Partial<Sample>): Sample => ({...base, day, endScreen: true, phase: 'end', t: Date.now(), trophies: 10, ...more});
+
+        recorder.push({...base, day: 13, packs: ['flame'], t: Date.now() - 2000, trophies: 9}, null);
+        recorder.push(on(13, {packs: ['flame'], t: Date.now() - 1000}), null);
+
+        const restarted = createRecorder(db, new Map());
+        restarted.push(on(15, {}), null);
+        expect(restarted.push(on(16, {offers: [brewOffer], phase: 'shop'}), null)).toBe(false);
+        expect(restarted.runId()).toBeNull();
+        expect(db.listRuns({}).map(({run}) => run.endless_from)).toEqual([null]);
+    });
+
     it('records average enemy rating and updates rating_after when the end screen finishes scoring', () => {
         const db = openDatabase(':memory:');
         const recorder = createRecorder(db, new Map());

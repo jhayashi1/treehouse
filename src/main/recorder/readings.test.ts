@@ -105,7 +105,7 @@ describe('a reading\'s line', () => {
         // A change deep inside counts, as does a field this code has never heard of.
         const hit = at(1300, {items: [{...staff, counters: {damageLog: 18}}]});
         expect(JSON.parse(lineOf(first, hit))).toEqual(hit);
-        const wider = {...first, opponent: {perk: 'perk3'}, t: 1300};
+        const wider = {...first, t: 1300, weather: {sky: 'clear'}};
         expect(JSON.parse(lineOf(first, wider))).toEqual(wider);
         expect(lineOf(wider, {...wider, t: 1600})).toBe('300');
     });

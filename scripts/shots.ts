@@ -8,6 +8,7 @@ import type {Page} from 'playwright-core';
 // the narrowest the window goes; anything that runs off the side is reported.
 //   bun run build && bun run shots        pictures land in out/shots
 //   bun run shots --only=04               only the pictures whose names start with 04
+//   bun run shots --height=640            in a window that tall, into out/shots/h640
 import {existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
@@ -15,7 +16,7 @@ import {chromium} from 'playwright-core';
 
 import type {Handlers} from '../src/main/ipc';
 import type {EncounterCharacter, EncounterSkill, LiveItem, RunEvent, Sample, ShopOffer, SpecialSlot} from '../src/shared/live';
-import type {Api, LiveState} from '../src/shared/types';
+import type {Api, LiveState, RunDetail} from '../src/shared/types';
 
 import {loadCatalog} from '../src/main/catalog';
 import {openDatabase} from '../src/main/db';
@@ -27,6 +28,8 @@ import {insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} fr
 import {API_METHODS} from '../src/shared/types';
 
 interface Shot {
+    // Shows the run as one played on in endless from this day.
+    endlessFrom?: number;
     height?: number;
     live?  : LiveState;
     name   : string;
@@ -38,9 +41,7 @@ interface Shot {
 }
 
 const RENDERER = join(import.meta.dirname, '..', 'out', 'renderer');
-const OUTPUT = join(import.meta.dirname, '..', 'out', 'shots');
 const VERSION = '0.6.5.2';
-const HEIGHT = 820;
 const WIDTHS = [{folder: '', width: 1304}, {folder: 'narrow', width: 1024}];
 
 const MIME: Record<string, string> = {
@@ -228,6 +229,9 @@ const SCRIPT: [number, Partial<Sample>][] = [
 const args = process.argv.slice(2);
 const databaseFile = args.find((arg) => !arg.startsWith('--')) as string | undefined;
 const only = args.find((arg) => arg.startsWith('--only='))?.slice('--only='.length) ?? '';
+const asked = args.find((arg) => arg.startsWith('--height='))?.slice('--height='.length);
+const HEIGHT = asked === undefined ? 820 : Number(asked);
+const OUTPUT = join(import.meta.dirname, '..', 'out', 'shots', asked === undefined ? '' : `h${asked}`);
 const db = openDatabase(databaseFile ?? ':memory:');
 const observedNames = db.itemNames();
 const gameDir = findGameDir();
@@ -283,7 +287,7 @@ const hoverEncounter = async (page: Page): Promise<void> => {
     await page.getByRole('tooltip').waitFor();
 };
 
-const press = (name: string, role: 'button' | 'radio' | 'tab' = 'button') => async (page: Page): Promise<void> => {
+const press = (name: string, role: 'button' | 'radio' | 'switch' | 'tab' = 'button') => async (page: Page): Promise<void> => {
     await page.getByRole(role, {name}).first().click();
 };
 
@@ -445,6 +449,8 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {height: 1500, name: '05-run-recorded', route: `${runRoute}?day=2`},
     {height: 1500, name: '05-run-shield', route: runRoute, steps: press('Shield and healing', 'radio')},
     {height: 1500, name: '05-run-triggers', route: runRoute, steps: press('Triggers', 'radio')},
+    {endlessFrom: 3, height: 1500, name: '05-run-endless', route: runRoute},
+    {endlessFrom: 3, height: 1500, name: '05-run-endless-off', route: runRoute, steps: press('Endless', 'switch')},
     {name: '06-run-from-save', route: `/runs/${String(saveRun?.id ?? 0)}`},
     {name: '06-run-encounter-taken', route: `/runs/${String(saveRun?.id ?? 0)}`, steps: hoverEncounter},
     {height: 900, name: '05-run-encounter-offered', route: runRoute, steps: hoverEncounter},
@@ -468,6 +474,10 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
 const nothing = (): void => undefined;
 
 // The same answers the app gives, apart from the ones that would act on this computer.
+const withEndless = (detail: null | RunDetail, from: number | undefined): null | RunDetail => (detail && from !== undefined
+    ? {...detail, run: {...detail.run, endlessFrom: from}}
+    : detail);
+
 const handlersFor = (shot: Shot): Handlers => ({
     checkForUpdates: nothing,
     deleteRun      : () => false,
@@ -477,7 +487,7 @@ const handlersFor = (shot: Shot): Handlers => ({
     itemStats      : (filter) => itemStats(db, catalog, filter),
     live           : () => shot.live ?? live,
     openPath       : nothing,
-    run            : (runId) => runDetail(db, catalog, runId),
+    run            : (runId) => withEndless(runDetail(db, catalog, runId), shot.endlessFrom),
     runs           : (filter) => db.listRuns(filter).map((stored) => toSummary(catalog, stored)),
     setLiveCapture : nothing,
     status         : () => ({

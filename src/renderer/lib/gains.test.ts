@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
 
-import type {LiveItem} from '../../shared/live';
+import type {LiveItem, Opponent} from '../../shared/live';
 
 import {gainsBetween, gainsByStat, gainsGiven, gainsInFight, neighbourSlot, statsBefore} from './gains';
 
@@ -116,6 +116,25 @@ describe('gainsGiven', () => {
     });
 });
 
+const NOBODY: Opponent = {
+    day        : null,
+    dps        : {},
+    encounters : [],
+    gold       : null,
+    income     : null,
+    items      : [],
+    level      : null,
+    lives      : null,
+    luck       : null,
+    maxHp      : null,
+    name       : null,
+    perk       : null,
+    rating     : null,
+    shockDamage: null,
+    slots      : [],
+    trophies   : null,
+};
+
 describe('statsBefore', () => {
     it('follows the stats outside a fight and holds them through one', () => {
         const shop = statsBefore(new Map(), [item(1, 1, {multicast: 18})], false);
@@ -124,5 +143,17 @@ describe('statsBefore', () => {
         expect(fight.get(1)).toEqual({multicast: 18});
         expect(fight.get(2)).toEqual({damage: 5});
         expect(statsBefore(fight, [item(1, 1, {multicast: 21})], false).get(1)).toEqual({multicast: 21});
+    });
+
+    it('takes an opponent\'s item back to the stats in the game\'s record of them', () => {
+        const theirs = item(2, 7, {crit: 75, haste: 0}, {team: 2});
+        const opponent = {...NOBODY, items: [{item: 'item2', price: 35, rotation: 0, slot: 7, stars: 0, stats: {crit: 60}}]};
+        const first = statsBefore(new Map(), [item(1, 7, {crit: 10}), theirs], true, opponent);
+
+        // What the record leaves out stays as first read, and your own items are not theirs.
+        expect(first.get(2)).toEqual({crit: 60, haste: 0});
+        expect(first.get(1)).toEqual({crit: 10});
+        // The record goes a moment before the tower does; what it said stands.
+        expect(statsBefore(first, [{...theirs, stats: {crit: 90, haste: 0}}], true, null).get(2)).toEqual({crit: 60, haste: 0});
     });
 });

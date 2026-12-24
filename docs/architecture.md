@@ -19,12 +19,13 @@ flowchart LR
 - Uses `koffi` (`win32.ts`) for read-only Win32 process access (`OpenProcess`, `VirtualQueryEx`, `ReadProcessMemory`).
 - Calibrates dynamically on attach (`calibrate.ts`) using MSVC RTTI vtable lookup + variable name tables + `data.win` object hierarchy (`datawin.ts`).
 - Polls the game and emits a typed `Sample` (`src/shared/live.ts`) containing only allowlisted variables (never touching auth tokens or secrets).
+- `opponent.ts` takes the opponent's record from the game field by field; the Steam id in it is never read out (`docs/decisions.md` 42).
 
 ### 2. Main Process (`src/main/`)
 - **`index.ts`**: Pins `userData` to `%APPDATA%\treehouse` (migrating `%APPDATA%\oaken-tracker` if present), enforces single-instance lock, wires IPC handlers, save watcher, live reader, icon extraction, and auto-updater.
 - **`recorder/`**:
   - `reduce.ts`: Pure state machine turning `Sample` streams into `Action[]` (`start`, `progress`, `snapshot`, `event`, `fight`, `end`, `rating`, `match`).
-  - `index.ts`: Applies actions inside a single SQLite transaction per sample, maintains `runId` (including holding the just-finished run ID while the end screen is up), and remembers observed item names.
+  - `index.ts`: Applies actions inside a single SQLite transaction per sample, maintains `runId` (including holding the just-finished run ID while the end screen is up, and taking it up again when that run is played on in endless), and remembers observed item names.
   - `readings.ts`: Wraps the recorder (`keepReadings`) and stores every reading of a run as it came (see Raw readings).
   - `rederive.ts`: Replays a run's stored readings through `reduce` and returns the events and combats they give.
 - **`db.ts`**: Synchronous SQLite (`node:sqlite` `DatabaseSync`) in WAL mode with foreign keys enabled and append-only `PRAGMA user_version` migrations.
