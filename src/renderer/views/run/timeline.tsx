@@ -149,8 +149,18 @@ const Side = ({color, dots, fatigue, items, marked, onMark, owner}: SideProps): 
         <Column
             end={items.length > 0 && (
                 <span className='flex shrink-0 items-center gap-3 text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase'>
-                    <span className='w-12 text-right'>Triggers</span>
-                    <span className='w-14 text-right'>Damage</span>
+                    <span className='flex w-12 justify-end'>
+                        <StatIcon
+                            className='size-4'
+                            stat='triggers'
+                        />
+                    </span>
+                    <span className='flex w-14 justify-end'>
+                        <StatIcon
+                            className='size-4'
+                            stat='damage'
+                        />
+                    </span>
                 </span>
             )}
             title={(

@@ -72,4 +72,4 @@ See also:
 
 ### 11. Wording
 - On screen it is a "combat", never a "fight" (`docs/decisions.md` 29). Code keeps `fight` in identifiers, files and tables.
-- A gain an item keeps is marked "(permanent)"; one for the combat only, "(this combat)".
+- A gain an item keeps is marked "(permanent)"; one for the combat only, "(temporary)".

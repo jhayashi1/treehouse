@@ -426,6 +426,9 @@ export const Live = (): JSX.Element => {
                     ? <p className='text-sm text-muted-foreground'>What you buy, who you meet and how each combat goes shows up here, a card for each day.</p>
                     : (
                         <Days
+                            combat={sample.items.some((item) => item.team !== PLAYER)
+                                ? {opponent: sample.enemyName, underWay: sample.phase === 'combat'}
+                                : null}
                             day={sample.day}
                             live={events}
                             runId={runId}

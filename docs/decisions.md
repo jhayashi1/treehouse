@@ -117,7 +117,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 
 ## 25. One gain figure per stat, with its breakdown on hover
 - **Context**: A stat gained both for good and for the combat showed as two figures side by side (decision 14), which read as two separate things.
-- **Decision**: `GainChips` groups an item's gains by stat into one figure for the whole change: gold with the lasting mark when all of it is kept, green when all of it is for the combat, and the plain text colour behind a half-gold, half-green dot when it is both. Its tooltip gives the value before, the kept part marked "(permanent)", the part marked "(this combat)", and the value now. The same sentence is its accessible name.
+- **Decision**: `GainChips` groups an item's gains by stat into one figure for the whole change: gold with the lasting mark when all of it is kept, green when all of it is for the combat, and the plain text colour behind a half-gold, half-green dot when it is both. Its tooltip gives the value before, the kept part marked "(permanent)", the part marked "(temporary)", and the value now. The same sentence is its accessible name.
 - **Consequence**: Figures are focusable. A record that cannot say which kind a gain was shows it green with no marker.
 
 ## 26. A recorded combat shows both towers and each item's stats

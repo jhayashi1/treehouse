@@ -269,7 +269,10 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                             onSort={onSort}
                             sort={sort}
                         >
-                            Triggers
+                            <StatIcon
+                                className='size-4'
+                                stat='triggers'
+                            />
                         </SortHeader>
                         <SortHeader
                             align='right'
@@ -278,7 +281,10 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                             onSort={onSort}
                             sort={sort}
                         >
-                            Damage
+                            <StatIcon
+                                className='size-4'
+                                stat='damage'
+                            />
                         </SortHeader>
                     </TableRow>
                     <TableRow className='hover:bg-transparent'>

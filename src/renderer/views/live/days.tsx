@@ -29,7 +29,14 @@ interface CaptureSwitchProps {
     enabled: boolean;
 }
 
+interface Combat {
+    opponent: null | string;
+    underWay: boolean;
+}
+
 interface DayCardProps {
+    // The combat on screen, on today's card: who it is against, and whether it is still going.
+    combat? : Combat | null;
     fights  : FightRecord[];
     lost    : number;
     // Told how much room the card's pictures have. Every card has the same, so one tells.
@@ -42,6 +49,8 @@ interface DayCardProps {
 }
 
 interface DaysProps {
+    // The combat on screen, if there is one.
+    combat: Combat | null;
     day  : null | number;
     // The latest events, which can be newer than what the run's record held when it was read.
     live : RunEvent[];
@@ -274,8 +283,14 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
     );
 };
 
-const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps): JSX.Element => {
+const DayCard = ({combat = null, fights, lost, measure, row, rows, runId, today}: DayCardProps): JSX.Element => {
     const against = describeDayFight(fights);
+    // A combat that is going on, or that has ended and is not on record yet, speaks for today
+    // before the day's last result does.
+    const fighting = combat !== null && (combat.underWay || !against);
+    const said = fighting
+        ? {opponent: combat.opponent, words: combat.opponent === null ? 'In combat' : 'In combat with'}
+        : against ?? {opponent: null, words: today ? 'No combat yet' : ''};
     const things = [...row.bought, ...row.other.filter((event) => !['choice', 'health', 'level', 'lose'].includes(event.type))].toSorted((a, b) => a.t - b.t);
     const most = rows * (today ? ACROSS_TODAY : ACROSS_PAST);
     const shown = things.length > most ? things.slice(1 - most) : things;
@@ -303,8 +318,9 @@ const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps)
                         row={row}
                     />
                 </div>
-                <p className='h-4 truncate text-xs leading-4 text-muted-foreground'>{against ? against.words : (today ? 'No combat yet' : '')}
-                    {against?.opponent && <PlayerName className='ml-1'>{against.opponent}</PlayerName>}
+                <p className='h-4 truncate text-xs leading-4 text-muted-foreground'>
+                    {said.words}
+                    {said.opponent && <PlayerName className='ml-1'>{said.opponent}</PlayerName>}
                 </p>
             </div>
             <ul
@@ -329,7 +345,7 @@ const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps)
     );
 };
 
-export const Days = ({day, live, runId}: DaysProps): JSX.Element => {
+export const Days = ({combat, day, live, runId}: DaysProps): JSX.Element => {
     const {data: detail} = useRun(runId);
     // The height the pictures have in a card, which follows the window's.
     const [room, setRoom] = useState(0);
@@ -355,6 +371,7 @@ export const Days = ({day, live, runId}: DaysProps): JSX.Element => {
             <ol className='flex h-full flex-row-reverse gap-1.5 overflow-x-auto'>
                 {[today, ...rows.filter((row) => row !== today).toReversed()].map((row) => (
                     <DayCard
+                        combat={row === today ? combat : null}
                         fights={fights.filter((fight) => fight.day === row.day)}
                         key={row.day}
                         lost={lost.get(row.day) ?? 0}

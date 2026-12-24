@@ -137,7 +137,7 @@ export const gainMarker = (kept?: boolean): string => {
     if (kept === undefined) {
         return '';
     }
-    return kept ? '(permanent)' : '(this combat)';
+    return kept ? '(permanent)' : '(temporary)';
 };
 
 // What one stat changed by in a combat, in a sentence: where it started and ended and, when
