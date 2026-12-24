@@ -5,7 +5,7 @@ interface PageProps {
     // Sits ahead of the title, for the one thing to know first.
     before?  : ReactNode;
     children : ReactNode;
-    subtitle : ReactNode;
+    subtitle?: ReactNode;
     // Sits after the title, for what kind of thing it is.
     tags?    : ReactNode;
     title    : string;
@@ -20,7 +20,7 @@ export const Page = ({actions, before, children, subtitle, tags, title}: PagePro
                     <h1 className='text-2xl font-semibold tracking-tight'>{title}</h1>
                     {tags}
                 </div>
-                <div className='mt-1 text-xs text-muted-foreground'>{subtitle}</div>
+                {subtitle && <div className='mt-1 text-xs text-muted-foreground'>{subtitle}</div>}
             </div>
             {actions}
         </header>

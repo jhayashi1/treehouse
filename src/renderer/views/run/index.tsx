@@ -259,7 +259,7 @@ export const RunDetail = (): JSX.Element => {
                 </div>
             )}
             before={<ResultBadge result={runResult(run)} />}
-            subtitle={recorded ? 'Recorded live, day by day' : 'From the game\'s save file'}
+            subtitle={recorded ? undefined : 'From the game\'s save file'}
             tags={run.mode !== 'unknown' && <Pill tone='muted'>{MODE_LABELS[run.mode]}</Pill>}
             title={`Run on ${formatDate(run.playedOn)}`}
         >
