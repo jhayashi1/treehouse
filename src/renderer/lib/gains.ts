@@ -61,8 +61,13 @@ const GIVEN_STATS: Partial<Record<string, readonly string[]>> = {
     wrench         : ['multicast'],
 };
 
+// Stats omitted from gain chips. Vampire items inherently carry lifesteal and flip
+// lifestealTemp from 0 to 1 during their first combat, so it is noise rather than a gain.
+const IGNORED_STATS = new Set(['lifesteal']);
+const TRACKED_STATS = ITEM_STATS.filter((stat) => !IGNORED_STATS.has(stat));
+
 // The stats that differ between two readings of an item, in the game's usual order.
-export const gainsBetween = (from: Stats, to: Stats): Gain[] => ITEM_STATS
+export const gainsBetween = (from: Stats, to: Stats): Gain[] => TRACKED_STATS
     .filter((stat) => stat in from && stat in to && Math.abs(to[stat] - from[stat]) >= NOTICEABLE)
     .map((stat) => ({from: from[stat], stat, to: to[stat]}));
 
@@ -77,7 +82,7 @@ export const gainsInFight = (before: Stats, after: {lasting?: Stats; stats: Stat
     if (!lasting) {
         return gainsBetween(before, stats);
     }
-    return ITEM_STATS.filter((stat) => stat in before && stat in stats && stat in lasting).flatMap((stat): Gain[] => {
+    return TRACKED_STATS.filter((stat) => stat in before && stat in stats && stat in lasting).flatMap((stat): Gain[] => {
         if (beforeLasting && stat in beforeLasting) {
             const keptDelta = lasting[stat] - beforeLasting[stat];
             const split = before[stat] + keptDelta;

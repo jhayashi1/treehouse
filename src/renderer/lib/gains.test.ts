@@ -29,6 +29,10 @@ describe('gainsBetween', () => {
     it('ignores the noise of a stored fraction', () => {
         expect(gainsBetween({cooldown: 3.1}, {cooldown: 3.1000001})).toEqual([]);
     });
+
+    it('ignores lifesteal changes', () => {
+        expect(gainsBetween({damage: 10, lifesteal: 1}, {damage: 10, lifesteal: 2})).toEqual([]);
+    });
 });
 
 describe('gainsInFight', () => {
@@ -68,6 +72,10 @@ describe('gainsInFight', () => {
         expect(gainsInFight({shield: 25}, {lasting: {shield: 0}, stats: {shield: 25}})).toEqual([]);
         // Legacy Magic Slot record: before=2.25, lasting=3, stats=2.25.
         expect(gainsInFight({cooldown: 2.25}, {lasting: {cooldown: 3}, stats: {cooldown: 2.25}})).toEqual([]);
+    });
+
+    it('ignores lifesteal changes in combat', () => {
+        expect(gainsInFight({damage: 20, lifesteal: 1}, {lasting: {damage: 20, lifesteal: 1}, stats: {damage: 20, lifesteal: 2}}, {damage: 20, lifesteal: 1})).toEqual([]);
     });
 });
 
