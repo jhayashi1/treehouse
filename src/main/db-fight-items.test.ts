@@ -1,0 +1,48 @@
+import {describe, expect, it} from 'vitest';
+
+import type {FightItem, FightRecord} from '../shared/live';
+
+import {openDatabase} from './db';
+
+const item = (overrides: Partial<FightItem> = {}): FightItem => ({
+    before  : {damage: 40},
+    counters: {damageLog: 300},
+    id      : 1,
+    item    : 'nightfall',
+    name    : 'Nightfall',
+    slot    : 1,
+    stars   : 0,
+    stats   : {damage: 185},
+    team    : 1,
+    ...overrides,
+});
+
+const fight = (items: FightItem[]): FightRecord => ({
+    day             : 2,
+    durationMs      : 20_000,
+    enemyHpEnd      : 0,
+    enemyMaxHp      : 600,
+    enemyName       : 'Opponent',
+    fatigue         : 0,
+    items,
+    playerHpEnd     : 300,
+    playerMaxHp     : 500,
+    result          : 'win',
+    startedAt       : 5000,
+    totalDamage     : 600,
+    totalDamageEnemy: 200,
+});
+
+describe('fight items', () => {
+    it('keeps what an item held on to apart from what it had for the fight', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'casual', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);
+        db.addFight(runId, fight([item({lasting: {damage: 65}}), item({id: 2, item: 'boneClub', name: 'Bone Club'})]));
+
+        const [stored] = db.runFights(runId);
+        expect(stored.items[0]).toMatchObject({before: {damage: 40}, lasting: {damage: 65}, stats: {damage: 185}});
+        // A fight recorded before lasting values were kept has none to give back.
+        expect(stored.items[1].lasting).toBeUndefined();
+        db.close();
+    });
+});
