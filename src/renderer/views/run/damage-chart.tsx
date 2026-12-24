@@ -104,7 +104,6 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
     const config: ChartConfig = Object.fromEntries(
         history.series.map((line) => [`done:${line.key}`, {color: colorOf(line.slot), label: line.name}])
     );
-    const damageNote = includeBleed ? ' Includes bleed damage.' : ' Direct item damage only.';
 
     return (
         <Section
@@ -154,9 +153,6 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
                     />
                 </div>
             )}
-            description={view === 'each'
-                ? `${label} for each tower item in every recorded fight.${metric === 'damage' ? damageNote : ''}`
-                : `Running total of each tower item's ${label.toLowerCase()} across the run.${metric === 'damage' ? damageNote : ''}`}
             title={`${label} by day`}
         >
             <ChartContainer

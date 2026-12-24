@@ -416,10 +416,7 @@ export const Timeline = ({events, fights}: TimelineProps): JSX.Element => {
     const navigate = useNavigate();
     const rows = dayRows(events, fights).toReversed();
     return (
-        <Section
-            description='Newest first. Open a day for what each item did in its fight, and what you bought before it.'
-            title='Day by day'
-        >
+        <Section title='Day by day'>
             {rows.length === 0
                 ? <p className='text-sm text-muted-foreground'>Nothing has been recorded yet.</p>
                 : (
