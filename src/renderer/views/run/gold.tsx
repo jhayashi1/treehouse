@@ -8,8 +8,8 @@ import type {GoldSeriesPoint} from '@/lib/run-detail';
 
 import {Section} from '@/components/section';
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from '@/components/ui/chart';
-import {formatNumber, percent, plural} from '@/lib/format';
-import {countRerolls, EARNING, goldBreakdown, SPENDING} from '@/lib/gold';
+import {formatNumber, percent} from '@/lib/format';
+import {EARNING, goldBreakdown, SPENDING} from '@/lib/gold';
 import {goldSeries} from '@/lib/run-detail';
 
 import type {RunEvent} from '../../../shared/live';
@@ -41,9 +41,6 @@ const EARN_LABELS: Record<Earning, string> = {
 
 export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
     const {dayStarts, peak, points} = goldSeries(gold);
-    const last = points.at(-1);
-    const rerolls = countRerolls(events);
-    const totalRerolls = rerolls.free + rerolls.paid;
     const breakdown = goldBreakdown(events, run);
 
     const spendParts = [
@@ -62,13 +59,9 @@ export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
         ...(breakdown.unaccounted.earned > 0 ? [`${formatNumber(breakdown.unaccounted.earned)} unaccounted`] : []),
     ];
 
-    const rerollNote = rerolls.free > 0
-        ? `${plural(totalRerolls, 'reroll')} (${String(rerolls.free)} free)`
-        : plural(totalRerolls, 'reroll');
-
     return (
         <Section
-            action={peak && last && (
+            action={peak && (
                 <dl className='flex gap-4 text-xs text-muted-foreground tabular-nums'>
                     <div className='flex gap-1'>
                         <dt>Peak</dt>
@@ -77,16 +70,9 @@ export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
                             {` on day ${String(peak.day)}`}
                         </dd>
                     </div>
-                    <div className='flex gap-1'>
-                        <dt>End</dt>
-                        <dd className='font-semibold text-foreground'>{formatNumber(last.gold)}</dd>
-                    </div>
                 </dl>
             )}
             className='flex flex-col [&>:last-child]:flex [&>:last-child]:flex-1 [&>:last-child]:flex-col [&>:last-child]:gap-4'
-            description={run.firstDay !== null && run.firstDay > 1
-                ? `Recording began on day ${String(run.firstDay)}, so earlier days are missing.`
-                : `Each step is a moment your gold changed. ${rerollNote} in all.`}
             title='Gold'
         >
             {points.length < 2
