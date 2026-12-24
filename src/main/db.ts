@@ -665,14 +665,29 @@ export const openDatabase = (file: string): Database => {
     `).all({...filterValues(filter), player: PLAYER}) as unknown as FightStatRow[];
 
     const shopStats = (filter: RunFilter): ShopStatRow[] => db.prepare(`
-        SELECT e.item AS item,
-               SUM(e.type = 'offer') AS offered,
-               SUM(e.type = 'buy') AS bought,
-               AVG(CASE WHEN e.type = 'buy' THEN e.day END) AS avgBuyDay
-        FROM events e
-        JOIN runs r ON r.id = e.run_id
-        WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND ${MATCHES_FILTER}
-        GROUP BY e.item
+        WITH filtered AS (
+            SELECT e.run_id, e.item, e.type, e.day
+            FROM events e
+            JOIN runs r ON r.id = e.run_id
+            WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND ${MATCHES_FILTER}
+        ),
+        first_buys AS (
+            SELECT item, AVG(first_day) AS avgBuyDay
+            FROM (
+                SELECT run_id, item, MIN(day) AS first_day
+                FROM filtered
+                WHERE type = 'buy'
+                GROUP BY run_id, item
+            )
+            GROUP BY item
+        )
+        SELECT f.item AS item,
+               SUM(f.type = 'offer') AS offered,
+               SUM(f.type = 'buy') AS bought,
+               fb.avgBuyDay AS avgBuyDay
+        FROM filtered f
+        LEFT JOIN first_buys fb ON fb.item = f.item
+        GROUP BY f.item
     `).all(filterValues(filter)) as unknown as ShopStatRow[];
 
     // Perk is a single value per run; packs and encounters are JSON lists on the run.

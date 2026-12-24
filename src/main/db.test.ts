@@ -326,10 +326,15 @@ describe('statistics', () => {
         expect(seeded().fightStats({})).toEqual([{avgDamage: 200, avgTriggers: 6, fights: 2, item: 'petalStaff'}]);
     });
 
-    it('counts how often an item was offered and bought, and on which day', () => {
-        const stats = seeded().shopStats({});
+    it('counts how often an item was offered and bought, and averages the day it was first bought per run', () => {
+        const db = seeded();
+        // Buying a second copy later in the same run should not shift the first-bought day.
+        const liveRun = db.listRuns({}).find(({run}) => run.source === 'live');
+        db.addEvent(liveRun?.run.id ?? 0, event('buy', 'brewToday', -35, 9));
 
-        expect(stats.find((row) => row.item === 'brewToday')).toEqual({avgBuyDay: 3, bought: 1, item: 'brewToday', offered: 2});
+        const stats = db.shopStats({});
+
+        expect(stats.find((row) => row.item === 'brewToday')).toEqual({avgBuyDay: 3, bought: 2, item: 'brewToday', offered: 2});
         expect(stats.find((row) => row.item === 'boneClub')).toEqual({avgBuyDay: null, bought: 0, item: 'boneClub', offered: 1});
     });
 

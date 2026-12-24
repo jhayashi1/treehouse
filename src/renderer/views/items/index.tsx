@@ -118,7 +118,7 @@ const COLUMNS: Column[] = [
         label : 'Bought when offered',
         lenses: ['all', 'combat'],
     },
-    {cell: (stat) => stat.avgBuyDay?.toFixed(1), key: 'avgBuyDay', label: 'Avg day bought', lenses: ['all', 'combat'], roomy: true},
+    {cell: (stat) => stat.avgBuyDay?.toFixed(1), key: 'avgBuyDay', label: 'Avg day first bought', lenses: ['all', 'combat'], roomy: true},
 ];
 
 const Highlight = ({detail, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
