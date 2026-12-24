@@ -103,6 +103,9 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
             case 'progress':
                 db.saveProgress(runId, action.progress);
                 return false;
+            case 'result':
+                db.setFightResult(runId, action.startedAt, action.result);
+                return true;
             case 'snapshot':
                 db.addSnapshot(runId, action.snapshot);
                 return false;

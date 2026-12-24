@@ -15,6 +15,7 @@ export type Action =
     | {fight: FightRecord; kind: 'fight'}
     | {kind: 'progress'; progress: RunProgress}
     | {kind: 'rating'; rating: number}
+    | {kind: 'result'; result: FightResult; startedAt: number}
     | {kind: 'snapshot'; snapshot: RunSnapshot}
     | {kind: 'start'; start: RunStart};
 
@@ -126,6 +127,9 @@ interface ActiveRun {
     goldSpent   : number;
     // The level or potion that max health gained just now is put down to.
     healthCause : HealthCause | null;
+    // The last fight on record, when its result had to be told from the health bars. Lives
+    // or trophies that move before the day is over still settle it.
+    judged      : Judged | null;
     last        : InRun;
     // The encounter characters seen since the last encounter was recorded.
     met         : EncounterCharacter[];
@@ -157,6 +161,14 @@ interface HealthCause {
 // A sample taken during a run, with the values a run cannot do without.
 type InRun = Sample & {day: number; gold: number; lives: number; trophies: number};
 
+interface Judged {
+    day           : number;
+    livesBefore   : number;
+    result        : FightResult;
+    startedAt     : number;
+    trophiesBefore: number;
+}
+
 interface PendingGain {
     id   : number;
     since: number;
@@ -174,8 +186,9 @@ const PLAYER = 1;
 const GAIN_CONFIRM_MS = 2000;
 // Income lands a moment after the day counter moves.
 const INCOME_WINDOW_MS = 3000;
-// Lives and trophies settle a couple of seconds after a fight ends.
-const RESULT_WAIT_MS = 5000;
+// Lives and trophies move when the game shows the result, which it was seen to do from 1.7
+// to 13.6 s after a fight. Past this the health bars speak for it.
+const RESULT_WAIT_MS = 15_000;
 // This many offers changing together is a reroll, not one item being bought or picked.
 const SWAP_SIZE = 3;
 // How long the game has to be out of a run before the run counts as left.
@@ -290,11 +303,21 @@ const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean,
     return [...byId.values()];
 };
 
-const resultByHp = (fight: ActiveFight): FightResult => {
-    if (fight.player && fight.player.hp <= 0) {
-        return 'loss';
+// The result as lives and trophies give it, or null while neither has moved.
+const resultByScore = ({livesBefore, trophiesBefore}: {livesBefore: number; trophiesBefore: number}, sample: InRun): FightResult | null => {
+    if (sample.trophies > trophiesBefore) {
+        return 'win';
     }
-    return fight.enemy && fight.enemy.hp <= 0 ? 'win' : 'unknown';
+    return sample.lives < livesBefore ? 'loss' : null;
+};
+
+// The result as the health bars give it. When both sides fall, as fatigue leaves them, the
+// player wins: all ten such fights on record brought a trophy and cost no life.
+const resultByHp = (fight: ActiveFight): FightResult => {
+    if (fight.enemy && fight.enemy.hp <= 0) {
+        return 'win';
+    }
+    return fight.player && fight.player.hp <= 0 ? 'loss' : 'unknown';
 };
 
 const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
@@ -329,7 +352,7 @@ const toRecord = (fight: ActiveFight, result: FightResult, endedAt: number): Fig
 // next day it reads higher than it did in the fight, and is ignored.
 const lastBlow = (during: HpBar | null, after: HpBar | null): HpBar | null => (after && (!during || after.hp < during.hp) ? after : during);
 
-const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; record: FightRecord | null} => {
+const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; judged: Judged | null; record: FightRecord | null} => {
     const previous = run.fight;
     if (sample.phase === 'combat') {
         const fight = previous ?? {
@@ -365,11 +388,12 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
                 totalDamage     : Math.max(fight.totalDamage, sample.totalDamage),
                 totalDamageEnemy: Math.max(fight.totalDamageEnemy, sample.totalDamageEnemy),
             },
+            judged: null,
             record: null,
         };
     }
     if (!previous) {
-        return {fight: null, record: null};
+        return {fight: null, judged: null, record: null};
     }
 
     // The last blow, the last ticks of status damage and the final totals can land just after
@@ -391,14 +415,18 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
         totalDamage     : Math.max(previous.totalDamage, sample.totalDamage),
         totalDamageEnemy: Math.max(previous.totalDamageEnemy, sample.totalDamageEnemy),
     };
-    const decided: FightResult | null = sample.trophies > fight.trophiesBefore
-        ? 'win'
-        : (sample.lives < fight.livesBefore ? 'loss' : null);
+    const decided = resultByScore(fight, sample);
     const timedOut = sample.t - endedAt > RESULT_WAIT_MS || sample.day !== fight.day;
     if (decided === null && !timedOut) {
-        return {fight, record: null};
+        return {fight, judged: null, record: null};
     }
-    return {fight: null, record: toRecord(fight, decided ?? resultByHp(fight), endedAt)};
+    const result = decided ?? resultByHp(fight);
+    const {day, livesBefore, startedAt, trophiesBefore} = fight;
+    return {
+        fight : null,
+        judged: decided === null && sample.day === day ? {day, livesBefore, result, startedAt, trophiesBefore} : null,
+        record: toRecord(fight, result, endedAt),
+    };
 };
 
 // The character these skills belong to: of those seen lately, the one that offers the most
@@ -675,6 +703,13 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     if (stepped.record) {
         actions.push({fight: stepped.record, kind: 'fight'});
     }
+    // A result told from the health bars is put right if lives or trophies say otherwise
+    // after all. They move before the day does, or in the same reading.
+    const settled = run.judged && !inCombat ? resultByScore(run.judged, sample) : null;
+    if (run.judged && settled !== null && settled !== run.judged.result) {
+        actions.push({kind: 'result', result: settled, startedAt: run.judged.startedAt});
+    }
+    const stillOpen = settled === null && !inCombat && sample.day === run.judged?.day;
 
     const next: ActiveRun = {
         choosing,
@@ -686,6 +721,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         goldGained   : run.goldGained + Math.max(goldDelta, 0),
         goldSpent    : run.goldSpent + Math.max(-goldDelta, 0),
         healthCause,
+        judged       : stepped.record ? stepped.judged : (stillOpen ? run.judged : null),
         last         : sample,
         met          : newSkills.length > 0 ? [] : met,
         offered      : [...run.offered, ...newOffers.map((offer) => offer.id)],
@@ -715,6 +751,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
         goldGained   : 0,
         goldSpent    : 0,
         healthCause  : null,
+        judged       : null,
         last         : sample,
         met          : sample.encounter.characters,
         offered      : sample.offers.map((offer) => offer.id),

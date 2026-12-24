@@ -36,6 +36,7 @@ export interface Database {
     runFights       : (runId: number) => FightRecord[];
     runGold         : (runId: number) => GoldPoint[];
     saveProgress    : (runId: number, progress: RunProgress) => void;
+    setFightResult  : (runId: number, startedAt: number, result: FightResult) => void;
     shopStats       : (filter: RunFilter) => ShopStatRow[];
     startRun        : (start: RunStart, version: null | string) => number;
     transaction     : <T>(work: () => T) => T;
@@ -190,6 +191,30 @@ export const REPAIR_PURCHASES = `
         AND ${SAME_READING('gold')} = 1 AND ${SAME_READING('upgrade')} = 1 AND ${SAME_READING('gain')} = 0 AND ${SAME_READING('buy')} = 0;
 `;
 
+// A fight in which both sides fell was stored as lost when the game took more than five
+// seconds to hand over the trophy, because the player's bar was looked at first. This puts
+// back the ones that can be proved: both bars at or below nothing, the same lives at the
+// start of the next day as going in, and a finished run with a fight on record for every
+// day whose trophies are exactly its wins plus these.
+const DOUBLE_FALLS = `
+    SELECT f.id, f.run_id
+    FROM fights f
+    WHERE f.result = 'loss' AND f.player_hp_end <= 0 AND f.enemy_hp_end <= 0
+      AND (SELECT json_extract(s.data, '$.lives') FROM snapshots s WHERE s.run_id = f.run_id AND s.t <= f.started_at ORDER BY s.id DESC LIMIT 1)
+        = (SELECT json_extract(s.data, '$.lives') FROM snapshots s WHERE s.run_id = f.run_id AND s.day > f.day ORDER BY s.id LIMIT 1)`;
+export const REPAIR_DOUBLE_FALLS = `
+    UPDATE fights SET result = 'win'
+    WHERE id IN (
+        WITH falls AS (${DOUBLE_FALLS})
+        SELECT falls.id
+        FROM falls JOIN runs r ON r.id = falls.run_id
+        WHERE r.complete = 1
+          AND (SELECT COUNT(DISTINCT x.day) FROM fights x WHERE x.run_id = r.id) = (SELECT MAX(x.day) FROM fights x WHERE x.run_id = r.id)
+          AND r.trophies = (SELECT COUNT(*) FROM fights x WHERE x.run_id = r.id AND x.result = 'win')
+                         + (SELECT COUNT(*) FROM falls y WHERE y.run_id = r.id)
+    );
+`;
+
 const MIGRATIONS = [
     `
     CREATE TABLE runs (
@@ -302,6 +327,7 @@ const MIGRATIONS = [
     // How long a fight ran on its own clock, which the game's speed setting stretches.
     'ALTER TABLE fights ADD COLUMN fight_ms INTEGER;',
     REPAIR_PURCHASES,
+    REPAIR_DOUBLE_FALLS,
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -591,6 +617,11 @@ export const openDatabase = (file: string): Database => {
         }
     };
 
+    // A fight is known by when it began; its result can be learned after it is stored.
+    const setFightResult = (runId: number, startedAt: number, result: FightResult): void => {
+        db.prepare('UPDATE fights SET result = ? WHERE run_id = ? AND started_at = ?').run(result, runId, startedAt);
+    };
+
     const toStoredRuns = (runs: RunRow[]): StoredRun[] => {
         const itemRows = db.prepare(
             'SELECT run_id, slot, item, stars, price, stats FROM final_build_items ORDER BY rowid'
@@ -806,6 +837,7 @@ export const openDatabase = (file: string): Database => {
         runFights,
         runGold,
         saveProgress,
+        setFightResult,
         shopStats,
         startRun,
         transaction,

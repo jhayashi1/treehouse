@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 import {describe, expect, it} from 'vitest';
 
-import {REPAIR_PURCHASES} from './db';
+import {REPAIR_DOUBLE_FALLS, REPAIR_PURCHASES} from './db';
 
 // The events of one run, as "type:item:gold", after the repair has run over them.
 const repaired = (events: [t: number, type: string, item: null | string, gold: number][]): string[] => {
@@ -51,5 +51,77 @@ describe('REPAIR_PURCHASES', () => {
         db.close();
 
         expect(JSON.parse(row.payload)).toEqual({gold: -35, name: 'Brass Knife', options: [], stars: 0});
+    });
+});
+
+interface StoredFight {
+    day    : number;
+    enemy  : number;
+    // Lives in the first reading of the day after, or null when the run has none.
+    livesAfter: null | number;
+    player : number;
+    result : string;
+}
+
+// The results of one run's fights after the repair has run over them. The run began with
+// ten lives; each fight is stored with the lives held as it began.
+const resultsAfterRepair = (trophies: number, fights: StoredFight[], complete = 1): string[] => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(`
+        CREATE TABLE runs (id INTEGER PRIMARY KEY, complete INTEGER NOT NULL, trophies INTEGER);
+        CREATE TABLE fights (id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL, day INTEGER NOT NULL, started_at INTEGER NOT NULL, result TEXT NOT NULL, player_hp_end INTEGER, enemy_hp_end INTEGER);
+        CREATE TABLE snapshots (id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL, t INTEGER NOT NULL, day INTEGER NOT NULL, data TEXT NOT NULL);
+    `);
+    db.prepare('INSERT INTO runs (id, complete, trophies) VALUES (1, ?, ?)').run(complete, trophies);
+    const addFight = db.prepare('INSERT INTO fights (run_id, day, started_at, result, player_hp_end, enemy_hp_end) VALUES (1, ?, ?, ?, ?, ?)');
+    const addSnapshot = db.prepare('INSERT INTO snapshots (run_id, t, day, data) VALUES (1, ?, ?, ?)');
+    let lives = 10;
+    for (const fight of fights) {
+        addSnapshot.run(fight.day * 1000, fight.day, JSON.stringify({lives}));
+        addFight.run(fight.day, fight.day * 1000, fight.result, fight.player, fight.enemy);
+        lives = fight.livesAfter ?? lives;
+        if (fight.livesAfter !== null) {
+            addSnapshot.run(fight.day * 1000 + 900, fight.day + 1, JSON.stringify({lives}));
+        }
+    }
+    db.exec(REPAIR_DOUBLE_FALLS);
+    const rows = db.prepare('SELECT result FROM fights ORDER BY id').all() as unknown as {result: string}[];
+    db.close();
+    return rows.map((row) => row.result);
+};
+
+describe('REPAIR_DOUBLE_FALLS', () => {
+    const won: StoredFight = {day: 1, enemy: -30, livesAfter: 10, player: 240, result: 'win'};
+    const lost: StoredFight = {day: 2, enemy: 310, livesAfter: 9, player: -12, result: 'loss'};
+    // Run 29, day 3: both sides fell, no life was lost, and the run has a trophy more than wins.
+    const misread: StoredFight = {day: 3, enemy: -87, livesAfter: 9, player: -20, result: 'loss'};
+
+    it('turns a loss in which both sides fell, no life was lost and a trophy came into a win', () => {
+        expect(resultsAfterRepair(2, [won, lost, misread])).toEqual(['win', 'loss', 'win']);
+    });
+
+    it('leaves it alone when the run has no trophy that the wins do not account for', () => {
+        expect(resultsAfterRepair(1, [won, lost, misread])).toEqual(['win', 'loss', 'loss']);
+    });
+
+    it('leaves it alone when a life was lost, or the opponent was still standing', () => {
+        expect(resultsAfterRepair(2, [won, lost, {...misread, livesAfter: 8}])).toEqual(['win', 'loss', 'loss']);
+        expect(resultsAfterRepair(2, [won, lost, {...misread, enemy: 5}])).toEqual(['win', 'loss', 'loss']);
+    });
+
+    it('leaves it alone when what came after was not seen', () => {
+        expect(resultsAfterRepair(2, [won, lost, {...misread, livesAfter: null}])).toEqual(['win', 'loss', 'loss']);
+    });
+
+    it('leaves a run alone that is unfinished or has a day with no fight on record', () => {
+        expect(resultsAfterRepair(2, [won, lost, misread], 0)).toEqual(['win', 'loss', 'loss']);
+        expect(resultsAfterRepair(2, [won, misread])).toEqual(['win', 'loss']);
+    });
+
+    it('repairs every such fight of a run only when the trophies account for all of them', () => {
+        const second = {...misread, day: 4};
+
+        expect(resultsAfterRepair(3, [won, lost, misread, second])).toEqual(['win', 'loss', 'win', 'win']);
+        expect(resultsAfterRepair(2, [won, lost, misread, second])).toEqual(['win', 'loss', 'loss', 'loss']);
     });
 });

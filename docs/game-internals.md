@@ -77,6 +77,12 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - The object is destroyed as the combat ends. Of eight combats watched, in seven it was gone in the first reading after the combat with its last hit in no counter, and in one it was still live in that reading with the hit counted. A reader taking a reading every 8 ms never saw the count of the hit that ended a combat. That hit shows as health both sides lose at once: 32 each (28 to -4 and 16 to -16) after a count of 120, with neither damage total moving.
 - `totalDamage` counts the poison the player deals (8 poison: the opponent's health down 8, the total up 8). `totalDamageEnemy` counts the burn and the shock the player takes (6 burn: health down 6, total up 6; 20 shock likewise).
 
+## A combat's result
+
+- Lives and trophies move when the game shows the result, not when the combat ends: 1.7, 1.9, 2.1, 2.1, 2.7, 2.9, 3.0, 4.9, 5.6, 6.2, 9.5 and 13.6 s after it in the twelve watched. The health bars and the damage totals go in that reading or up to 1.6 s later, and the day moves on about half a second after that.
+- `obj_ctrlFight.win` or `.lose` is 1 from the reading the combat ends in. The app does not read it.
+- When both sides fall the player wins. All ten such combats on record (days 1 to 4) brought a trophy and cost no life, including one the player ended at -243 against the opponent's -30.
+
 ## Status damage
 
 - `totalBleedDmg`, `totalBurnDmg`, `totalPoisonDmg` and `totalShockDmg` on `obj_playerHp` and `obj_enemyHp` are what each status has dealt to that tower in the combat. The bars stand for two seconds or more after the combat with the final figures, which can be above the last ones read in it (burn 186 then 188, shock 280 then 300). The player's bar is then made anew and reads 0.

@@ -680,10 +680,93 @@ describe('fights', () => {
             {items: [staff]},
             fighting(1000, {poisonLog: 4}, 8, -3),
             {items: [staff], phase: 'between', t: 2000},
-            {items: [staff], phase: 'between', t: 8000},
+            {items: [staff], phase: 'between', t: 18_000},
         ]);
 
         expect(fights(actions).map((fight) => fight.result)).toEqual(['loss']);
+    });
+
+    // Both sides at or below nothing, as fatigue leaves them. Every such combat on record
+    // was a win: a trophy came, 6.2 and 8.5 s later in the two that were stored as losses.
+    const bothFall = {...fighting(1000, {poisonLog: 4}, 8, -20), enemy: {hp: -87, maxHp: 658}};
+    const results = (actions: Action[]): string[] => actions.flatMap((action) => (action.kind === 'result' ? [`${action.result}@${String(action.startedAt)}`] : []));
+
+    it('waits for the trophy when both sides fall, however long the game takes over it', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 8000},
+            {items: [staff], phase: 'between', t: 10_500, trophies: 2},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+        expect(results(actions)).toEqual([]);
+    });
+
+    it('reads both sides falling as a win when lives and trophies never move', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {day: 3, items: [staff], phase: 'between', t: 4000},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+    });
+
+    it('corrects a result told from the health bars when a life is lost after all', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            // The game is slow to move on, and the bars have to speak for the result.
+            {items: [staff], phase: 'between', t: 18_000},
+            {items: [staff], lives: 9, phase: 'between', t: 25_000},
+            {day: 3, items: [staff], lives: 9, phase: 'between', t: 25_600},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+        expect(results(actions)).toEqual(['loss@1000']);
+    });
+
+    it('leaves a result told from the health bars alone when the trophy agrees with it', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 18_000},
+            {items: [staff], phase: 'between', t: 25_000, trophies: 2},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+        expect(results(actions)).toEqual([]);
+    });
+
+    it('corrects a result by the trophy that arrives with the next day', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4}, 8, 489),
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 18_000},
+            {day: 3, items: [staff], phase: 'between', t: 25_000, trophies: 2},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['unknown']);
+        expect(results(actions)).toEqual(['win@1000']);
+    });
+
+    it('does not put a life lost on a later day down to a fight that is over', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 18_000},
+            {day: 3, items: [staff], phase: 'between', t: 25_000},
+            {day: 3, items: [staff], lives: 9, phase: 'shop', t: 30_000},
+        ]);
+
+        expect(results(actions)).toEqual([]);
     });
 
     it('does not log gold that moves during a fight as an event', () => {
