@@ -139,3 +139,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: The owner asked for "combats instead of fights". The game's own word for it is combat (`incombat`, "Start of Combat").
 - **Decision**: Everything the app shows (labels, tooltips, sentences, accessible names) says combat. Identifiers, types, files, tables and columns keep `fight` (`FightRecord`, `fights`, `fight.tsx`), since renaming them would touch the stored data and every query for no gain to the reader.
 - **Consequence**: New on-screen wording uses "combat" even where the value comes from a `fight` field.
+
+## 30. A chest's or present's choices are recorded as they come down
+- **Context**: Presents and the treasure chest are ordinary items (`obj_itemParent`) with shop offers, so buying one was already a purchase on record. What they offer when opened was shown on the Live page and never stored, along with every other set of reward choices.
+- **Decision**: While offers stand anywhere but on a shelf, `reduce.ts` holds them as a choice. When they go, it emits one `choice` event whose options are what was offered, with the one taken marked: the offered item the player now has and did not before, as a new item, a potion, or more stars on a copy. A present or chest that left the player's items as the choices appeared is the event's item.
+- **Consequence**: Unverified against a present being opened in play; only a single free reward has been seen (it arrived as a potion in the reading its offer went). If nothing new turns up the choice is recorded with none taken. The item taken is still recorded as gained.

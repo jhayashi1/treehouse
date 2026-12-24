@@ -111,6 +111,8 @@ interface ActiveFight {
 }
 
 interface ActiveRun {
+    // The choices a chest or present is offering, until one is taken.
+    choosing    : Choosing | null;
     // When obj_concede was last seen during this run, or null if not recently seen.
     concedeSeenAt: null | number;
     dayChangedAt : number;
@@ -133,6 +135,16 @@ interface ActiveRun {
     // The player's items as last read outside a fight, which is how they go into the next.
     rested      : LiveItem[];
     signature   : string;
+}
+
+// A chest's or a present's choices while they are on screen.
+interface Choosing {
+    // What the player owned and held as the choices appeared, by instance id.
+    had    : number[];
+    options: ShopOffer[];
+    // The present or chest that was opened for them, when one was seen to go.
+    source : null | {item: string; name: string};
+    stars  : Record<string, number>;
 }
 
 interface HealthCause {
@@ -167,6 +179,8 @@ const RESULT_WAIT_MS = 5000;
 const SWAP_SIZE = 3;
 // How long the game has to be out of a run before the run counts as left.
 const LEFT_RUN_MS = 3000;
+// Items that are opened for a choice of others: the presents and the treasure chest.
+const PRESENT = /present|chest/i;
 // Max health can move a reading after the level or the potion that raised it shows.
 const HEALTH_CAUSE_MS = 2000;
 // A ranked run takes this much rating as it starts and gives it back with the run's result.
@@ -509,6 +523,28 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         emit('health', healthCause && sample.t - healthCause.at <= HEALTH_CAUSE_MS ? healthCause : null, 0, [], {health: healthGained});
     }
 
+    // A chest or a present puts its choices up together and takes them down together once
+    // one is taken. The set is recorded as it comes down, with what the player then has
+    // that they did not have before: a new item or potion, or more stars on an item.
+    const sameChoices = run.choosing !== null && sample.rewards.some((offer) => run.choosing?.options.some((option) => option.id === offer.id));
+    if (run.choosing && !sameChoices) {
+        const {had, options, source, stars: starsBefore} = run.choosing;
+        const gained = [...owned(sample), ...sample.potions].filter((thing) => !had.includes(thing.id)).map((thing) => thing.item);
+        const grown = owned(sample).filter((item) => item.stars > (starsBefore[item.item] ?? item.stars)).map((item) => item.item);
+        const taken = options.find((option) => gained.includes(option.item)) ?? options.find((option) => grown.includes(option.item));
+        emit('choice', source, 0, options.map((option) => ({key: option.item, name: option.name, picked: option === taken, text: null})));
+    }
+    const opened = owned(previous).find((item) => PRESENT.test(item.item) && !owned(sample).some((other) => other.id === item.id));
+    const begun: Choosing = sameChoices && run.choosing
+        ? run.choosing
+        : {
+            had    : [...owned(previous), ...previous.potions].map((thing) => thing.id),
+            options: sample.rewards,
+            source : opened ? {item: opened.item, name: opened.name} : null,
+            stars  : Object.fromEntries(owned(previous).map((item) => [item.item, item.stars])),
+        };
+    const choosing = sample.rewards.length === 0 ? null : begun;
+
     const previousOwned = owned(previous);
     const currentOwned = owned(sample);
     const previousIds = new Set(previousOwned.map((item) => item.id));
@@ -623,6 +659,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     }
 
     const next: ActiveRun = {
+        choosing,
         concedeSeenAt: sample.conceding ? sample.t : run.concedeSeenAt,
         dayChangedAt,
         encountered  : [...run.encountered, ...newSkills.map((skill) => skill.id)],
@@ -650,6 +687,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
 
 const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
     const run: ActiveRun = {
+        choosing     : null,
         concedeSeenAt: sample.conceding ? sample.t : null,
         dayChangedAt : 0,
         encountered  : [],

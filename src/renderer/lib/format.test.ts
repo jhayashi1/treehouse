@@ -91,6 +91,28 @@ describe('describeHealth', () => {
     });
 });
 
+describe('describeEvent for a choice', () => {
+    const choice: RunEvent = {
+        day    : 3,
+        gold   : 0,
+        item   : null,
+        name   : null,
+        options: [{key: 'iceSpear', name: 'Ice Spear', picked: true, text: null}, {key: 'maceStudy', name: 'Mace Study', picked: false, text: null}],
+        stars  : 0,
+        t      : 0,
+        type   : 'choice',
+    };
+
+    it('says what was taken and what it was taken over, and from which present', () => {
+        expect(describeEvent(choice).label).toBe('Took Ice Spear, over Mace Study');
+        expect(describeEvent({...choice, item: 'bluePresent', name: 'Blue Present'}).label).toBe('Took Ice Spear from Blue Present, over Mace Study');
+    });
+
+    it('lists what was offered when nothing was seen to be taken', () => {
+        expect(describeEvent({...choice, options: choice.options.map((option) => ({...option, picked: false}))}).label).toBe('Offered Ice Spear, Mace Study');
+    });
+});
+
 describe('describeEvent for a potion', () => {
     it('names the item it was used on, when that is known', () => {
         const used: RunEvent = {day: 3, gold: 0, item: 'lesserDamagePotion', name: 'Lesser Damage Potion', options: [], stars: 0, t: 0, type: 'use'};

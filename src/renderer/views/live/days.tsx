@@ -274,7 +274,7 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
 };
 
 const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps): JSX.Element => {
-    const things = [...row.bought, ...row.other.filter((event) => !['health', 'level', 'lose'].includes(event.type))].toSorted((a, b) => a.t - b.t);
+    const things = [...row.bought, ...row.other.filter((event) => !['choice', 'health', 'level', 'lose'].includes(event.type))].toSorted((a, b) => a.t - b.t);
     const most = rows * (today ? ACROSS_TODAY : ACROSS_PAST);
     const shown = things.length > most ? things.slice(1 - most) : things;
     return (

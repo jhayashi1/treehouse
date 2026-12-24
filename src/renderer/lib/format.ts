@@ -206,6 +206,14 @@ export const describeEvent = (event: RunEvent): EventText => {
     switch (event.type) {
         case 'buy':
             return about('Bought');
+        case 'choice': {
+            const taken = event.options.find((option) => option.picked);
+            const offered = event.options.filter((option) => option !== taken).map((option) => option.name).join(', ');
+            const from = event.name === null ? '' : ` from ${event.name}`;
+            return words(taken
+                ? `Took ${taken.name}${from}${offered ? `, over ${offered}` : ''}`
+                : `Offered ${event.options.map((option) => option.name).join(', ')}${from}`);
+        }
         case 'encounter': {
             const picked = event.options.find((option) => option.picked);
             const outcome = picked ? `took ${picked.name}` : `offered ${event.options.map((option) => option.name).join(' or ')}`;

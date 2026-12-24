@@ -175,7 +175,10 @@ export interface RunEvent {
 // freeze: an item on the shelf was frozen, to be offered again the next day.
 // use: a potion or consumable was used from the player's inventory.
 // health: max health went up outside a fight, as from a level or a potion.
-export type RunEventType = 'buy' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'health' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade' | 'use';
+// choice: a chest, a present or a reward offered items to choose from. Its options are what
+// was offered, with the one taken marked; its item is the present or chest, when one was seen
+// to be opened.
+export type RunEventType = 'buy' | 'choice' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'health' | 'income' | 'level' | 'lose' | 'offer' | 'reroll' | 'sell' | 'upgrade' | 'use';
 
 // One reading of the game's state. Every field comes from an allowlisted variable.
 export interface Sample {

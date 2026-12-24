@@ -383,7 +383,8 @@ describe('star upgrades', () => {
             {gold: 33, items: [staff], offers: shop},
         ]);
 
-        expect(events(actions)).toEqual(['gain:bock:0', 'sell:bock:25']);
+        // The reward's three choices are on record too, with the one taken.
+        expect(events(actions)).toEqual(['choice::0', 'gain:bock:0', 'sell:bock:25']);
     });
 
     it('records a star bought outright before the shop opens', () => {
@@ -393,6 +394,65 @@ describe('star upgrades', () => {
         ]);
 
         expect(events(actions)).toEqual(['upgrade:petalStaff:-25']);
+    });
+});
+
+describe('choices from a chest or a present', () => {
+    const choices = [offer(60, 'iceSpear', 0), offer(61, 'maceStudy', 0), offer(62, 'nobleSpear', 0)];
+    const present = item(900, 'bluePresent', {name: 'Blue Present', slot: -2});
+    const recorded = (actions: Action[]): RunEvent[] => actions.flatMap((action) => (action.kind === 'event' && action.event.type === 'choice' ? [action.event] : []));
+    const told = (event: RunEvent): string => `${event.item ?? '-'}: ${event.options.map((option) => `${option.key}${option.picked ? '*' : ''}`).join(' ')}`;
+
+    it('records what was offered and what was taken, once the choices come down', () => {
+        const spear = item(901, 'iceSpear');
+        const actions = play([
+            {items: [staff], offers: shop},
+            {items: [staff], offers: shop, rewards: choices},
+            {items: [staff], offers: shop, rewards: choices},
+            {items: [staff, spear], offers: shop, rewards: []},
+        ]);
+
+        expect(recorded(actions).map(told)).toEqual(['-: iceSpear* maceStudy nobleSpear']);
+    });
+
+    it('names the present that was opened for them', () => {
+        const actions = play([
+            {items: [staff, present], offers: shop},
+            {items: [staff], offers: shop, rewards: choices},
+            {items: [staff, item(902, 'maceStudy')], offers: shop, rewards: []},
+        ]);
+
+        expect(recorded(actions)).toMatchObject([{item: 'bluePresent', name: 'Blue Present'}]);
+        expect(recorded(actions).map(told)).toEqual(['bluePresent: iceSpear maceStudy* nobleSpear']);
+    });
+
+    it('takes a potion, or more stars on an item, for the choice as well', () => {
+        const water = {id: 903, item: 'holyWater', name: 'Holy Water', price: 0, rarity: 'Rare'};
+        const potionTaken = play([
+            {items: [staff]},
+            {items: [staff], rewards: [offer(63, 'holyWater', 0)]},
+            {items: [staff], potions: [water], rewards: []},
+        ]);
+        const merged = play([
+            {items: [staff]},
+            {items: [staff], rewards: [offer(64, 'petalStaff', 0), offer(65, 'maceStudy', 0)]},
+            {items: [{...staff, id: 904, stars: 1}], rewards: []},
+        ]);
+
+        expect(recorded(potionTaken).map(told)).toEqual(['-: holyWater*']);
+        expect(recorded(merged).map(told)).toEqual(['-: petalStaff* maceStudy']);
+    });
+
+    it('marks none taken when nothing new turns up, and starts over for a second set', () => {
+        const second = [offer(70, 'warbow', 0), offer(71, 'bock', 0)];
+        const actions = play([
+            {items: [staff]},
+            {items: [staff], rewards: choices},
+            {items: [staff], rewards: second},
+            {items: [staff, item(905, 'bock')], rewards: []},
+        ]);
+
+        expect(recorded(actions).map(told)).toEqual(['-: iceSpear maceStudy nobleSpear', '-: warbow bock*']);
     });
 });
 

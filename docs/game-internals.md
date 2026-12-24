@@ -92,3 +92,8 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 
 - An instance of an object that declares no variables has a map pointer (`+0x08`) of 0. Verified for `obj_ctrlMenu` (present only at the main menu), `obj_shelf`, `obj_shelfSmall`, `obj_ctrlCursor` and `obj_gotoTitle`. The reader keeps a map-less instance only for the names in `WITHOUT_VARIABLES` (`src/reader/session.ts`); add a name there before relying on such an object being seen.
 - The `version` global read `0.6.5.2` while the game's own screens showed v0.6.5.6: it is not the version the player sees. Unverified what it tracks.
+
+## Presents and chests
+
+- `obj_bluePresent`, `obj_brownPresent`, `obj_goldPresent`, `obj_pinkPresent`, `obj_presentGreen`, `obj_purplePresent`, `obj_redPresent`, `obj_tealPresent` and `obj_treasureChest` descend from `obj_itemParent`, each with an `obj_<name>Shop` offer: they are bought and held like any item. Presents come to the shop after the encounter skill "Presents!" (`obj_presents`).
+- A reward's choices are `obj_<item>Shop` instances off the shelves with a price of 0. Unverified: whether a present leaves the player's items before or after its choices appear.
