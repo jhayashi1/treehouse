@@ -12,6 +12,7 @@ import {loadIcons} from './icons';
 import {registerIpc} from './ipc';
 import {OFF_STATUS, startLiveReader, WAITING_STATUS} from './live';
 import {createRecorder} from './recorder';
+import {keepReadings} from './recorder/readings';
 import {importSave, watchSave} from './save/watcher';
 import {loadSettings, saveSettings} from './settings';
 import {startUpdates} from './updates';
@@ -70,7 +71,7 @@ const start = (): void => {
     const settings = loadSettings(settingsFile);
     const observedNames = db.itemNames();
     const rarities = db.itemRarities();
-    const recorder = createRecorder(db, observedNames);
+    const recorder = keepReadings(createRecorder(db, observedNames), db);
 
     let gameDir = findGameDir();
     let catalog = loadCatalog(gameDir, observedNames, rarities);
@@ -122,6 +123,8 @@ const start = (): void => {
             ({status} = message);
             if (status.state !== 'attached') {
                 sample = null;
+                // No reading will come to push out the ones still waiting to be written.
+                recorder.flush();
             }
             // The running game is the best evidence of where it is installed.
             if (status.gameDir && status.gameDir !== gameDir) {
@@ -186,9 +189,10 @@ const start = (): void => {
             databasePath,
             gameDir,
             lastImport,
-            runs     : db.countRuns(),
-            saveFound: existsSync(saveFile),
-            savePath : saveFile,
+            readingBytes: db.readingBytes(),
+            runs        : db.countRuns(),
+            saveFound   : existsSync(saveFile),
+            savePath    : saveFile,
         }),
         updates: updates.state,
     });
@@ -199,6 +203,7 @@ const start = (): void => {
     app.on('window-all-closed', () => {
         stopWatching();
         reader.stop();
+        recorder.flush();
         db.close();
         app.quit();
     });

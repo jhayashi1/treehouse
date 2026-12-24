@@ -427,6 +427,7 @@ const handlersFor = (shot: Shot): Handlers => ({
         databasePath: join('C:', 'Users', 'you', 'AppData', 'Roaming', 'treehouse', 'tracker.db'),
         gameDir     : gameDir ? join('C:', 'Program Files (x86)', 'Steam', 'steamapps', 'common', 'Oaken Tower') : null,
         lastImport  : Date.now(),
+        readingBytes: db.readingBytes(),
         runs        : db.countRuns(),
         saveFound   : existsSync(saveFile),
         savePath    : join('C:', 'Users', 'you', 'AppData', 'Local', 'autoWeapons', 'otSave.ini'),

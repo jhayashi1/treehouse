@@ -17,6 +17,7 @@
         "probe": "tsx scripts/probe.ts",
         "capture": "tsx scripts/capture.ts",
         "replay": "tsx scripts/replay.ts",
+        "rederive": "tsx --experimental-sqlite --no-warnings=ExperimentalWarning scripts/rederive.ts",
         "import-capture": "tsx --experimental-sqlite --no-warnings=ExperimentalWarning scripts/import-capture.ts",
         "shots": "tsx --experimental-sqlite --no-warnings=ExperimentalWarning scripts/shots.ts"
     },

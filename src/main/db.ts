@@ -1,10 +1,12 @@
 import {DatabaseSync} from 'node:sqlite';
 
-import type {DotDamage, EncounterChoice, FightItem, FightRecord, FightResult, RunEvent, RunEventType} from '../shared/live';
+import type {DotDamage, EncounterChoice, FightItem, FightRecord, FightResult, RunEvent, RunEventType, Sample} from '../shared/live';
 import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch} from '../shared/types';
+import type {ReadingChunk} from './recorder/readings';
 import type {RunEnd, RunProgress, RunSnapshot, RunStart} from './recorder/reduce';
 
 import {WIN_TROPHIES} from '../shared/types';
+import {readStretches} from './recorder/readings';
 
 export interface BuildStatRow {
     avgStars   : number;
@@ -18,6 +20,7 @@ export interface BuildStatRow {
 export interface Database {
     addEvent        : (runId: number, event: RunEvent) => void;
     addFight        : (runId: number, fight: FightRecord) => void;
+    addReadings     : (runId: number, chunk: ReadingChunk) => void;
     addSnapshot     : (runId: number, snapshot: RunSnapshot) => void;
     buildStats      : (filter: RunFilter) => BuildStatRow[];
     close           : () => void;
@@ -31,10 +34,14 @@ export interface Database {
     itemNames       : () => Map<string, string>;
     itemRarities    : () => Map<string, string>;
     listRuns        : (filter: RunFilter) => StoredRun[];
+    // The size on disk of every run's stored readings.
+    readingBytes    : () => number;
     rememberItemName: (item: string, name: string) => void;
     runEvents       : (runId: number) => RunEvent[];
     runFights       : (runId: number) => FightRecord[];
     runGold         : (runId: number) => GoldPoint[];
+    // A run's readings in order, one list for each stretch the recorder followed it.
+    runReadings     : (runId: number) => Sample[][];
     saveProgress    : (runId: number, progress: RunProgress) => void;
     shopStats       : (filter: RunFilter) => ShopStatRow[];
     startRun        : (start: RunStart, version: null | string) => number;
@@ -152,6 +159,11 @@ interface FightRow {
 
 interface Id {
     id: number;
+}
+
+interface ReadingRow {
+    begins: number;
+    data  : Uint8Array;
 }
 
 interface SaveOnlyRun {
@@ -302,6 +314,21 @@ const MIGRATIONS = [
     // How long a fight ran on its own clock, which the game's speed setting stretches.
     'ALTER TABLE fights ADD COLUMN fight_ms INTEGER;',
     REPAIR_PURCHASES,
+    // Each run's readings as the reader gave them, in compressed chunks (recorder/readings.ts).
+    // The index gives their total size without reading them.
+    `
+    CREATE TABLE run_readings (
+        run_id  INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        seq     INTEGER NOT NULL,
+        first_t INTEGER NOT NULL,
+        last_t  INTEGER NOT NULL,
+        count   INTEGER NOT NULL,
+        begins  INTEGER NOT NULL,
+        data    BLOB NOT NULL,
+        PRIMARY KEY (run_id, seq)
+    );
+    CREATE INDEX run_readings_bytes ON run_readings(LENGTH(data));
+    `,
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -331,8 +358,9 @@ const localDate = (timestamp: number): string => {
     return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
-export const openDatabase = (file: string): Database => {
-    const db = new DatabaseSync(file);
+// A database opened only to be read is left as it is, so it has to be up to date already.
+export const openDatabase = (file: string, readOnly = false): Database => {
+    const db = new DatabaseSync(file, {readOnly});
     db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
     const versionRow = db.prepare('PRAGMA user_version').get() as undefined | {user_version: number};
@@ -783,9 +811,30 @@ export const openDatabase = (file: string): Database => {
             .run(item, name);
     };
 
+    // A chunk takes the next place in its run. One for a run that has since been deleted
+    // is dropped: its readings went with it.
+    const addReadings = (runId: number, chunk: ReadingChunk): void => {
+        db.prepare(`
+            INSERT INTO run_readings (run_id, seq, first_t, last_t, count, begins, data)
+            SELECT id, (SELECT COALESCE(MAX(seq), -1) + 1 FROM run_readings WHERE run_id = runs.id), ?, ?, ?, ?, ?
+            FROM runs WHERE id = ?
+        `).run(chunk.firstT, chunk.lastT, chunk.count, Number(chunk.begins), chunk.data, runId);
+    };
+
+    const runReadings = (runId: number): Sample[][] => {
+        const rows = db.prepare('SELECT begins, data FROM run_readings WHERE run_id = ? ORDER BY seq').all(runId) as unknown as ReadingRow[];
+        return readStretches(rows.map((row) => ({begins: row.begins === 1, data: row.data})));
+    };
+
+    const readingBytes = (): number => {
+        const row = db.prepare('SELECT COALESCE(SUM(LENGTH(data)), 0) AS bytes FROM run_readings').get() as undefined | {bytes: number};
+        return row?.bytes ?? 0;
+    };
+
     return {
         addEvent,
         addFight,
+        addReadings,
         addSnapshot,
         buildStats,
         close: (): void => {
@@ -801,10 +850,12 @@ export const openDatabase = (file: string): Database => {
         itemNames,
         itemRarities,
         listRuns,
+        readingBytes,
         rememberItemName,
         runEvents,
         runFights,
         runGold,
+        runReadings,
         saveProgress,
         shopStats,
         startRun,

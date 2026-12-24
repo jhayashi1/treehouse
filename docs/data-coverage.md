@@ -7,7 +7,7 @@ Last audited 2026-12-23 at commit `891548d`, against game v0.6.5.6 (Steam build 
 Status:
 
 - **Stored**: captured and kept.
-- **Dropped**: the reader has it in `Sample`, nothing stores it.
+- **Dropped**: the reader has it in `Sample`, and no table or screen holds it. Since raw readings are kept (gap 1), it is still in the run's readings and can be read back from them, for runs recorded from then on.
 - **Not read**: the game has it, the reader does not look.
 - **Lossy**: stored summed, last value only, or too coarsely to rebuild.
 
@@ -164,13 +164,15 @@ A cheap guard: at attach, compare the wanted names with `calibration.slots`, rep
 
 `snapshots` keep the player's items (id, item, slot, stars), offers, gold, lives, paid rerolls, day and phase at each change outside combat, and one row per combat. That was enough to repair purchases (decision 21) and to find defects 3 and 5. It does not hold trophies, level, experience, max health, income, luck, potions, special slots, encounter state, free and lucky rerolls, item stats, or anything during a combat.
 
-Nothing keeps the readings themselves. Measured on two captures of the reader's full output, one line per changed reading: 37 minutes of a run (1,093 readings) came to 5.9 MB, 109 KB gzipped, 41 KB as brotli over changed fields only. Today's fuller readings: 13 minutes (721 readings) came to 5.6 MB, 82 KB gzipped, 24 KB as brotli. Allow 100-300 KB a run compressed. The rows already stored come to 60-250 KB a run.
+Until the commit that added `run_readings` (`feat(recorder): keep each run's raw readings`) nothing kept the readings themselves. Measured on two captures of the reader's full output, one line per changed reading: 37 minutes of a run (1,093 readings) came to 5.9 MB, 109 KB gzipped, 41 KB as brotli over changed fields only. Today's fuller readings: 13 minutes (721 readings) came to 5.6 MB, 82 KB gzipped, 24 KB as brotli. Allow 100-300 KB a run compressed. The rows already stored come to 60-250 KB a run.
+
+From that commit on, every reading of a run is stored whole in `run_readings` (`docs/decisions.md` 32, `docs/architecture.md` "Raw readings"), with the 30 seconds before the run's start. The same two captures, pushed through the app's own code with the unchanged readings between the captured ones put back every 315 ms, came to 109 KB (7,133 readings, 37 minutes) and 70 KB (2,552 readings, 13 minutes): 3 to 5 KB a minute. `bun run rederive <database> <run id>` replays a run through today's rules beside what is stored.
 
 ## Gaps, ranked
 
 By what is lost for good and by how much depends on it.
 
-1. **Raw readings are not kept.** Everything marked Dropped, and every rule in `reduce.ts` that later proves wrong, is lost for good. Store each run's changed readings, compressed, in a table `run_readings (run_id, seq, data BLOB)` written every few hundred readings, without opponents' names beyond what `fights` has. 100-300 KB a run. Past runs: no.
+1. **Raw readings.** Captured since the commit that added `run_readings`: every reading of a run, whole, so everything marked Dropped and every rule in `reduce.ts` can be worked out again for runs recorded from then on. Past runs: no. For those, only what `snapshots`, `events` and `fights` hold exists; nothing marked Dropped or Not read, no course of a combat, and no reading a rule could be re-run over. Still lost for every run: what the reader does not read (Not read), what happens between two readings, and what happens while the app is closed.
 2. **Opponent's record.** Perk, encounters, slot buffs, rating, level, max health and pre-combat stats of 10 to 16 opponents a run, a field guide to what beats what. Read `enemyString` when it changes, parse, allowlist (no `steamId`), store as `fights.opponent TEXT`. About 1.5 KB a combat. Past runs: no.
 3. **Combat endings** (defects 1, 2, 3, 7). Read `obj_ctrlFight` (`win`, `lose`, `rememberHp*`) and `obj_ctrlTimer.steps`; merge `dots` after combat; take fatigue's last hits from health lost or the last reading of `damage`. Past runs: partly, as above.
 4. **Special slots of both towers.** Already read. `fights.slots TEXT`, about 100 bytes a combat. Past runs: the player's final ones from the save.
@@ -182,7 +184,7 @@ By what is lost for good and by how much depends on it.
 10. **Run merging** (defect 4) and **version** (defect 6). Compare packs before rejoining a run. Store the version from the drawn text or the Steam build id (`appmanifest_3400960.acf`). Past runs: version by date.
 11. **Source of a choice** (defect 10). Read `obj_tripleSpawner.rarity`. Past runs: no.
 12. **Loadout and random flags.** `perkArray1`-`4`, `random_packs`, `obj_ctrlWin.ratingchange`. A few bytes a run. Past runs: no.
-13. **Coverage marks.** Record when the reader attached, detached and rejoined, so a missing day reads as missing. Past runs: only where a day has no combat.
+13. **Coverage marks.** Record when the reader attached, detached and rejoined, so a missing day reads as missing. For a run with raw readings, its stretches (`run_readings.begins`, `first_t`, `last_t`) already show where the recorder stopped following it and where it rejoined. Past runs: only where a day has no combat.
 14. **Offer bonuses and frozen carry-over.** Past runs: carry-over yes, bonuses no.
 15. **After the run and duos.** Oak combats, endless play, the partner's tower. Past runs: no.
 
@@ -210,7 +212,7 @@ Reading the game is read-only and must stay so. Run memory scripts with `./node_
 
 1. **Names against what is read.** List each live object's variables: scan for `calibration.instanceVtable`, take each instance's map with `readVarMap`, name its slots with `calibration.names`; do the same for `calibration.globalsMap`. Compare with `ITEM_STATS`, `ITEM_COUNTERS`, `MASKED` and the names used in `session.ts`. Any name ending in `Log` that is not in `ITEM_COUNTERS` is a new counter.
 2. **`Sample` against the recorder.** Each field of `Sample` should appear in `reduce.ts` or be listed here as Dropped: `git grep -nE "sample\.(rewards|slots|luck|xp|potions)" src/main`.
-3. **Rules against a real run.** `bun run capture`, then `bun run replay <file>`, and read the raw changes beside the events.
+3. **Rules against a real run.** `bun run capture`, then `bun run replay <file>`, and read the raw changes beside the events. For a run the app recorded with its readings, `bun run rederive <database file> <run id> --changes` shows where today's rules disagree with what is stored.
 4. **Tables against the game's files.** Every descendant of `obj_encounterSkillParent` (less `seer_skill*`) should have a `skillSource`; every item in `locales/en.json` whose text gives a stat to an item above, below, beside or adjacent should be in `GIVEN_STATS`.
 5. **Queries.** Open the database with `new DatabaseSync(path, {readOnly: true})`, never while writing to it.
 

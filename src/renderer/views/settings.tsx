@@ -239,6 +239,7 @@ const DiagnosticsSection = (): JSX.Element => {
         gameVersion : live?.status.version ?? null,
         liveCapture : live?.status.state ?? null,
         liveDetail  : live?.status.detail ?? null,
+        readingBytes: status?.readingBytes ?? null,
         runsOnRecord: status?.runs ?? null,
         saveFile    : status?.savePath ?? null,
         saveFound   : status?.saveFound ?? null,

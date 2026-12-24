@@ -48,6 +48,7 @@ See also:
 - **Narrow `try/catch`**: Catch only the specific expected failure (e.g., decoding an incomplete match blob), never wrap DB transactions inside a parsing `try/catch`.
 - **Save-import tombstones**: Deleting a run from `runs` must mark `save_matches.deleted = 1` for its `save_hash` so `otSave.ini` does not re-import it.
 - **Merging readings**: When merging counters/stats over time, a field missing from a newer reading keeps its previous value.
+- **Raw readings**: Every `Sample` of a run is stored whole in `run_readings` (`docs/decisions.md` 32), so anything added to `Sample` is kept on disk for every run: nothing personal goes in it. After changing a rule in `reduce.ts`, `bun run rederive <database file> <run id> --changes` shows what it would make of a recorded run, without writing.
 
 ### 7. Electron ESM startup & parallel work
 - Never `await app.whenReady()` at the top level of an ESM main process (it deadlocks); use `void app.whenReady().then(...)`.
