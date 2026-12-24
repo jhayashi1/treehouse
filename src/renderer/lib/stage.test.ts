@@ -133,9 +133,9 @@ describe('describeDayFight', () => {
     const fight: FightRecord = {day: 1, durationMs: 9200, enemyHpEnd: 0, enemyMaxHp: 500, enemyName: 'Maelle', fatigue: 0, items: [], playerHpEnd: 300, playerMaxHp: 500, result: 'win', startedAt: 0, totalDamage: 0, totalDamageEnemy: 0};
 
     it('names the opponent and the result, going by the day\'s last fight', () => {
-        expect(describeDayFight([fight])).toBe('Beat Maelle');
-        expect(describeDayFight([fight, {...fight, enemyName: 'Bocary', result: 'loss'}])).toBe('Lost to Bocary');
-        expect(describeDayFight([{...fight, enemyName: null, result: 'unknown'}])).toBe('Fought an opponent');
+        expect(describeDayFight([fight])).toEqual({opponent: 'Maelle', words: 'Beat'});
+        expect(describeDayFight([fight, {...fight, enemyName: 'Bocary', result: 'loss'}])).toEqual({opponent: 'Bocary', words: 'Lost to'});
+        expect(describeDayFight([{...fight, enemyName: null, result: 'unknown'}])).toEqual({opponent: null, words: 'Fought an opponent'});
         expect(describeDayFight([])).toBeNull();
     });
 });

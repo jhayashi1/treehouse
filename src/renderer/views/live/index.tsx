@@ -5,6 +5,7 @@ import {ArrowRight} from 'lucide-react';
 
 import type {LiveView} from '@/lib/live';
 
+import {PlayerName} from '@/components/player-name';
 import {StatIcon} from '@/components/stat-icon';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
@@ -339,7 +340,14 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                                 dots={sample.player?.dots}
                                 fatigue={sample.fatigue}
                                 items={theirs.filter((item) => item.slot > 0)}
-                                title={`${opponent}'s damage`}
+                                title={sample.enemyName === null
+                                    ? 'Opponent\'s damage'
+                                    : (
+                                        <>
+                                            <PlayerName>{sample.enemyName}</PlayerName>
+                                            {'\'s damage'}
+                                        </>
+                                    )}
                                 total={damageDealt(sample).enemy}
                             />
                             <Tower

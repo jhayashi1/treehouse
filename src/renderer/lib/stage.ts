@@ -94,15 +94,16 @@ export const describeFight = (fight: FightRecord): string => {
     return won ? `${outcome} with ${margin}` : `${outcome}, they had ${margin}`;
 };
 
-// Who a day's fight was against and how it went, in a few words. Null for a day with no
-// fight on record. The last fight speaks for a day that had more than one.
-export const describeDayFight = (fights: FightRecord[]): null | string => {
+// Who a day's fight was against and how it went: the words, and the opponent's name apart
+// from them when it is known. Null for a day with no fight on record. The last fight
+// speaks for a day that had more than one.
+export const describeDayFight = (fights: FightRecord[]): null | {opponent: null | string; words: string} => {
     const fight = fights.at(-1);
     if (!fight) {
         return null;
     }
     const verb = {loss: 'Lost to', unknown: 'Fought', win: 'Beat'}[fight.result];
-    return `${verb} ${fight.enemyName ?? 'an opponent'}`;
+    return {opponent: fight.enemyName, words: fight.enemyName === null ? `${verb} an opponent` : verb};
 };
 
 const BAR_PARTS: readonly {color: string; key: string; label: string}[] = [

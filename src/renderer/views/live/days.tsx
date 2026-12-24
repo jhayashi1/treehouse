@@ -9,6 +9,7 @@ import type {DayRow} from '@/lib/run-detail';
 import {EncounterArt, EncounterTooltip} from '@/components/encounter-chip';
 import {ItemIcon} from '@/components/item-icon';
 import {PackBadges} from '@/components/pack-badge';
+import {PlayerName} from '@/components/player-name';
 import {StatIcon} from '@/components/stat-icon';
 import {Button} from '@/components/ui/button';
 import {Switch} from '@/components/ui/switch';
@@ -274,6 +275,7 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
 };
 
 const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps): JSX.Element => {
+    const against = describeDayFight(fights);
     const things = [...row.bought, ...row.other.filter((event) => !['choice', 'health', 'level', 'lose'].includes(event.type))].toSorted((a, b) => a.t - b.t);
     const most = rows * (today ? ACROSS_TODAY : ACROSS_PAST);
     const shown = things.length > most ? things.slice(1 - most) : things;
@@ -301,7 +303,9 @@ const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps)
                         row={row}
                     />
                 </div>
-                <p className='h-4 truncate text-xs leading-4 text-muted-foreground'>{describeDayFight(fights) ?? (today ? 'No combat yet' : '')}</p>
+                <p className='h-4 truncate text-xs leading-4 text-muted-foreground'>{against ? against.words : (today ? 'No combat yet' : '')}
+                    {against?.opponent && <PlayerName className='ml-1'>{against.opponent}</PlayerName>}
+                </p>
             </div>
             <ul
                 className='flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-hidden'

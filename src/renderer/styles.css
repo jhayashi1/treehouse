@@ -237,6 +237,18 @@
 }
 
 /*
+ * A player's name in running text: the display face in the game's parchment tone, so that a
+ * name reads as a name and not as one more word of the sentence it is in.
+ */
+@utility player-name {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #f2dbb5;
+    text-transform: none;
+}
+
+/*
  * The Live page is staged in front of the game's own scenery, so its surfaces take the browns
  * of the game's panels. Only surfaces change: text sizes, amber, focus rings and tooltips are
  * the app's. The two health colors are the game's, and always come with their number.

@@ -12,6 +12,7 @@ import {Inventory} from '@/components/inventory';
 import {ItemHint} from '@/components/item-details';
 import {GainChips} from '@/components/item-gains';
 import {ItemIcon} from '@/components/item-icon';
+import {PlayerName} from '@/components/player-name';
 import {ResultBadge} from '@/components/result-badge';
 import {Section} from '@/components/section';
 import {CounterChips, Gold} from '@/components/stat-figure';
@@ -64,7 +65,7 @@ interface SideProps {
     // The slot of the item picked out in the tower above, and what to tell as a row is.
     marked : null | number;
     onMark : (slot: null | number) => void;
-    owner  : string;
+    owner  : ReactNode;
 }
 
 const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
@@ -99,7 +100,7 @@ const HealthBar = ({dps, hp, maxHp, name, theirs = false}: HealthBarProps): JSX.
         <div className='min-w-0 flex-1'>
             <div className={cn('mb-1 flex items-baseline justify-between gap-2 text-xs tabular-nums', theirs && 'flex-row-reverse')}>
                 <span className='flex min-w-0 items-baseline gap-2'>
-                    <span className='truncate font-medium'>{name}</span>
+                    <PlayerName className='truncate'>{name}</PlayerName>
                     {dps !== null && (
                         <span
                             className='shrink-0 text-muted-foreground'
@@ -345,7 +346,14 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                             items={theirs}
                             marked={marked}
                             onMark={setMarked}
-                            owner={`Damage by ${fight.enemyName ?? 'the opponent'}`}
+                            owner={fight.enemyName === null
+                                ? 'Damage by the opponent'
+                                : (
+                                    <>
+                                        {'Damage by '}
+                                        <PlayerName>{fight.enemyName}</PlayerName>
+                                    </>
+                                )}
                         />
                     </div>
                 )}
@@ -452,7 +460,7 @@ const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Ele
                                 <>
                                     <span className='truncate'>
                                         <span className='text-muted-foreground'>{'against '}</span>
-                                        {fights[0].enemyName ?? 'an opponent'}
+                                        {fights[0].enemyName === null ? 'an opponent' : <PlayerName>{fights[0].enemyName}</PlayerName>}
                                     </span>
                                     <span className='inline-flex shrink-0 items-center gap-1 text-muted-foreground'>
                                         <StatIcon

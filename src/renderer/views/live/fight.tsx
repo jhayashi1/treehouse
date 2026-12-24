@@ -1,4 +1,4 @@
-import type {JSX} from 'react';
+import type {JSX, ReactNode} from 'react';
 
 import {useState} from 'react';
 
@@ -31,7 +31,7 @@ interface DamagePanelProps {
     // What fatigue has dealt to each side, which is in neither side's total.
     fatigue: number;
     items  : LiveItem[];
-    title  : string;
+    title  : ReactNode;
     // All the damage this side has done, which can be more than its items account for.
     total  : number;
 }
