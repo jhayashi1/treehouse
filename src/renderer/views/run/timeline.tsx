@@ -103,7 +103,7 @@ const HealthBar = ({dps, hp, maxHp, name, theirs = false}: HealthBarProps): JSX.
                     {dps !== null && (
                         <span
                             className='shrink-0 text-muted-foreground'
-                            title='Damage dealt each second, over the whole fight'
+                            title='Damage dealt each second, over the whole combat'
                         >
                             {`${formatFull(dps)} DPS`}
                         </span>
@@ -297,7 +297,7 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                 )}
                 <span
                     className='inline-flex shrink-0 items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground tabular-nums'
-                    title={`Fight lasted ${formatDuration(fight.durationMs)}`}
+                    title={`Combat lasted ${formatDuration(fight.durationMs)}`}
                 >
                     <StatIcon
                         bare
@@ -326,7 +326,7 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                 )}
             </div>
             {inTower.length === 0
-                ? <p className='rounded-lg p-3 text-xs text-muted-foreground well'>This fight was not recorded item by item.</p>
+                ? <p className='rounded-lg p-3 text-xs text-muted-foreground well'>This combat was not recorded item by item.</p>
                 : (
                     <div className='grid grid-cols-2 gap-6'>
                         <Side
@@ -464,7 +464,7 @@ const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Ele
                                     </span>
                                 </>
                             )
-                            : <span className='text-muted-foreground'>No fight recorded</span>}
+                            : <span className='text-muted-foreground'>No combat recorded</span>}
                     </span>
                     <span className='text-right text-muted-foreground'>
                         {fights.length > 0 && (
@@ -492,7 +492,7 @@ const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Ele
                     id={panel}
                 >
                     <div className='col-span-2 flex flex-col gap-5'>
-                        {fights.length === 0 && <p className='text-xs text-muted-foreground'>No fight was recorded on this day.</p>}
+                        {fights.length === 0 && <p className='text-xs text-muted-foreground'>No combat was recorded on this day.</p>}
                         {fights.map((fight) => (
                             <Fight
                                 fight={fight}

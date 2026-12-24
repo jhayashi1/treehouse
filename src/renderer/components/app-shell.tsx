@@ -131,7 +131,7 @@ const StatusStrip = (): JSX.Element | null => {
                     detail={updates.detail}
                     dot={updateReady ? 'text-primary' : 'text-muted-foreground/70'}
                     label={`App v${updates.currentVersion}`}
-                    title={updateReady ? `Update ready (v${updates.newVersion ?? ''})` : `Oaken Tracker v${updates.currentVersion}`}
+                    title={updateReady ? `Update ready (v${updates.newVersion ?? ''})` : `Treehouse v${updates.currentVersion}`}
                     to='/settings'
                 />
             )}
@@ -156,7 +156,7 @@ const TopRibbon = (): JSX.Element => {
                         src={appIcon}
                     />
                     <span className='font-display truncate text-[0.9375rem] font-bold text-[#f4dfb9]'>
-                        Oaken Tracker
+                        Treehouse
                     </span>
                 </Link>
                 <nav

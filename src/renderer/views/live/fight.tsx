@@ -63,7 +63,7 @@ export const Health = ({average, bar, name, pace, theirs = false}: HealthProps):
             {pace !== null && (
                 <span
                     className='shrink-0 px-1 text-xs tabular-nums game-lettering'
-                    title='Damage dealt each second of the fight, over the last few seconds'
+                    title='Damage dealt each second of the combat, over the last few seconds'
                 >
                     {`${formatFull(Math.round(pace))} DPS`}
                 </span>
@@ -71,7 +71,7 @@ export const Health = ({average, bar, name, pace, theirs = false}: HealthProps):
             {average !== null && (
                 <span
                     className='shrink-0 px-1 text-xs tabular-nums game-lettering'
-                    title='Damage dealt each second, over the whole fight so far'
+                    title='Damage dealt each second, over the whole combat so far'
                 >
                     {`${formatFull(Math.round(average))} avg`}
                 </span>

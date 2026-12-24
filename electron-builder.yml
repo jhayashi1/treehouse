@@ -1,5 +1,5 @@
-appId: com.jhayashi1.oaken-tracker
-productName: Oaken Tracker
+appId: com.jhayashi1.treehouse
+productName: Treehouse
 
 directories:
   output: dist
@@ -29,13 +29,13 @@ win:
       arch: x64
 
 nsis:
-  artifactName: oaken-tracker-setup-${version}.${ext}
+  artifactName: treehouse-setup-${version}.${ext}
 
 # The app's update check reads these releases. It skips drafts, so each one is published
 # straight away.
 publish:
   provider: github
   owner: jhayashi1
-  repo: oaken-tower-stats
+  repo: treehouse
   private: true
   releaseType: release

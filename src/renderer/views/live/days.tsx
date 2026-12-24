@@ -171,7 +171,7 @@ const Figure = ({children, says}: FigureProps): JSX.Element => (
 const Outcome = ({lost, row}: Pick<DayCardProps, 'lost' | 'row'>): JSX.Element | null => {
     if (row.results.includes('loss') || lost > 0) {
         return (
-            <Figure says={lost > 0 ? `Lost ${plural(lost, 'life', 'lives')}` : 'Lost the fight'}>
+            <Figure says={lost > 0 ? `Lost ${plural(lost, 'life', 'lives')}` : 'Lost the combat'}>
                 <StatIcon
                     bare
                     className='size-4.5'
@@ -183,7 +183,7 @@ const Outcome = ({lost, row}: Pick<DayCardProps, 'lost' | 'row'>): JSX.Element |
     }
     return row.results.includes('win')
         ? (
-            <Figure says='Won the fight'>
+            <Figure says='Won the combat'>
                 <StatIcon
                     bare
                     className='size-4.5'
@@ -301,7 +301,7 @@ const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps)
                         row={row}
                     />
                 </div>
-                <p className='h-4 truncate text-xs leading-4 text-muted-foreground'>{describeDayFight(fights) ?? (today ? 'No fight yet' : '')}</p>
+                <p className='h-4 truncate text-xs leading-4 text-muted-foreground'>{describeDayFight(fights) ?? (today ? 'No combat yet' : '')}</p>
             </div>
             <ul
                 className='flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-hidden'

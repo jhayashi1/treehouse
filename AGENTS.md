@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Working guide and hard-won lessons for agents contributing to **Oaken Tracker** (`oaken-tower-stats`).
+Working guide and hard-won lessons for agents contributing to **Treehouse** (`treehouse`), an Oaken Tower companion.
 
 See also:
 - [docs/architecture.md](docs/architecture.md) — process layout, data flow, and persistence
@@ -29,8 +29,8 @@ See also:
 - Always run `koffi` scripts with Node via `./node_modules/.bin/tsx` (as `bun run probe` and `bun run capture` do).
 
 ### 3. Windows AppData & MSIX virtualization
-- The app pins `userData` to `%APPDATA%\oaken-tracker` before `app.whenReady()` so dev and packaged builds share one database.
-- Processes launched as children of an MSIX/Microsoft Store app (such as Store Claude Desktop) have `%APPDATA%` transparently redirected by Windows VFS into `%LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming\oaken-tracker`. Never launch the app from inside an MSIX sandbox if you want it to read/write the real database.
+- The app pins `userData` to `%APPDATA%\treehouse` before `app.whenReady()` so dev and packaged builds share one database (auto-migrating from `%APPDATA%\oaken-tracker` on first launch).
+- Processes launched as children of an MSIX/Microsoft Store app (such as Store Claude Desktop) have `%APPDATA%` transparently redirected by Windows VFS into `%LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming\treehouse`. Never launch the app from inside an MSIX sandbox if you want it to read/write the real database.
 
 ### 4. Never guess game internals — verify empirically
 - Variable names can be misleading (e.g., `enemy_fake_name` is an unused placeholder; `enemyStatsJson` is the player's own record; `buffBot` arrows appear on items that merely *watch* a neighbour, not only items that buff it).

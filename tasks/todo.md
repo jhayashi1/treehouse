@@ -1,10 +1,8 @@
-# Visual Redesign — Option A (Unified Top Ribbon & Carved Oak)
+# Rename App & Repo to Treehouse (An Oaken Tower Companion)
 
-- [x] Update design tokens & utilities in `src/renderer/styles.css` (`Sitka Display` heading font, warm carved-oak palette, subtle fractal grain, double-bevel brass plaques, atmospheric hero header, ribbon tab & flawless row styles)
-- [x] Update Electron `titleBarOverlay.height` in `src/main/index.ts` to match the `46px` top ribbon
-- [x] Replace duplicate TitleBar + Sidebar in `src/renderer/components/app-shell.tsx` with the Unified Top Ribbon + `Game vX | App vY` status strip
-- [x] Upgrade shared UI chrome (`page.tsx`, `stat-tile.tsx`, `section.tsx`, `segmented.tsx`) with display serif headers, carved plaques (replacing `MagicCard` glow), and tighter corner geometry
-- [x] Enhance data views (`runs.tsx`, `run/index.tsx`, `items/index.tsx`, `items/inspector.tsx`, `insights.tsx`) with flawless row flair, 10-trophy sprite rack / perk crest, featured spotlight plaques, and rarity-lit Item Inspector drawer
-- [x] Prefer Oaken Tower game sprites via `<StatIcon>` over Lucide icons across top ribbon nav, trophy rack, run facts, live cards, and fight timeline
-- [x] Remove obsolete `10-sidebar-collapsed` shot from `scripts/shots.ts`
-- [x] Verify with `bun run types`, `bun run lint`, `bun run test`, `bun run build`, and `bun run shots`, then visually inspect rendered wide + narrow PNGs
+- [x] Inspect all references to `Oaken Tracker`, `oaken-tracker`, and `oaken-tower-stats` across code, build config, scripts, and docs
+- [x] Add `src/main/user-data.ts` to pin `userData` to `%APPDATA%\treehouse` with one-time migration from `%APPDATA%\oaken-tracker`, plus unit tests in `src/main/user-data.test.ts`
+- [x] Update app name, subtitle, package/builder/updater config, renderer titles, tests, and docs (`package.json`, `electron-builder.yml`, `src/main/index.ts`, `src/main/updates.ts`, `src/main/db.test.ts`, `src/renderer/index.html`, `src/renderer/components/app-shell.tsx`, `scripts/shots.ts`, `README.md`, `AGENTS.md`, `docs/architecture.md`, `docs/decisions.md`)
+- [x] Rename GitHub repository to `jhayashi1/treehouse`, update GitHub description to "An Oaken Tower companion", set Steam homepage link, and verify `git remote -v`
+- [x] Run `bun run types`, `bun run lint`, `bun run test`, `bun run build`, and `bun run shots`, then visually inspect rendered screenshots
+- [x] Anonymize opponent names and local user paths in `scripts/shots.ts`, save demo screenshots to `docs/screenshots/`, and embed them in `README.md` with the Oaken Tower Steam link

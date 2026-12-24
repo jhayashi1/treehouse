@@ -1,10 +1,10 @@
 # Architectural & Product Decisions
 
-Key decisions made while building Oaken Tracker, with the reasoning behind them.
+Key decisions made while building Treehouse, with the reasoning behind them.
 
-## 1. Pin `userData` to `%APPDATA%\oaken-tracker`
-- **Context**: `package.json` uses `"name": "oaken-tracker"` while `electron-builder.yml` uses `productName: Oaken Tracker`. By default, Electron resolves `userData` to different folders in dev (`oaken-tracker`) vs packaged builds (`Oaken Tracker`).
-- **Decision**: Call `app.setPath('userData', join(app.getPath('appData'), 'oaken-tracker'))` before `app.requestSingleInstanceLock()` in `src/main/index.ts`.
+## 1. Pin `userData` to `%APPDATA%\treehouse`
+- **Context**: `package.json` uses `"name": "treehouse"` while `electron-builder.yml` uses `productName: Treehouse`. By default, Electron resolves `userData` to different folders in dev (`treehouse`) vs packaged builds (`Treehouse`), and existing installs prior to the rename stored data in `%APPDATA%\oaken-tracker`.
+- **Decision**: Call `app.setPath('userData', resolveUserDataDir(app.getPath('appData')))` before `app.requestSingleInstanceLock()` in `src/main/index.ts`, migrating `%APPDATA%\oaken-tracker` to `%APPDATA%\treehouse` once if `treehouse` does not yet exist.
 - **Consequence**: Dev and packaged builds share one database and settings file. (Note: launching from an MSIX app like Store Claude Desktop still triggers Windows VFS redirection to `LocalCache\Roaming`.)
 
 ## 2. Tombstone deleted save-file runs in `save_matches`

@@ -66,7 +66,7 @@ const LABELS: Record<Facing, string> = {
     chest    : 'Reward',
     encounter: 'Encounter',
     nothing  : 'Your tower',
-    opponent : 'Fight',
+    opponent : 'Combat',
     shop     : 'Shop',
 };
 
@@ -192,7 +192,7 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                                         stat='damage'
                                     />
                                 )}
-                                label='Fights'
+                                label='Combats'
                                 note={detail?.run.goldSpent !== null && detail?.run.goldSpent !== undefined
                                     ? `${formatFull(detail.run.goldSpent)} gold spent`
                                     : undefined}
@@ -218,7 +218,7 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
             <div className='flex flex-col gap-3'>
                 <p className='text-sm text-muted-foreground'>
                     {outOfSight
-                        ? 'Your tower is from a moment ago. It catches up when the fight starts.'
+                        ? 'Your tower is from a moment ago. It catches up when the combat starts.'
                         : 'The shop or your next opponent shows up here.'}
                 </p>
                 <div className='grid grid-cols-2 gap-2.5'>
@@ -415,7 +415,7 @@ export const Live = (): JSX.Element => {
                 runId={runId}
             >
                 {runId === null
-                    ? <p className='text-sm text-muted-foreground'>What you buy, who you meet and how each fight goes shows up here, a card for each day.</p>
+                    ? <p className='text-sm text-muted-foreground'>What you buy, who you meet and how each combat goes shows up here, a card for each day.</p>
                     : (
                         <Days
                             day={sample.day}

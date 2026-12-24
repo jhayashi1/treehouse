@@ -1,7 +1,7 @@
 {
-    "name": "oaken-tracker",
+    "name": "treehouse",
     "version": "0.0.1",
-    "description": "Run tracker and stats for Oaken Tower",
+    "description": "An Oaken Tower companion",
     "main": "./out/main/index.js",
     "type": "module",
     "private": true,

@@ -48,7 +48,7 @@ const MESSAGES: Record<ReaderState, (detail: string) => Message> = {
     }),
     off: () => ({
         action: <TurnOn />,
-        text  : 'With it on, the tracker follows your run as you play: what you buy, what each item does in every fight, and where your gold goes. It only reads from the game and never changes it.',
+        text  : 'With it on, the tracker follows your run as you play: what you buy, what each item does in every combat, and where your gold goes. It only reads from the game and never changes it.',
         title : 'Live capture is off',
     }),
     unsupported: (detail) => ({

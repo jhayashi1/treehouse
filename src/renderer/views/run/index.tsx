@@ -208,7 +208,7 @@ const SaveOnly = (): JSX.Element => (
     <p className='flex items-center gap-2.5 rounded-xl px-4 py-3 text-xs text-muted-foreground surface'>
         <Info className='size-4 shrink-0 text-chart-1' />
         <span>
-            {'This run was read from the save file, which keeps only how it ended. Runs you play while the tracker is open also get their gold, fights and purchases. '}
+            {'This run was read from the save file, which keeps only how it ended. Runs you play while the tracker is open also get their gold, combats and purchases. '}
             <Link
                 className='rounded-sm font-medium text-foreground underline underline-offset-4 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring'
                 search={keepFilters}

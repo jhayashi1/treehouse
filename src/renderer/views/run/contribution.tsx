@@ -63,7 +63,7 @@ export const Contribution = ({build, fights}: ContributionProps): JSX.Element =>
             title='Item breakdown'
         >
             {ranked.length === 0
-                ? <p className='text-sm text-muted-foreground'>None of the fights were recorded item by item.</p>
+                ? <p className='text-sm text-muted-foreground'>None of the combats were recorded item by item.</p>
                 : (
                     <ol className='flex flex-col gap-1.5'>
                         {ranked.map((total) => {
@@ -135,7 +135,7 @@ export const Contribution = ({build, fights}: ContributionProps): JSX.Element =>
                                         )
                                         : bar}
                                     <span className='text-right font-semibold tabular-nums'>{formatNumber(total.value)}</span>
-                                    <span className='text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums'>{plural(total.fights, 'fight')}</span>
+                                    <span className='text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums'>{plural(total.fights, 'combat')}</span>
                                     <CounterChips
                                         className='justify-end text-xs text-muted-foreground'
                                         counters={total.counters}

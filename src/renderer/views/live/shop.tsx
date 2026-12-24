@@ -55,7 +55,7 @@ export const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
         return null;
     }
     return (
-        <Panel title='Last fight'>
+        <Panel title='Last combat'>
             <Link
                 className='flex items-center gap-2 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring'
                 params={{runId: String(runId)}}

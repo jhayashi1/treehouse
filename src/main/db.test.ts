@@ -170,7 +170,7 @@ describe('live runs', () => {
     });
 
     it('reads events stored before encounters were recorded', () => {
-        const folder = mkdtempSync(join(tmpdir(), 'oaken-tracker-'));
+        const folder = mkdtempSync(join(tmpdir(), 'treehouse-'));
         const file = join(folder, 'tracker.db');
         const before = openDatabase(file);
         const runId = before.startRun(startOf(), null);

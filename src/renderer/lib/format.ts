@@ -152,7 +152,7 @@ export const describeGain = ({from, parts, stat, to}: {from: number; parts: {fro
 // A day's max health gains in words, e.g. "+1,037 max health: level 4 +879, in the fight +158".
 export const describeHealth = (gains: {amount: number; from: null | string; inFight: boolean}[]): string => {
     const total = gains.reduce((sum, gain) => sum + gain.amount, 0);
-    const parts = gains.map((gain) => `${gain.inFight ? 'in the fight' : gain.from ?? 'other'} +${formatFull(gain.amount)}`);
+    const parts = gains.map((gain) => `${gain.inFight ? 'in the combat' : gain.from ?? 'other'} +${formatFull(gain.amount)}`);
     return `+${formatFull(total)} max health${gains.length > 1 || gains[0]?.from || gains[0]?.inFight ? `: ${parts.join(', ')}` : ''}`;
 };
 

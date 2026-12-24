@@ -128,9 +128,9 @@ const COLUMNS: Column[] = [
     },
     {cell: (stat) => (stat.runs > 0 ? stat.avgStars.toFixed(1) : null), key: 'avgStars', label: 'Avg stars', lenses: ['all', 'build'], roomy: true},
     {cell: (stat) => (stat.pouchRuns > 0 ? stat.pouchRuns : null), key: 'pouchRuns', label: 'Only in the pouch', lenses: ['build']},
-    {cell: (stat) => (stat.fights > 0 ? stat.fights : null), key: 'fights', label: 'Fights', lenses: ['combat']},
-    {cell: (stat) => (stat.avgDamage === null ? null : formatNumber(stat.avgDamage)), key: 'avgDamage', label: 'Damage a fight', lenses: ['all', 'combat']},
-    {cell: (stat) => stat.avgTriggers?.toFixed(1), key: 'avgTriggers', label: 'Triggers a fight', lenses: ['all', 'combat'], roomy: true},
+    {cell: (stat) => (stat.fights > 0 ? stat.fights : null), key: 'fights', label: 'Combats', lenses: ['combat']},
+    {cell: (stat) => (stat.avgDamage === null ? null : formatNumber(stat.avgDamage)), key: 'avgDamage', label: 'Damage a combat', lenses: ['all', 'combat']},
+    {cell: (stat) => stat.avgTriggers?.toFixed(1), key: 'avgTriggers', label: 'Triggers a combat', lenses: ['all', 'combat'], roomy: true},
     {
         cell: (stat) => (stat.offered === 0
             ? null
@@ -204,8 +204,8 @@ const Highlights = ({onOpen, stats}: HighlightsProps): JSX.Element | null => {
             )}
             {damage && (
                 <Highlight
-                    detail={`Over ${plural(damage.fights, 'recorded fight')}`}
-                    label='Most damage a fight'
+                    detail={`Over ${plural(damage.fights, 'recorded combat')}`}
+                    label='Most damage a combat'
                     onOpen={onOpen}
                     stat={damage}
                     value={formatNumber(damage.avgDamage ?? 0)}

@@ -135,7 +135,7 @@ const LiveCaptureSection = (): JSX.Element => {
                     }}
                 />
             )}
-            description='Reads the running game to record purchases, fights and gold as you play. It only reads: it never changes the game or contacts its servers. Whether that is acceptable to you in ranked play is your call. With it off, finished runs are still imported from the save file.'
+            description='Reads the running game to record purchases, combats and gold as you play. It only reads: it never changes the game or contacts its servers. Whether that is acceptable to you in ranked play is your call. With it off, finished runs are still imported from the save file.'
             title={(
                 <>
                     Live capture

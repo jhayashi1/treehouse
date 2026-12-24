@@ -15,6 +15,7 @@ import {createRecorder} from './recorder';
 import {importSave, watchSave} from './save/watcher';
 import {loadSettings, saveSettings} from './settings';
 import {startUpdates} from './updates';
+import {resolveUserDataDir} from './user-data';
 import {insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} from './views';
 
 const createWindow = (): BrowserWindow => {
@@ -26,7 +27,7 @@ const createWindow = (): BrowserWindow => {
         minHeight      : 640,
         minWidth       : 1024,
         show           : false,
-        title          : 'Oaken Tracker',
+        title          : 'Treehouse',
         titleBarOverlay: {
             color      : '#00000000',
             height     : 46,
@@ -207,7 +208,7 @@ const start = (): void => {
 };
 
 // Keep dev and packaged builds on the same AppData folder regardless of productName.
-app.setPath('userData', join(app.getPath('appData'), 'oaken-tracker'));
+app.setPath('userData', resolveUserDataDir(app.getPath('appData')));
 
 if (app.requestSingleInstanceLock()) {
     app.on('second-instance', () => {

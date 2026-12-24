@@ -21,7 +21,7 @@ const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
 const GH_TIMEOUT_MS = 5000;
 
 // Where the release workflow publishes: the repository named in electron-builder.yml.
-const RELEASES = {owner: 'jhayashi1', provider: 'github', repo: 'oaken-tower-stats'} as const;
+const RELEASES = {owner: 'jhayashi1', provider: 'github', repo: 'treehouse'} as const;
 
 // The releases are private, so reading them takes a GitHub token. The app has none of its
 // own: for each check it asks the GitHub CLI for the one this PC is signed in with.

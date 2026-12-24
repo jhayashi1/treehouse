@@ -1,11 +1,15 @@
 <p align="center">
-  <img src="build/icon.png" alt="Oaken Tracker icon" width="96" height="96" />
+  <img src="build/icon.png" alt="Treehouse icon" width="96" height="96" />
 </p>
 
-<h1 align="center">Oaken Tracker</h1>
+<h1 align="center">Treehouse</h1>
 
 <p align="center">
-  Live run tracker and stats companion for <strong>Oaken Tower</strong> on Windows.
+  <strong>An <a href="https://store.steampowered.com/app/3400960/Oaken_Tower/">Oaken Tower</a> companion</strong> — live run tracker and stats for Windows.
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/live-combat.png" alt="Treehouse live combat view" width="900" />
 </p>
 
 ## Features
@@ -14,6 +18,16 @@
 - **Run history & detail**: Imports finished runs automatically from the Oaken Tower save file and joins them with live-recorded sessions for full day-by-day timelines, log-scale damage charts, gold income/spending, and item stat gains.
 - **Items & Insights**: Tracks item win rates, pick rates, trigger counts, and pack/perk performance across your runs.
 - **Auto-updates**: Checks GitHub Releases via `electron-updater` and installs new Windows builds in-app.
+
+## Screenshots
+
+| Live shop & upgrade hints | Run history |
+| --- | --- |
+| ![Live shop view](docs/screenshots/live-shop.png) | ![Run history](docs/screenshots/runs.png) |
+
+| Run detail & day-by-day timeline | Item stats |
+| --- | --- |
+| ![Run detail](docs/screenshots/run-detail.png) | ![Item stats](docs/screenshots/items.png) |
 
 ## Requirements
 
@@ -42,6 +56,6 @@ bun run start
 
 ## Data & Releases
 
-- **App data**: Stored under `%APPDATA%\oaken-tracker` (`tracker.db`, `settings.json`, and extracted `icons.json`) for both dev and packaged builds.
+- **App data**: Stored under `%APPDATA%\treehouse` (`tracker.db`, `settings.json`, and extracted `icons.json`) for both dev and packaged builds (automatically migrated from `%APPDATA%\oaken-tracker` on first launch).
 - **App icons**: Located in `build/icon.png` (window icon) and `build/icon.ico` (Windows executable and NSIS installer).
 - **Releases**: Trigger the **Release** GitHub Actions workflow (`patch`, `minor`, or `major`) to run lint/types/tests, bump and tag `package.json`, and publish the Windows installer and `latest.yml`.
