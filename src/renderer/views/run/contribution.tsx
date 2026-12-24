@@ -23,15 +23,25 @@ const LENSES: {label: string; value: Lens}[] = [
     {label: 'Triggers', value: 'triggers'},
 ];
 
-const COLORS: Record<Lens, string> = {
-    damage  : 'var(--chart-1)',
-    shield  : 'var(--chart-3)',
-    triggers: 'var(--violet)',
+const SEGMENTS: Record<Lens, readonly {color: string; key: string; label: string}[]> = {
+    damage: [
+        {color: 'oklch(0.72 0.17 50)', key: 'damageLog', label: 'Damage'},
+        {color: 'oklch(0.64 0.21 25)', key: 'bleedDamageLog', label: 'Bleed damage'},
+        {color: 'var(--violet)', key: 'shockDmgLog', label: 'Shock damage'},
+    ],
+    shield: [
+        {color: 'var(--chart-1)', key: 'shieldLog', label: 'Shield'},
+        {color: 'var(--gold)', key: 'healLog', label: 'Healing'},
+        {color: 'var(--success)', key: 'maxhpLog', label: 'Max HP gained'},
+    ],
+    triggers: [
+        {color: 'var(--violet)', key: 'triggersLog', label: 'Triggers'},
+    ],
 };
 
 const NOTES: Record<Lens, string> = {
-    damage  : 'Totals across every recorded fight. The game counts poison, burn and bleed damage for a whole side, not for an item, so it is not in these figures.',
-    shield  : 'Shield given and health healed, added up across every recorded fight.',
+    damage  : 'Totals across every recorded fight (direct, bleed and shock damage). Poison and burn are counted per side, not per item.',
+    shield  : 'Shield given, health healed and max HP gained, added up across every recorded fight.',
     triggers: 'How often each item went off, added up across every recorded fight.',
 };
 
@@ -70,11 +80,23 @@ export const Contribution = ({fights}: ContributionProps): JSX.Element => {
                                     <span className='truncate'>{total.name}</span>
                                     {total.stars > 0 && <span className='shrink-0 text-gold'>{stars(total.stars)}</span>}
                                 </span>
-                                <span className='h-2 overflow-hidden rounded-full bg-secondary'>
-                                    <span
-                                        className='block h-full rounded-full'
-                                        style={{backgroundColor: COLORS[lens], width: `${String(percent(total.value, most))}%`}}
-                                    />
+                                <span className='flex h-2 overflow-hidden rounded-full bg-secondary'>
+                                    {SEGMENTS[lens].map((segment) => {
+                                        const amount = total.counters[segment.key] ?? 0;
+                                        return amount > 0
+                                            ? (
+                                                <span
+                                                    className='block h-full first:rounded-l-full last:rounded-r-full'
+                                                    key={segment.key}
+                                                    style={{
+                                                        backgroundColor: segment.color,
+                                                        width          : `${String(percent(amount, most))}%`,
+                                                    }}
+                                                    title={`${segment.label}: ${formatNumber(amount)}`}
+                                                />
+                                            )
+                                            : null;
+                                    })}
                                 </span>
                                 <span className='text-right font-semibold tabular-nums'>{formatNumber(total.value)}</span>
                                 <span className='text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums'>{plural(total.fights, 'fight')}</span>

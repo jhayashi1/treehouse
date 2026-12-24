@@ -86,8 +86,8 @@ export const itemTotals = (fights: FightRecord[]): ItemTotal[] => {
 };
 
 const LENS_COUNTERS: Record<Lens, string[]> = {
-    damage  : ['damageLog'],
-    shield  : ['shieldLog', 'healLog'],
+    damage  : ['damageLog', 'bleedDamageLog', 'shockDmgLog'],
+    shield  : ['shieldLog', 'healLog', 'maxhpLog'],
     triggers: ['triggersLog'],
 };
 
