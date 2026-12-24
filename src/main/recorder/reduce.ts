@@ -11,9 +11,11 @@ import {WIN_TROPHIES} from '../../shared/types';
 
 export type Action =
     | {blob: string; kind: 'match'}
+    | {day: number; kind: 'endless'; packs: string[]; t: number}
     | {end: RunEnd; kind: 'end'}
     | {event: RunEvent; kind: 'event'}
     | {fight: FightRecord; kind: 'fight'}
+    | {kind: 'left'}
     | {kind: 'progress'; progress: RunProgress}
     | {kind: 'rating'; rating: number}
     | {kind: 'result'; result: FightResult; startedAt: number}
@@ -30,9 +32,14 @@ export interface RecorderState {
     // Rating last recorded after the run ended; catches the async server update on the end screen.
     endedRating  : null | number;
     endedTrophies: null | number;
+    // True while a run that is decided is played on. Its days are recorded as part of it,
+    // and what it was decided on is left as it stood.
+    endless      : boolean;
     lastMatch    : null | string;
     // When the game was last seen to drop out of a run that is still being recorded.
     outSince     : null | number;
+    // The run as it was decided, kept while its end screen is up in case it is played on.
+    over         : ActiveRun | null;
     run          : ActiveRun | null;
 }
 
@@ -236,8 +243,10 @@ export const initialState: RecorderState = {
     endedLives   : null,
     endedRating  : null,
     endedTrophies: null,
+    endless      : false,
     lastMatch    : null,
     outSince     : null,
+    over         : null,
     run          : null,
 };
 
@@ -862,19 +871,32 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
     };
 };
 
+// A fight still waiting on its result as its run is closed, judged by the health bars.
+const unsettled = (fight: ActiveFight | null, t: number): Action[] => (fight
+    ? [{fight: toRecord(fight, resultByHp(fight), fight.endedAt ?? t), kind: 'fight'}]
+    : []);
+
+// A decided run that is played on has its result already. What its endless days add is
+// what happened on them: nothing that would move the day, score or gold it was decided on.
+const ofEndless = (actions: Action[]): Action[] => actions.filter((action) => !['progress', 'start', 'startRating'].includes(action.kind));
+
+const leaveEndless = (run: ActiveRun, t: number): Action[] => [...unsettled(run.fight, t), {kind: 'left'}];
+
+// A run that has really begun has a shop. The day, trophies and lives going back to where
+// a run starts is not enough: quitting to the menu does that a moment before the run drops
+// out of sight.
+const begunAnew = (sample: Sample): boolean => !sample.endScreen && (sample.phase === 'shop' || sample.offers.length > 0);
+
 // Closes the run with its last known numbers. A fight still waiting on its result is
-// written out too, judged by the health bars.
+// written out too.
 const endRun = (run: ActiveRun, sample: Sample, sawEndScreen: boolean): Action[] => {
     const {concedeSeenAt, fight, last} = run;
     const lives = sample.inRun ? (sample.lives ?? last.lives) : last.lives;
     const trophies = sample.inRun ? (sample.trophies ?? last.trophies) : last.trophies;
     const recentConcede = sample.conceding || (concedeSeenAt !== null && sample.t - concedeSeenAt <= CONCEDE_WINDOW_MS);
     const conceded = trophies < WIN_TROPHIES && (recentConcede || (sawEndScreen && lives > 0));
-    const fights: Action[] = fight
-        ? [{fight: toRecord(fight, resultByHp(fight), fight.endedAt ?? sample.t), kind: 'fight'}]
-        : [];
     return [
-        ...fights,
+        ...unsettled(fight, sample.t),
         {
             end: {
                 ...progressOf(run, last),
@@ -903,16 +925,43 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
         if (state.run && sample.t - outSince < LEFT_RUN_MS) {
             return {actions: matchActions, state: {...state, lastMatch, outSince}};
         }
-        const endActions = state.run ? endRun(state.run, {...sample, t: outSince}, false) : [];
+        const closing = state.endless ? leaveEndless : (run: ActiveRun, t: number): Action[] => endRun(run, {...sample, t}, false);
+        const endActions = state.run ? closing(state.run, outSince) : [];
         return {actions: [...endActions, ...matchActions], state: {...initialState, lastMatch}};
     }
+    if (state.endless && state.run) {
+        if (!isInRun(sample)) {
+            return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
+        }
+        if (sample.day < state.run.last.day) {
+            if (!begunAnew(sample)) {
+                return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
+            }
+            const started = startRun(sample);
+            return {
+                actions: [...leaveEndless(state.run, sample.t), ...started.actions, ...matchActions],
+                state  : {...initialState, lastMatch, run: started.run},
+            };
+        }
+        const stepped = stepRun(state.run, sample);
+        return {actions: [...ofEndless(stepped.actions), ...matchActions], state: {...state, lastMatch, outSince: null, run: stepped.run}};
+    }
     if (state.ended) {
-        // Quitting to the menu puts the day, trophies and lives back a moment before the run
-        // drops out of sight, which looks the same. A run that has really begun has a shop.
-        const restarted = !sample.endScreen && isInRun(sample) && (sample.phase === 'shop' || sample.offers.length > 0)
+        const restarted = isInRun(sample) && begunAnew(sample)
             && ((state.endedDay !== null && sample.day < state.endedDay)
                 || (state.endedTrophies !== null && sample.trophies < state.endedTrophies)
                 || (state.endedLives !== null && sample.lives > state.endedLives));
+        // The end screen stays up for as long as a decided run is played on, behind a shop
+        // and a combat on each day after the one it was decided on.
+        const playedOn = sample.endScreen && isInRun(sample) && state.endedDay !== null && sample.day > state.endedDay
+            && (sample.phase === 'shop' || sample.phase === 'combat');
+        if (playedOn) {
+            const resumed = state.over ? stepRun(state.over, sample) : startRun(sample);
+            return {
+                actions: [{day: sample.day, kind: 'endless', packs: sample.packs, t: sample.t}, ...ofEndless(resumed.actions), ...matchActions],
+                state  : {...initialState, endless: true, lastMatch, run: resumed.run},
+            };
+        }
         if (!restarted) {
             if (sample.endScreen && sample.rating !== null && sample.rating !== state.endedRating) {
                 return {
@@ -937,8 +986,10 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
                 endedLives   : sample.lives,
                 endedRating  : sample.rating,
                 endedTrophies: sample.trophies,
+                endless      : false,
                 lastMatch,
                 outSince     : null,
+                over         : null,
                 run          : null,
             },
         };
@@ -964,8 +1015,11 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
                 endedLives   : sample.lives,
                 endedRating  : sample.rating,
                 endedTrophies: sample.trophies,
+                endless      : false,
                 lastMatch,
                 outSince     : null,
+                // Its last fight is written out with the run, so it is not carried on.
+                over         : {...stepped.run, fight: null, judged: null},
                 run          : null,
             },
         };

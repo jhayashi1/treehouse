@@ -25,6 +25,9 @@ export interface Database {
     buildStats      : (filter: RunFilter) => BuildStatRow[];
     close           : () => void;
     countRuns       : () => number;
+    // The run a game found in endless play is carrying on, when the recorder did not see
+    // it decided: the last one recorded, if its packs match and it ended before that day.
+    decidedRun      : (day: number, packs: string[], at: number) => number | undefined;
     deleteRun       : (runId: number) => boolean;
     endRun          : (runId: number, end: RunEnd) => void;
     fightStats      : (filter: RunFilter) => FightStatRow[];
@@ -34,6 +37,8 @@ export interface Database {
     itemNames       : () => Map<string, string>;
     itemRarities    : () => Map<string, string>;
     listRuns        : (filter: RunFilter) => StoredRun[];
+    // Notes the first day a decided run was played on in endless.
+    markEndless     : (runId: number, day: number) => void;
     // The size on disk of every run's stored readings.
     readingBytes    : () => number;
     rememberItemName: (item: string, name: string) => void;
@@ -73,6 +78,8 @@ export interface RunRow {
     conceded        : number;
     encounters   : null | string;
     ended_at     : null | number;
+    // The first day played on after the run was decided, or null if it was not played on.
+    endless_from : null | number;
     favourite    : number;
     final_day    : null | number;
     first_day    : null | number;
@@ -370,6 +377,9 @@ const MIGRATIONS = [
     `,
     REPAIR_DOUBLE_FALLS,
     REPAIR_EARLY_STAKES,
+    // The first day of endless play on a run. Its fights, events and snapshots from that
+    // day on are the endless part; the run's own columns stay as it was decided.
+    'ALTER TABLE runs ADD COLUMN endless_from INTEGER;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -385,6 +395,15 @@ const MATCHES_FILTER = `(:mode IS NULL OR r.mode = :mode)
     AND (:perk IS NULL OR r.perk = :perk)
     AND (:pack IS NULL OR EXISTS (SELECT 1 FROM json_each(r.packs) WHERE value = :pack))
     AND (:encounter IS NULL OR EXISTS (SELECT 1 FROM json_each(r.encounters) WHERE value = :encounter))`;
+
+// True of a row of runs whose packs are the ones given as :packs, a sorted JSON list. Packs
+// that either side lacks tell nothing.
+const SAME_PACKS = `(:packs = '[]' OR COALESCE(packs, '[]') = '[]'
+    OR :packs = (SELECT json_group_array(value) FROM (SELECT value FROM json_each(runs.packs) ORDER BY value)))`;
+
+// Narrows rows of a run r that carry a day to the ones from before it was played on in
+// endless. What happens there is not part of the run the figures across runs are about.
+const BEFORE_ENDLESS = (rows: string): string => `(r.endless_from IS NULL OR ${rows}.day < r.endless_from)`;
 
 const filterValues = (filter: RunFilter): Record<string, null | string> => ({
     encounter: filter.encounter ?? null,
@@ -519,8 +538,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             WHERE complete = 0 AND source = 'live' AND mode = :mode
               AND final_day <= :day AND COALESCE(trophies, 0) <= :trophies AND started_at >= :since
               AND (rating_before IS NULL OR :rating IS NULL OR rating_before = :rating)
-              AND (:packs = '[]' OR COALESCE(packs, '[]') = '[]'
-                OR :packs = (SELECT json_group_array(value) FROM (SELECT value FROM json_each(runs.packs) ORDER BY value)))
+              AND ${SAME_PACKS}
             ORDER BY id DESC LIMIT 1
         `).get({
             day     : start.day,
@@ -571,6 +589,19 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             progress.goldSpent,
             runId
         );
+    };
+
+    const decidedRun = (day: number, packs: string[], at: number): number | undefined => {
+        const row = db.prepare(`
+            SELECT id FROM runs
+            WHERE id = (SELECT MAX(id) FROM runs WHERE source IN ('live', 'both'))
+              AND complete = 1 AND ended_at >= :since AND COALESCE(endless_from, final_day + 1) <= :day AND ${SAME_PACKS}
+        `).get({day, packs: JSON.stringify(packs.toSorted()), since: at - RESUME_WINDOW_MS}) as Id | undefined;
+        return row?.id;
+    };
+
+    const markEndless = (runId: number, day: number): void => {
+        db.prepare('UPDATE runs SET endless_from = COALESCE(endless_from, ?) WHERE id = ?').run(day, runId);
     };
 
     const setStartRating = (runId: number, rating: number): void => {
@@ -796,7 +827,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         FROM fight_items fi
         JOIN fights f ON f.id = fi.fight_id
         JOIN runs r ON r.id = f.run_id
-        WHERE fi.team = :player AND fi.slot > 0 AND ${MATCHES_FILTER}
+        WHERE fi.team = :player AND fi.slot > 0 AND ${BEFORE_ENDLESS('f')} AND ${MATCHES_FILTER}
         GROUP BY fi.item
     `).all({...filterValues(filter), player: PLAYER}) as unknown as FightStatRow[];
 
@@ -805,7 +836,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             SELECT e.run_id, e.item, e.type, e.day
             FROM events e
             JOIN runs r ON r.id = e.run_id
-            WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND ${MATCHES_FILTER}
+            WHERE e.type IN ('offer', 'buy') AND e.item IS NOT NULL AND ${BEFORE_ENDLESS('e')} AND ${MATCHES_FILTER}
         ),
         first_buys AS (
             SELECT item, AVG(first_day) AS avgBuyDay
@@ -898,6 +929,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             db.close();
         },
         countRuns,
+        decidedRun,
         deleteRun,
         endRun,
         fightStats,
@@ -907,6 +939,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         itemNames,
         itemRarities,
         listRuns,
+        markEndless,
         readingBytes,
         rememberItemName,
         runEvents,

@@ -46,10 +46,10 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Rating change and average opponent as the game states them | Not read | `obj_ctrlWin.ratingchange`, `obj_ctrlWin.avg_enemy` (20 and 8440; stored average 8439). |
 | Start, end | Stored | `started_at`, `ended_at`. Save-only runs have a date only. |
 | How it ended | Stored | `complete`, `conceded`, trophies, lives. An abandoned run is `complete = 0`. |
-| Combats after the run is decided (Oak, playing on) | Dropped | `reduce` ignores readings once `ended`, by design (tested). The Oak record is only kept by the game, as `stat_damage_record`. |
+| Combats after the run is decided (Oak) | Dropped | `reduce` ignores readings once `ended`, by design (tested). The Oak record is only kept by the game, as `stat_damage_record`. Playing on in endless is recorded: see Endless. |
 | What was missed while closed | Lossy | `first_day` shows a late start. A gap in the middle is not marked: run 25 has no day 1 combat and `first_day = 1`. |
 | Run finished while the app was closed | Lossy | The live half stays `complete = 0` and the save record becomes a second run. `findUnlinkedLiveRun` wants a finished one. Both halves are kept. |
-| Endless | Unverified | Only the `endless` flag is read; none on record. |
+| Endless | Stored | A decided run that is played on keeps its days, events and combats under the same run from `runs.endless_from` on (decision 41). Watched on one run; the days of that run itself were not recorded. |
 | Duos | Not read | The partner's tower (`obj_syncItem*`, `teammateString`), passes and shared lives. `_obf_duos_rating` is not read, so a duos run would store the solo rating. |
 
 ## Economy
@@ -186,7 +186,7 @@ By what is lost for good and by how much depends on it.
 12. **Loadout and random flags.** `perkArray1`-`4`, `random_packs`, `obj_ctrlWin.ratingchange`. A few bytes a run. Past runs: no.
 13. **Coverage marks.** Record when the reader attached, detached and rejoined, so a missing day reads as missing. For a run with raw readings, its stretches (`run_readings.begins`, `first_t`, `last_t`) already show where the recorder stopped following it and where it rejoined. Past runs: only where a day has no combat.
 14. **Offer bonuses and frozen carry-over.** Past runs: carry-over yes, bonuses no.
-15. **After the run and duos.** Oak combats, endless play, the partner's tower. Past runs: no.
+15. **After the run and duos.** Oak combats, the partner's tower. Endless play is recorded from decision 41. Past runs: no.
 
 ## Where the documents disagree
 

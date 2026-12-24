@@ -22,6 +22,7 @@ export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary
     complete      : run.complete === 1,
     conceded      : run.conceded === 1,
     encounters    : parseList(run.encounters).map(catalog.encounter),
+    endlessFrom   : run.endless_from,
     favourite     : run.favourite === 1,
     finalDay      : run.final_day,
     firstDay      : run.first_day,

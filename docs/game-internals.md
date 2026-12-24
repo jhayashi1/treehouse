@@ -121,3 +121,14 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - Opening a present puts up three `obj_<item>Shop` choices off the shelves, at their list prices; a single free reward has a price of 0. The choices go in the same reading the one taken arrives, as a new item, a potion, or a merged copy with more stars.
 - Presents opened in the order they were bought both times this was watched (purple, gold, gold; then brown, green), and the choices fit the present's colour. Unverified: whether the player can open them in another order. One extra set of choices followed three presents and is unexplained.
 - An opened treasure chest leaves the player's items and what was in it arrives in the same reading (two Goblets and 28 gold when watched), with no choice.
+
+## Endless
+
+"Endless Mode" is a button on the end screen of a decided run. Watched once, on a run decided on day 13 with its tenth trophy and played on through days 14, 15 and 16, by a script that logged phase, day and gold four times a second:
+
+- The `endScreen` flag stays set for the whole of it. Every reading between a shop and a combat showed the end screen where a normal day shows neither.
+- The day moved from 13 to 14 behind the end screen, 2.7 s after it first showed and 5 s before the next shop opened. Whether that is the button being pressed or happens on every end screen was not told apart.
+- Each endless day has a shop, which pays income as it opens (61 to 161 gold), and a combat, during which gold moves as in any other.
+- Leaving it went straight to the menu: the next reading was out of a run.
+
+Not watched: whether lives, trophies or the rating move in endless, whether the `endless` global is set by it, and what the game's own record of the run (`match1`) holds afterwards.

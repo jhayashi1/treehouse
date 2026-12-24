@@ -17,7 +17,8 @@ export const rederive = (stretches: Sample[][]): Rederived => {
         let state = initialState;
         // A stretch is one run's: what comes before its start is the lead-up to it, and what
         // comes after its end, or after another start, is the next run's.
-        let stage: 'after' | 'before' | 'during' = 'before';
+        // A run that is decided can still be played on in endless, which is part of it.
+        let stage: 'after' | 'before' | 'decided' | 'during' = 'before';
         for (const sample of stretch) {
             const reduced = reduce(state, sample);
             ({state} = reduced);
@@ -30,6 +31,10 @@ export const rederive = (stretches: Sample[][]): Rederived => {
                     logged = events.flatMap((event) => (event.type === 'offer' && event.day === day && event.item ? [event.item] : []));
                     stage = stage === 'before' ? 'during' : 'after';
                 } else if (action.kind === 'end') {
+                    stage = stage === 'during' ? 'decided' : 'after';
+                } else if (action.kind === 'endless') {
+                    stage = stage === 'decided' ? 'during' : 'after';
+                } else if (action.kind === 'left') {
                     stage = 'after';
                 } else if (stage === 'during' && action.kind === 'event') {
                     const {event} = action;

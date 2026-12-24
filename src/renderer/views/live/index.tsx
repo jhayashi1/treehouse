@@ -111,7 +111,8 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
         ? Math.round(sample.totalEnemyRating / sample.day)
         : detail?.run.avgEnemyRating ?? null;
 
-    if (sample.phase === 'end') {
+    // The end screen stays up behind a run that is played on, which is not over to look at.
+    if (sample.phase === 'end' && (detail?.run.endlessFrom ?? null) === null) {
         const wonRun = (sample.trophies ?? 0) >= WIN_TROPHIES;
         const ratingBefore = detail?.run.ratingBefore ?? null;
         const ratingAfter = sample.rating ?? detail?.run.ratingAfter ?? null;

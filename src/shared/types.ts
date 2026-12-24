@@ -147,6 +147,9 @@ export interface RunSummary {
     complete      : boolean;
     conceded      : boolean;
     encounters  : EncounterInfo[];
+    // The first day played on in endless after the run was decided, or null. What is on
+    // record from that day on is the endless part; the run's own figures are as decided.
+    endlessFrom : null | number;
     favourite   : boolean;
     finalDay    : null | number;
     // The day a live recording began on. Above 1 means the start of the run was missed.

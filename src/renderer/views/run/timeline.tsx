@@ -2,7 +2,7 @@ import type {JSX, ReactNode} from 'react';
 
 import {useNavigate, useSearch} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
-import {useState} from 'react';
+import {Fragment, useState} from 'react';
 
 import type {DayRow} from '@/lib/run-detail';
 import type {Stat} from '@/lib/symbols';
@@ -76,8 +76,10 @@ const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
 ];
 
 interface TimelineProps {
-    build : BuildItem[];
-    events: RunEvent[];
+    build      : BuildItem[];
+    // The first day of endless play among the days shown, or null when there is none.
+    endlessFrom: null | number;
+    events     : RunEvent[];
     fights: FightRecord[];
 }
 
@@ -531,7 +533,7 @@ const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Ele
 
 // Each day once: how its fight went, and what was bought and spent. One day at a time opens
 // out, and which one is in the address so that a link can point at it.
-export const Timeline = ({build, events, fights}: TimelineProps): JSX.Element => {
+export const Timeline = ({build, endlessFrom, events, fights}: TimelineProps): JSX.Element => {
     const {day: open} = useSearch({from: '/runs/$runId'});
     const navigate = useNavigate();
     const rows = dayRows(events, fights).toReversed();
@@ -541,23 +543,32 @@ export const Timeline = ({build, events, fights}: TimelineProps): JSX.Element =>
                 ? <p className='text-sm text-muted-foreground'>Nothing has been recorded yet.</p>
                 : (
                     <ol className='flex flex-col gap-1.5'>
-                        {rows.map((row) => (
-                            <Day
-                                allFights={fights}
-                                build={build}
-                                fights={fights.filter((fight) => fight.day === row.day)}
-                                key={row.day}
-                                onToggle={() => {
-                                    void navigate({
-                                        replace    : true,
-                                        resetScroll: false,
-                                        search     : (address) => ({...address, day: open === row.day ? undefined : row.day}),
-                                        to         : '.',
-                                    });
-                                }}
-                                open={open === row.day}
-                                row={row}
-                            />
+                        {rows.map((row, index) => (
+                            <Fragment key={row.day}>
+                                {/* The newest day is first, so this stands under the endless days. */}
+                                {endlessFrom !== null && row.day < endlessFrom && (rows[index - 1]?.day ?? 0) >= endlessFrom && (
+                                    <li className='flex items-center gap-3 px-1 py-1 text-xs text-muted-foreground'>
+                                        <span className='h-px flex-1 bg-border' />
+                                        {`Endless from day ${String(endlessFrom)}`}
+                                        <span className='h-px flex-1 bg-border' />
+                                    </li>
+                                )}
+                                <Day
+                                    allFights={fights}
+                                    build={build}
+                                    fights={fights.filter((fight) => fight.day === row.day)}
+                                    onToggle={() => {
+                                        void navigate({
+                                            replace    : true,
+                                            resetScroll: false,
+                                            search     : (address) => ({...address, day: open === row.day ? undefined : row.day}),
+                                            to         : '.',
+                                        });
+                                    }}
+                                    open={open === row.day}
+                                    row={row}
+                                />
+                            </Fragment>
                         ))}
                     </ol>
                 )}
