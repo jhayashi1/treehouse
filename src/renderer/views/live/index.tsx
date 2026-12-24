@@ -14,7 +14,7 @@ import {keepFilters} from '@/lib/filters';
 import {formatFull, formatOptional, plural} from '@/lib/format';
 import {useLive} from '@/lib/live';
 import {useRun} from '@/lib/queries';
-import {damageDealt} from '@/lib/stage';
+import {damageDealt, isOak} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
 import type {Sample} from '../../../shared/live';
@@ -288,7 +288,10 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
     const facing = whatFaces(sample);
     const mine = sample.items.filter((item) => item.team === PLAYER);
     const theirs = sample.items.filter((item) => item.team !== PLAYER);
-    const opponent = sample.enemyName ?? 'Opponent';
+    const oak = isOak(sample);
+    const opponent = sample.enemyName ?? (oak ? 'The Oak' : 'Opponent');
+    // The Oak's tower is filled with logs, which are only listed once they do something.
+    const listed = theirs.filter((item) => item.slot > 0 && (!oak || Object.values(item.counters).some((value) => value > 0)));
     const fighting = facing === 'opponent';
     return (
         <Stage
@@ -304,8 +307,8 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                         pace={pace?.player ?? null}
                     />
                     <Health
-                        average={average?.enemy ?? null}
-                        bar={sample.enemy}
+                        average={oak ? null : average?.enemy ?? null}
+                        bar={oak ? null : sample.enemy}
                         beside={sample.opponent && live.opponent && (
                             <OpponentFigures
                                 brief
@@ -315,7 +318,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                             />
                         )}
                         name={opponent}
-                        pace={pace?.enemy ?? null}
+                        pace={oak ? null : pace?.enemy ?? null}
                         theirs
                     />
                 </div>
@@ -349,9 +352,9 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                                 before={before}
                                 dots={sample.player?.dots}
                                 fatigue={sample.fatigue}
-                                items={theirs.filter((item) => item.slot > 0)}
+                                items={listed}
                                 title={sample.enemyName === null
-                                    ? 'Opponent\'s damage'
+                                    ? `${opponent}'s damage`
                                     : (
                                         <>
                                             <PlayerName>{sample.enemyName}</PlayerName>
@@ -437,7 +440,7 @@ export const Live = (): JSX.Element => {
                     : (
                         <Days
                             combat={sample.items.some((item) => item.team !== PLAYER)
-                                ? {opponent: sample.enemyName, underWay: sample.phase === 'combat'}
+                                ? {opponent: sample.enemyName ?? (isOak(sample) ? 'the Oak' : null), underWay: sample.phase === 'combat'}
                                 : null}
                             day={sample.day}
                             live={events}

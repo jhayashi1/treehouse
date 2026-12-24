@@ -414,7 +414,7 @@ const MIGRATIONS = [
     // The opponent of a fight as the game's own record had them: perk, skills taken, rating,
     // level and their items' stats before the fight. Never their account id.
     'ALTER TABLE fights ADD COLUMN opponent TEXT;',
-    // Where the recorder's record of a run begins, breaks off and carries on (decision 44).
+    // Where the recorder's record of a run begins, breaks off and carries on (decision 46).
     // A rejoining mark holds the last time and day on record before it.
     `
     CREATE TABLE run_marks (

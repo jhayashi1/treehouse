@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
 
-import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -46,6 +46,17 @@ const reading = (t: number, player: number, enemy: number, overrides: Partial<Sa
 });
 
 const collect = (samples: Sample[]): Sample[] => samples.reduce<Sample[]>(recentReadings, []);
+
+describe('isOak', () => {
+    it('knows the Oak by a health bar that holds nothing', () => {
+        expect(isOak(reading(0, 1000, 0, {enemy: {hp: 0, maxHp: 0}, enemyName: null}))).toBe(true);
+    });
+
+    it('does not take a beaten opponent, or none at all, for the Oak', () => {
+        expect(isOak(reading(0, 1000, 0))).toBe(false);
+        expect(isOak(reading(0, 1000, 0, {enemy: null}))).toBe(false);
+    });
+});
 
 describe('damagePace', () => {
     it('measures the damage each side deals a second, from the health the other side loses', () => {

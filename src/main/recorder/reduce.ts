@@ -90,7 +90,7 @@ export interface RunStart {
     trophies : number;
 }
 
-// The player's standing between combats is kept from decision 43 on; a snapshot stored
+// The player's standing between combats is kept from decision 45 on; a snapshot stored
 // before that has none of the optional fields.
 export interface SnapshotData {
     income?  : null | number;

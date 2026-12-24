@@ -47,7 +47,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Start, end | Stored | `started_at`, `ended_at`. Save-only runs have a date only. |
 | How it ended | Stored | `complete`, `conceded`, trophies, lives. An abandoned run is `complete = 0`. |
 | Combats after the run is decided (Oak) | Dropped | `reduce` ignores readings once `ended`, by design (tested). The Oak record is only kept by the game, as `stat_damage_record`. Playing on in endless is recorded: see Endless. |
-| What was missed while closed | Stored | From decision 44, `run_marks` says where the record begins, where the run was left and where it was picked up again, with what was last on record before. Earlier runs: `first_day` shows a late start and a gap in the middle is not marked (run 25 has no day 1 combat and `first_day = 1`). |
+| What was missed while closed | Stored | From decision 46, `run_marks` says where the record begins, where the run was left and where it was picked up again, with what was last on record before. Earlier runs: `first_day` shows a late start and a gap in the middle is not marked (run 25 has no day 1 combat and `first_day = 1`). |
 | Run finished while the app was closed | Lossy | The live half stays `complete = 0` and the save record becomes a second run. `findUnlinkedLiveRun` wants a finished one. Both halves are kept. |
 | Endless | Stored | A decided run that is played on keeps its days, events and combats under the same run from `runs.endless_from` on (decision 41). Watched on one run; the days of that run itself were not recorded. |
 | Duos | Not read | The partner's tower (`obj_syncItem*`, `teammateString`), passes and shared lives. `_obf_duos_rating` is not read, so a duos run would store the solo rating. |
@@ -58,15 +58,15 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | --- | --- | --- |
 | Gold over time | Stored | `snapshots.gold`, one row per change outside combat. |
 | Gold made in combat | Lossy | Only as each item's `goldLog`. Together with the events it accounts for `gold_gained` to within 5 in every run. |
-| Income | Lossy | `runs.income` is the last value; `snapshots.data` has it at each snapshot from decision 43. The daily payment is an `income` event, but any gain within 3 s of a new day is called income too (45 gold from Miriel in run 28). |
+| Income | Lossy | `runs.income` is the last value; `snapshots.data` has it at each snapshot from decision 45. The daily payment is an `income` event, but any gain within 3 s of a new day is called income too (45 gold from Miriel in run 28). |
 | Purchases | Stored | `buy` events, checked against offers. 28 spends (818 of 18,811 gold) have no named cause. |
 | Price, sale | Stored | On the offers in `snapshots`; the `buy` event has the price paid. |
 | Sells | Stored | `sell` with the gold received. A swap whose purchase shows up to a second late is still told as a purchase and a sale (decision 38). |
 | Rerolls | Lossy | Paid ones with their cost. Free and lucky ones look alike: `reroll.free` and `reroll.lucky` are read and dropped. |
 | Which lucky roll it was | Not read | `obj_reroll.text` holds the result as the game words it ("Shop contains a random tailored build."), one of 36 in the text file. |
-| Luck | Stored | In `snapshots.data` from decision 43. Earlier runs: final value in the save. |
+| Luck | Stored | In `snapshots.data` from decision 45. Earlier runs: final value in the save. |
 | Level | Stored | `level` events with the gold spent in that reading. |
-| Experience, and gold spent on it short of a level | Lossy | `xp` and `xpMax` are in `snapshots.data` from decision 43. Partial training still shows as unnamed `gold`. |
+| Experience, and gold spent on it short of a level | Lossy | `xp` and `xpMax` are in `snapshots.data` from decision 45. Partial training still shows as unnamed `gold`. |
 | Offers | Stored | `offer` events and `snapshots.offers` with rarity, price, sale and frozen. None were recorded for runs 17-27. |
 | Stat bonus on an offer | Not read | `bonusMulticast`, `bonusBurn`, `three_copies` and others, set by some lucky rolls. |
 | Freezing | Stored | `freeze` events since `682969b`. |
@@ -101,13 +101,13 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Context | Status | Where, evidence |
 | --- | --- | --- |
 | Opponent name, result, lives after | Stored | `fights`, `snapshots.data.lives`. The result follows lives and trophies, and the health bars only when neither moves (decision 34). The game sets `obj_ctrlFight.win` or `.lose` in the reading the combat ends. |
-| Trophies after each | Stored | In `snapshots.data` from decision 43. Earlier runs: rebuilt from results. |
+| Trophies after each | Stored | In `snapshots.data` from decision 45. Earlier runs: rebuilt from results. |
 | Item counters | Stored | All 16 `*Log` variables the game has are read. |
 | Damage and status totals | Stored | Final figures from the readings just after combat. `total_damage_enemy` is the game's own and leaves out the poison the player took, which is in `dots` and is added where damage is shown (decision 36). |
 | Blocked and healed by each side | Not read | `totalDefense`, `totalDefenseEnemy`. Items' `shieldLog` and `healLog` cover most of it. |
 | Fatigue | Stored | The game's count, plus the hits after the last reading in combat where the health both sides lost shows them (`fatigueAtEnd`); otherwise a floor. Combats stored before that fix are a hit or two short (defect 1). |
 | Health at the end | Stored | `player_hp_end`, `enemy_hp_end`. `obj_ctrlFight.rememberHpPlayer` and `.rememberHpEnemy` are the exact figures. |
-| Max health changes in combat | Lossy | Last value per side; items' `maxhpLog`. Between combats the player's is in `snapshots.data` from decision 43. |
+| Max health changes in combat | Lossy | Last value per side; items' `maxhpLog`. Between combats the player's is in `snapshots.data` from decision 45. |
 | Length | Lossy | Defect 7. The first reading of a combat already has 1 to 1.8 s on the game's clock. |
 | Speed setting | Lossy | Folded into `fight_ms`. |
 | Course of the combat (health, damage and stacks over time) | Dropped | Read about three times a second, only the end is kept. |
@@ -147,7 +147,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 - Between full scans (8 s, or a change of phase) only memory that already held instances is searched. Compared with 99 full scans over run 29, the narrow scan missed only a button and particles, except as a phase changed, when a full scan follows by design.
 - The run's controller unloads for about 0.7 s before each combat. The player's items stay readable through it.
 - The end screen can be up for 2 s (seen). The rating change was already there in its first reading.
-- Restarting the app rejoins the run. What happened in between is lost, and from decision 44 marked: the `rejoined` mark in `run_marks` has the last time and day on record before it.
+- Restarting the app rejoins the run. What happened in between is lost, and from decision 46 marked: the `rejoined` mark in `run_marks` has the last time and day on record before it.
 
 ## Game updates
 
@@ -166,7 +166,7 @@ A cheap guard: at attach, compare the wanted names with `calibration.slots`, rep
 
 ## Raw material
 
-`snapshots` keep the player's items (id, item, slot, stars), offers, gold, lives, paid rerolls, day and phase at each change outside combat, and one row per combat. That was enough to repair purchases (decision 21) and to find defects 3 and 5. From decision 43 on they also hold level, experience, max health, income, luck and trophies; older rows lack those. It does not hold potions, special slots, encounter state, free and lucky rerolls, item stats, or anything during a combat.
+`snapshots` keep the player's items (id, item, slot, stars), offers, gold, lives, paid rerolls, day and phase at each change outside combat, and one row per combat. That was enough to repair purchases (decision 21) and to find defects 3 and 5. From decision 45 on they also hold level, experience, max health, income, luck and trophies; older rows lack those. It does not hold potions, special slots, encounter state, free and lucky rerolls, item stats, or anything during a combat.
 
 Until the commit that added `run_readings` (`feat(recorder): keep each run's raw readings`) nothing kept the readings themselves. Measured on two captures of the reader's full output, one line per changed reading: 37 minutes of a run (1,093 readings) came to 5.9 MB, 109 KB gzipped, 41 KB as brotli over changed fields only. Today's fuller readings: 13 minutes (721 readings) came to 5.6 MB, 82 KB gzipped, 24 KB as brotli. Allow 100-300 KB a run compressed. The rows already stored come to 60-250 KB a run.
 
@@ -183,12 +183,12 @@ By what is lost for good and by how much depends on it.
 5. **Lucky rolls and luck.** Read `obj_reroll.text` when it changes; put it, and `reroll.free` and `.lucky` before and after, on the `reroll` event. Without it, offers from a rigged shop count as normal ones in pick rates. Past runs: no.
 6. **Encounter choices** (defect 9). Store every character offered on the `encounter` event (already read, in `run.met`), and take the skill picked from `obj_buffIconParent` or `enemyEncounterJson`. Without the characters passed over, no pick rate for encounters is possible. Past runs: skills taken from the save, characters passed over no.
 7. **Potions held and given, and their targets.** Put `potions` in the snapshot data and its ids in the signature; use `lastItemPotion` for the target. Past runs: no.
-8. **State between combats.** Captured from decision 43 on: level, experience, max health, income, luck and trophies in the snapshot data, about 100 bytes a snapshot. Shock damage is still not read. Past runs: partly, from events.
+8. **State between combats.** Captured from decision 45 on: level, experience, max health, income, luck and trophies in the snapshot data, about 100 bytes a snapshot. Shock damage is still not read. Past runs: partly, from events.
 9. **Added item types.** Read `extraTypes`, store in `fight_items`. Needed to judge essences, Fairy and Arcane builds. Past runs: no.
 10. **Run merging** (defect 4) and **version** (defect 6). Compare packs before rejoining a run. Store the version from the drawn text or the Steam build id (`appmanifest_3400960.acf`). Past runs: version by date.
 11. **Source of a choice** (defect 10). Read `obj_tripleSpawner.rarity`. Past runs: no.
 12. **Loadout and random flags.** `perkArray1`-`4`, `random_packs`, `obj_ctrlWin.ratingchange`. A few bytes a run. Past runs: no.
-13. **Coverage marks.** Captured from decision 44 on, in `run_marks`: where the record of a run begins, where the run was left and where it was rejoined, with what was last on record before. An app closed mid-run leaves no mark of its own; the next `rejoined` shows the gap. For a run with raw readings, its stretches (`run_readings.begins`, `first_t`, `last_t`) already show where the recorder stopped following it and where it rejoined. Past runs: only where a day has no combat.
+13. **Coverage marks.** Captured from decision 46 on, in `run_marks`: where the record of a run begins, where the run was left and where it was rejoined, with what was last on record before. An app closed mid-run leaves no mark of its own; the next `rejoined` shows the gap. For a run with raw readings, its stretches (`run_readings.begins`, `first_t`, `last_t`) already show where the recorder stopped following it and where it rejoined. Past runs: only where a day has no combat.
 14. **Offer bonuses and frozen carry-over.** Past runs: carry-over yes, bonuses no.
 15. **After the run and duos.** Oak combats, the partner's tower. Endless play is recorded from decision 41. Past runs: no.
 

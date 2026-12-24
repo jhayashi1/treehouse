@@ -205,14 +205,15 @@ const Outcome = ({lost, row}: Pick<DayCardProps, 'lost' | 'row'>): JSX.Element |
 };
 
 // The day's counts along the foot of its card: the level reached and the rerolls, then
-// the gold that came in and went out and the income items added in combat.
+// the gold that came in and went out and the income items added in combat. A card is
+// widened by figures too long for it, so that they never run into the next day's.
 const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element => {
     const level = row.other.findLast((event) => event.type === 'level')?.name ?? null;
     const when = today ? 'today' : 'that day';
     const free = row.freeRerolls > 0 ? `, ${String(row.freeRerolls)} of them free` : '';
     return (
-        <div className='grid h-8.5 shrink-0 grid-rows-2 items-center gap-y-0.5 text-xs leading-4 text-muted-foreground'>
-            <div className='flex items-center gap-3'>
+        <div className='grid h-8.5 w-max shrink-0 grid-rows-2 items-center gap-y-0.5 text-xs leading-4 text-muted-foreground'>
+            <div className='flex items-center gap-2.5'>
                 {level !== null && (
                     <Figure says={`Reached ${level}`}>
                         <StatIcon
@@ -220,7 +221,7 @@ const Tally = ({row, today}: Pick<DayCardProps, 'row' | 'today'>): JSX.Element =
                             className='size-3.5'
                             stat='level'
                         />
-                        {level.replace('level', 'Level')}
+                        {level.replace('level ', '')}
                     </Figure>
                 )}
                 {row.health.length > 0 && (
@@ -298,7 +299,7 @@ const DayCard = ({combat = null, fights, lost, measure, row, rows, runId, today}
         <li
             className={cn(
                 'relative flex h-[calc(100cqh-0.75rem)] shrink-0 flex-col gap-1 rounded-md p-2 transition-colors focus-within:ring-2 focus-within:ring-ring',
-                today ? 'min-w-88 flex-1 bg-accent hover:bg-accent/80' : 'w-40 bg-secondary hover:bg-accent/70'
+                today ? 'min-w-88 flex-1 bg-accent hover:bg-accent/80' : 'w-min min-w-40 bg-secondary hover:bg-accent/70'
             )}
         >
             <div>
@@ -323,7 +324,7 @@ const DayCard = ({combat = null, fights, lost, measure, row, rows, runId, today}
                         row={row}
                     />
                 </div>
-                <p className='h-4 truncate text-xs leading-4 text-muted-foreground'>
+                <p className='h-4 w-0 min-w-full truncate text-xs leading-4 text-muted-foreground'>
                     {said.words}
                     {said.opponent && <PlayerName className='ml-1'>{said.opponent}</PlayerName>}
                 </p>

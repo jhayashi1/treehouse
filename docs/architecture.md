@@ -46,7 +46,7 @@ flowchart LR
 ## Data Storage
 
 All persistent app data lives in `%APPDATA%\treehouse\`:
-- `tracker.db` (+ `-wal` / `-shm`): Runs, final builds, snapshots, events, fights, fight items, raw readings, coverage marks (`run_marks`, `docs/decisions.md` 44), item names, and save-match tombstones.
+- `tracker.db` (+ `-wal` / `-shm`): Runs, final builds, snapshots, events, fights, fight items, raw readings, coverage marks (`run_marks`, `docs/decisions.md` 46), item names, and save-match tombstones.
 - `settings.json`: User preferences (`liveCapture`).
 - `icons.json`: Cached sprites extracted from `data.win` (regenerated automatically on game update or `CACHE_VERSION` bump).
 

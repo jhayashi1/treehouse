@@ -27,6 +27,9 @@ const COPIES_FOR_STAR = 3;
 const isFighting = (sample: null | Sample): sample is Sample & {enemy: HpBar; player: HpBar} => sample?.phase === 'combat'
     && sample.enemy !== null && sample.player !== null;
 
+// The Oak, which can be fought once a run is won, has no health to lose: its bar reads 0 of 0.
+export const isOak = (sample: Sample): boolean => sample.enemy?.maxHp === 0;
+
 // The readings of the fight under way that are recent enough to tell its pace from.
 export const recentReadings = (readings: Sample[], next: null | Sample): Sample[] => (isFighting(next)
     ? [...readings.filter((sample) => sample.day === next.day && sample.enemyName === next.enemyName && next.t - sample.t <= PACE_WINDOW_MS), next]
