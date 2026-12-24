@@ -115,7 +115,7 @@ const formatRatingHint = (before: null | number, after: null | number): string |
     }
     const delta = after - before;
     const signed = `${delta > 0 ? '+' : ''}${formatNumber(delta)}`;
-    return `${signed} rating (${formatNumber(before)} to ${formatNumber(after)})`;
+    return `${signed} rating (${formatNumber(before)} → ${formatNumber(after)})`;
 };
 
 const TrophyRack = ({trophies}: {trophies: number}): JSX.Element => (
