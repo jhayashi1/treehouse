@@ -150,9 +150,10 @@ export const plural = (count: number, one: string, many = `${one}s`): string => 
 
 export const isWin = (run: RunSummary): boolean => (run.trophies ?? 0) >= WIN_TROPHIES;
 
-export type Result = 'loss' | 'unfinished' | 'unknown' | 'win';
+export type Result = 'conceded' | 'loss' | 'unfinished' | 'unknown' | 'win';
 
 export const RESULT_LABELS: Record<Result, string> = {
+    conceded  : 'Conceded',
     loss      : 'Loss',
     unfinished: 'Unfinished',
     unknown   : 'Unclear',
@@ -160,6 +161,9 @@ export const RESULT_LABELS: Record<Result, string> = {
 };
 
 export const runResult = (run: RunSummary): Result => {
+    if (run.conceded) {
+        return 'conceded';
+    }
     if (!run.complete) {
         return 'unfinished';
     }

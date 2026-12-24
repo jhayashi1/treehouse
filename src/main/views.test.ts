@@ -33,6 +33,7 @@ const encounter = (name: string, keys: string[]): RunEvent => ({
 const ending: RunEnd = {
     avgEnemyRating: null,
     complete      : true,
+    conceded      : false,
     day           : win.day,
     endedAt       : 0,
     goldGained    : 0,

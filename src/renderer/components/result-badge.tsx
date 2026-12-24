@@ -11,6 +11,7 @@ interface ResultBadgeProps {
 }
 
 const TONES: Record<Result, Tone> = {
+    conceded  : 'crimson',
     loss      : 'crimson',
     unfinished: 'muted',
     unknown   : 'muted',

@@ -149,6 +149,8 @@ export type RunEventType = 'buy' | 'encounter' | 'freeze' | 'gain' | 'gold' | 'i
 
 // One reading of the game's state. Every field comes from an allowlisted variable.
 export interface Sample {
+    // True while the concede dialog/handler (obj_concede) is active in the game.
+    conceding       : boolean;
     day             : null | number;
     // Empty lists when no encounter is on screen.
     encounter       : Encounter;

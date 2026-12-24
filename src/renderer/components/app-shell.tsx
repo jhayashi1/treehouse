@@ -2,7 +2,7 @@ import type {LucideIcon} from 'lucide-react';
 import type {CSSProperties, JSX, ReactNode} from 'react';
 
 import {Link, Outlet, useLocation} from '@tanstack/react-router';
-import {Castle, History, Lightbulb, Radio, Settings, Swords} from 'lucide-react';
+import {History, Lightbulb, Radio, Settings, Swords} from 'lucide-react';
 import {useState} from 'react';
 
 import {StatusDot} from '@/components/pill';
@@ -27,6 +27,8 @@ import {useStatus, useUpdates} from '@/lib/queries';
 import {cn} from '@/lib/utils';
 
 import type {ReaderState} from '../../shared/live';
+
+import appIcon from '../../../build/icon.png';
 
 interface NavItem {
     badge?: () => JSX.Element | null;
@@ -168,11 +170,30 @@ const SaveStatus = (): JSX.Element | null => {
     );
 };
 
+const TitleBar = (): JSX.Element => (
+    <header className='app-drag flex h-9 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar pr-[138px] pl-3 shadow-[inset_0_1px_0_oklch(0.95_0.04_80/4%)] select-none'>
+        <div className='flex min-w-0 items-center gap-2'>
+            <img
+                alt=''
+                className='size-4 shrink-0 rounded-[4px]'
+                draggable={false}
+                src={appIcon}
+            />
+            <span className='truncate text-xs font-medium tracking-tight text-sidebar-foreground/90'>
+                Oaken Tracker
+            </span>
+        </div>
+    </header>
+);
+
 const Brand = (): JSX.Element => (
     <div className='flex items-center gap-2.5 p-1.5 group-data-[collapsible=icon]:flex-col'>
-        <div className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-135 from-[#f0be59] to-[#c47d1b] text-primary-foreground'>
-            <Castle className='size-4' />
-        </div>
+        <img
+            alt='Oaken Tracker'
+            className='size-8 shrink-0 rounded-lg'
+            draggable={false}
+            src={appIcon}
+        />
         <div className='min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden'>
             <p className='truncate text-sm font-semibold'>Oaken Tracker</p>
             <p className='text-xs text-muted-foreground'>Run stats</p>
@@ -185,67 +206,73 @@ export const AppShell = (): JSX.Element => {
     const {pathname} = useLocation();
     const [open, setOpen] = useState(() => localStorage.getItem(COLLAPSED_KEY) === null);
     return (
-        <SidebarProvider
-            className='h-svh'
-            onOpenChange={(next) => {
-                setOpen(next);
-                if (next) {
-                    localStorage.removeItem(COLLAPSED_KEY);
-                } else {
-                    localStorage.setItem(COLLAPSED_KEY, 'yes');
-                }
-            }}
-            open={open}
-            style={WIDTHS}
-        >
-            <Sidebar collapsible='icon'>
-                <SidebarHeader className='border-b'><Brand /></SidebarHeader>
-                <SidebarContent>
-                    <SidebarGroup className='p-2.5'>
-                        <SidebarGroupContent>
-                            <SidebarMenu className='gap-1'>
-                                {NAV.map((item) => {
-                                    const active = pathname.startsWith(item.to);
-                                    return (
-                                        <SidebarMenuItem key={item.to}>
-                                            <SidebarMenuButton
-                                                asChild
-                                                className={cn(
-                                                    'relative h-9 gap-2.5 px-2.5 text-muted-foreground group-data-[collapsible=icon]:h-9! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center',
-                                                    'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full data-active:bg-linear-90 data-active:from-primary/16 data-active:to-primary/4 data-active:before:bg-primary data-active:[&>svg]:text-primary'
-                                                )}
-                                                isActive={active}
-                                                tooltip={item.label}
-                                            >
-                                                <Link
-                                                    aria-current={active ? 'page' : undefined}
-                                                    search={keepFilters}
-                                                    to={item.to}
+        <div className='flex h-svh flex-col overflow-hidden'>
+            <TitleBar />
+            <SidebarProvider
+                className='min-h-0 flex-1'
+                onOpenChange={(next) => {
+                    setOpen(next);
+                    if (next) {
+                        localStorage.removeItem(COLLAPSED_KEY);
+                    } else {
+                        localStorage.setItem(COLLAPSED_KEY, 'yes');
+                    }
+                }}
+                open={open}
+                style={WIDTHS}
+            >
+                <Sidebar
+                    className='top-9 h-[calc(100svh-2.25rem)]'
+                    collapsible='icon'
+                >
+                    <SidebarHeader className='border-b'><Brand /></SidebarHeader>
+                    <SidebarContent>
+                        <SidebarGroup className='p-2.5'>
+                            <SidebarGroupContent>
+                                <SidebarMenu className='gap-1'>
+                                    {NAV.map((item) => {
+                                        const active = pathname.startsWith(item.to);
+                                        return (
+                                            <SidebarMenuItem key={item.to}>
+                                                <SidebarMenuButton
+                                                    asChild
+                                                    className={cn(
+                                                        'relative h-9 gap-2.5 px-2.5 text-muted-foreground group-data-[collapsible=icon]:h-9! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:justify-center',
+                                                        'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full data-active:bg-linear-90 data-active:from-primary/16 data-active:to-primary/4 data-active:before:bg-primary data-active:[&>svg]:text-primary'
+                                                    )}
+                                                    isActive={active}
+                                                    tooltip={item.label}
                                                 >
-                                                    <item.icon />
-                                                    <span className='group-data-[collapsible=icon]:sr-only'>{item.label}</span>
-                                                    {item.badge && <item.badge />}
-                                                </Link>
-                                            </SidebarMenuButton>
-                                        </SidebarMenuItem>
-                                    );
-                                })}
-                            </SidebarMenu>
-                        </SidebarGroupContent>
-                    </SidebarGroup>
-                </SidebarContent>
-                <SidebarFooter className='border-t p-2.5'>
-                    <SidebarMenu className='gap-1.5'>
-                        <ReaderStatus />
-                        <SaveStatus />
-                    </SidebarMenu>
-                </SidebarFooter>
-            </Sidebar>
-            <SidebarInset className='h-svh min-w-0 overflow-hidden'>
-                {/* Zoomed in far enough, the sidebar becomes a drawer and needs a way to open it. */}
-                <SidebarTrigger className='absolute top-1 left-1 z-10 md:hidden' />
-                <Outlet />
-            </SidebarInset>
-        </SidebarProvider>
+                                                    <Link
+                                                        aria-current={active ? 'page' : undefined}
+                                                        search={keepFilters}
+                                                        to={item.to}
+                                                    >
+                                                        <item.icon />
+                                                        <span className='group-data-[collapsible=icon]:sr-only'>{item.label}</span>
+                                                        {item.badge && <item.badge />}
+                                                    </Link>
+                                                </SidebarMenuButton>
+                                            </SidebarMenuItem>
+                                        );
+                                    })}
+                                </SidebarMenu>
+                            </SidebarGroupContent>
+                        </SidebarGroup>
+                    </SidebarContent>
+                    <SidebarFooter className='border-t p-2.5'>
+                        <SidebarMenu className='gap-1.5'>
+                            <ReaderStatus />
+                            <SaveStatus />
+                        </SidebarMenu>
+                    </SidebarFooter>
+                </Sidebar>
+                <SidebarInset className='min-h-0 flex-1 overflow-hidden'>
+                    {/* Zoomed in far enough, the sidebar becomes a drawer and needs a way to open it. */}
+                    <SidebarTrigger className='absolute top-1 left-1 z-10 md:hidden' />
+                    <Outlet />
+                </SidebarInset>
+            </SidebarProvider>
+        </div>
     );
 };

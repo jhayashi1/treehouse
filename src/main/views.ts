@@ -20,6 +20,7 @@ export const offeredSkills = (catalog: Catalog, sample: null | Sample): Encounte
 export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary => ({
     avgEnemyRating: run.avg_enemy_rating,
     complete      : run.complete === 1,
+    conceded      : run.conceded === 1,
     encounters    : parseList(run.encounters).map(catalog.encounter),
     favourite     : run.favourite === 1,
     finalDay      : run.final_day,

@@ -9,6 +9,7 @@ import {initialState, reduce} from './reduce';
 // for 35, a fight lost to a Poison Dagger, then day 3 with 45 income.
 
 const base: Sample = {
+    conceding       : false,
     day             : 2,
     encounter       : {characters: [], skills: []},
     endScreen       : false,

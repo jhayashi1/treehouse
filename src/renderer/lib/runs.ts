@@ -36,7 +36,9 @@ export const matchRuns = (runs: RunSummary[], {result, search = '', source}: Fil
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
     return runs.filter((run) => {
         const names = [run.perk?.name ?? '', ...run.items.map((item) => item.name)].join('\n').toLowerCase();
-        return (result === undefined || runResult(run) === result)
+        const outcome = runResult(run);
+        const matchesResult = result === undefined || outcome === result || (result === 'loss' && outcome === 'conceded');
+        return matchesResult
             && (source === undefined || (run.source === 'save') === (source === 'save'))
             && words.every((word) => names.includes(word));
     });

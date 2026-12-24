@@ -143,6 +143,7 @@ export interface RunItem extends BuildItem {
 export interface RunSummary {
     avgEnemyRating: null | number;
     complete      : boolean;
+    conceded      : boolean;
     encounters  : EncounterInfo[];
     favourite   : boolean;
     finalDay    : null | number;

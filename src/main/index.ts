@@ -27,7 +27,13 @@ const createWindow = (): BrowserWindow => {
         minWidth       : 1024,
         show           : false,
         title          : 'Oaken Tracker',
-        webPreferences : {
+        titleBarOverlay: {
+            color      : '#00000000',
+            height     : 36,
+            symbolColor: '#b7a999',
+        },
+        titleBarStyle : 'hidden',
+        webPreferences: {
             preload: join(import.meta.dirname, '../preload/index.cjs'),
             sandbox: true,
         },

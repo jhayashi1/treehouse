@@ -35,6 +35,7 @@ export interface Reduced {
 
 export interface RunEnd extends RunProgress {
     complete: boolean;
+    conceded: boolean;
     endedAt : number;
     rating  : null | number;
 }
@@ -103,7 +104,9 @@ interface ActiveFight {
 }
 
 interface ActiveRun {
-    dayChangedAt: number;
+    // When obj_concede was last seen during this run, or null if not recently seen.
+    concedeSeenAt: null | number;
+    dayChangedAt : number;
     // The encounter skills already recorded, by instance id.
     encountered : number[];
     fight       : ActiveFight | null;
@@ -147,6 +150,8 @@ const RESULT_WAIT_MS = 5000;
 const SWAP_SIZE = 3;
 // How long the game has to be out of a run before the run counts as left.
 const LEFT_RUN_MS = 3000;
+// If obj_concede was seen within this long before a run closes, the run was conceded.
+const CONCEDE_WINDOW_MS = 10_000;
 // A counted reroll and its new offers can show up one reading apart.
 const REROLL_SETTLE_MS = 1000;
 
@@ -503,18 +508,19 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     }
 
     const next: ActiveRun = {
+        concedeSeenAt: sample.conceding ? sample.t : run.concedeSeenAt,
         dayChangedAt,
-        encountered: [...run.encountered, ...newSkills.map((skill) => skill.id)],
-        fight      : stepped.fight,
-        frozen     : [...run.frozen, ...newlyFrozen.map((offer) => offer.id)],
-        goldGained : run.goldGained + Math.max(goldDelta, 0),
-        goldSpent  : run.goldSpent + Math.max(-goldDelta, 0),
-        last       : sample,
-        met        : newSkills.length > 0 ? [] : met,
-        offered    : [...run.offered, ...newOffers.map((offer) => offer.id)],
+        encountered  : [...run.encountered, ...newSkills.map((skill) => skill.id)],
+        fight        : stepped.fight,
+        frozen       : [...run.frozen, ...newlyFrozen.map((offer) => offer.id)],
+        goldGained   : run.goldGained + Math.max(goldDelta, 0),
+        goldSpent    : run.goldSpent + Math.max(-goldDelta, 0),
+        last         : sample,
+        met          : newSkills.length > 0 ? [] : met,
+        offered      : [...run.offered, ...newOffers.map((offer) => offer.id)],
         pendingGains,
-        rerolledAt : rerolled ? sample.t : run.rerolledAt,
-        signature  : signatureOf(sample),
+        rerolledAt   : rerolled ? sample.t : run.rerolledAt,
+        signature    : signatureOf(sample),
     };
     if (next.signature === run.signature) {
         return {actions, run: next};
@@ -527,18 +533,19 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
 
 const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
     const run: ActiveRun = {
-        dayChangedAt: 0,
-        encountered : [],
-        fight       : null,
-        frozen      : [],
-        goldGained  : 0,
-        goldSpent   : 0,
-        last        : sample,
-        met         : sample.encounter.characters,
-        offered     : sample.offers.map((offer) => offer.id),
-        pendingGains: [],
-        rerolledAt  : Number.NEGATIVE_INFINITY,
-        signature   : signatureOf(sample),
+        concedeSeenAt: sample.conceding ? sample.t : null,
+        dayChangedAt : 0,
+        encountered  : [],
+        fight        : null,
+        frozen       : [],
+        goldGained   : 0,
+        goldSpent    : 0,
+        last         : sample,
+        met          : sample.encounter.characters,
+        offered      : sample.offers.map((offer) => offer.id),
+        pendingGains : [],
+        rerolledAt   : Number.NEGATIVE_INFINITY,
+        signature    : signatureOf(sample),
     };
     const offers: Action[] = sample.offers.map((offer) => ({
         event: {day: sample.day, gold: 0, item: offer.item, name: offer.name, options: [], stars: 0, t: sample.t, type: 'offer'},
@@ -569,9 +576,11 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
 // Closes the run with its last known numbers. A fight still waiting on its result is
 // written out too, judged by the health bars.
 const endRun = (run: ActiveRun, sample: Sample, sawEndScreen: boolean): Action[] => {
-    const {fight, last} = run;
+    const {concedeSeenAt, fight, last} = run;
     const lives = sample.inRun ? (sample.lives ?? last.lives) : last.lives;
     const trophies = sample.inRun ? (sample.trophies ?? last.trophies) : last.trophies;
+    const recentConcede = sample.conceding || (concedeSeenAt !== null && sample.t - concedeSeenAt <= CONCEDE_WINDOW_MS);
+    const conceded = trophies < WIN_TROPHIES && (recentConcede || (sawEndScreen && lives > 0));
     const fights: Action[] = fight
         ? [{fight: toRecord(fight, resultByHp(fight), fight.endedAt ?? sample.t), kind: 'fight'}]
         : [];
@@ -580,7 +589,8 @@ const endRun = (run: ActiveRun, sample: Sample, sawEndScreen: boolean): Action[]
         {
             end: {
                 ...progressOf(run, last),
-                complete: sawEndScreen || lives === 0 || trophies >= WIN_TROPHIES,
+                complete: sawEndScreen || conceded || lives === 0 || trophies >= WIN_TROPHIES,
+                conceded,
                 endedAt : sample.t,
                 lives,
                 rating  : sample.rating,

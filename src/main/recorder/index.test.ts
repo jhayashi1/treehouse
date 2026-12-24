@@ -10,6 +10,7 @@ import {createRecorder} from './index';
 const win = parseMatch(fixtures.win, false);
 
 const base: Sample = {
+    conceding       : false,
     day             : 1,
     encounter       : {characters: [], skills: []},
     endScreen       : false,
@@ -182,5 +183,18 @@ describe('recorder', () => {
         // Leaving the end screen clears runId.
         recorder.push({...base, inRun: false, phase: 'menu', t: 3000}, null);
         expect(recorder.runId()).toBeNull();
+    });
+
+    it('records a conceded run as complete and conceded when leaving after obj_concede', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        recorder.push({...base, day: 2, lives: 9, rating: 6465, t: 0, trophies: 0}, null);
+        const id = recorder.runId();
+        recorder.push({...base, conceding: true, day: 2, lives: 9, rating: 6465, t: 1000, trophies: 0}, null);
+        recorder.push({...base, inRun: false, phase: 'menu', rating: 6440, t: 2000}, null);
+        recorder.push({...base, inRun: false, phase: 'menu', rating: 6440, t: 6000}, null);
+
+        expect(db.getRun(id ?? 0)?.run).toMatchObject({complete: 1, conceded: 1, lives: 9, rating_after: 6440, rating_before: 6465, trophies: 0});
     });
 });

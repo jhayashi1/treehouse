@@ -37,6 +37,7 @@ const fight = (day: number, entries: Entry[], overrides: Partial<FightRecord> = 
 });
 
 const reading = (day: number, entries: Entry[], phase: Sample['phase'] = 'combat'): Sample => ({
+    conceding       : false,
     day,
     encounter       : {characters: [], skills: []},
     endScreen       : false,

@@ -400,6 +400,7 @@ export const attach = (): null | Session => {
         }
 
         return {
+            conceding       : inRun && named('obj_concede') !== undefined,
             day             : masked('day'),
             encounter,
             endScreen,

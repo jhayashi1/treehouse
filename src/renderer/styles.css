@@ -105,6 +105,15 @@
     --sidebar-ring: oklch(0.79 0.145 76 / 60%);
 }
 
+/* Electron window drag regions for the custom title bar. */
+@utility app-drag {
+    -webkit-app-region: drag;
+}
+
+@utility app-no-drag {
+    -webkit-app-region: no-drag;
+}
+
 /* A raised walnut card: a hairline edge and a lit top bevel. */
 @utility surface {
     background-color: var(--card);

@@ -7,6 +7,7 @@ import {matchRuns, runTotals} from './runs';
 const run = (id: number, overrides: Partial<RunSummary> = {}): RunSummary => ({
     avgEnemyRating: null,
     complete      : true,
+    conceded      : false,
     encounters    : [],
     favourite     : false,
     finalDay      : 12,

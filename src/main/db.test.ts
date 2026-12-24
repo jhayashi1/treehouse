@@ -30,6 +30,7 @@ const startOf = (overrides: Partial<RunStart> = {}): RunStart => ({
 const endOf = (overrides: Partial<RunEnd> = {}): RunEnd => ({
     avgEnemyRating: null,
     complete      : true,
+    conceded      : false,
     day           : win.day,
     endedAt       : Date.now(),
     goldGained    : 400,

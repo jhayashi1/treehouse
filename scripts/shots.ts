@@ -47,6 +47,7 @@ const MIME: Record<string, string> = {
     '.css'  : 'text/css',
     '.html' : 'text/html',
     '.js'   : 'text/javascript',
+    '.png'  : 'image/png',
     '.woff2': 'font/woff2',
 };
 
@@ -118,6 +119,7 @@ const SPECIAL_SLOTS: SpecialSlot[] = [
 const start = Date.now() - 20 * 60_000;
 
 const base: Sample = {
+    conceding       : false,
     day             : 1,
     encounter       : {characters: [], skills: []},
     endScreen       : false,

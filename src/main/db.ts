@@ -61,6 +61,7 @@ export type ImportOutcome = 'inserted' | 'known' | 'linked';
 export interface RunRow {
     avg_enemy_rating: null | number;
     complete        : number;
+    conceded        : number;
     encounters   : null | string;
     ended_at     : null | number;
     favourite    : number;
@@ -261,6 +262,8 @@ const MIGRATIONS = [
     'ALTER TABLE runs ADD COLUMN avg_enemy_rating INTEGER;',
     // Keeps a user-deleted save-file match from being re-imported on the next save read.
     'ALTER TABLE save_matches ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;',
+    // Whether the player conceded the run rather than finishing normally.
+    'ALTER TABLE runs ADD COLUMN conceded INTEGER NOT NULL DEFAULT 0;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -500,8 +503,8 @@ export const openDatabase = (file: string): Database => {
 
     const endRun = (runId: number, end: RunEnd): void => {
         saveProgress(runId, end);
-        db.prepare('UPDATE runs SET ended_at = ?, rating_after = ?, complete = ? WHERE id = ?')
-            .run(end.endedAt, end.rating, Number(end.complete), runId);
+        db.prepare('UPDATE runs SET ended_at = ?, rating_after = ?, complete = ?, conceded = ? WHERE id = ?')
+            .run(end.endedAt, end.rating, Number(end.complete), Number(end.conceded), runId);
         if (end.complete) {
             absorbSaveRun(runId);
         }

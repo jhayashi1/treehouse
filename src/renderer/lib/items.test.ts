@@ -25,6 +25,7 @@ const stat = (item: string, overrides: Partial<ItemStat>): ItemStat => ({
 const run = (id: number, tower: string[], pouch: string[] = []): RunSummary => ({
     avgEnemyRating: null,
     complete      : true,
+    conceded      : false,
     encounters    : [],
     favourite     : false,
     finalDay      : 10,

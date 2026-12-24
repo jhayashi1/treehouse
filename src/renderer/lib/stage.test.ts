@@ -7,6 +7,7 @@ import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, descri
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
 const reading = (t: number, player: number, enemy: number, overrides: Partial<Sample> = {}): Sample => ({
+    conceding       : false,
     day             : 2,
     encounter       : {characters: [], skills: []},
     endScreen       : false,
