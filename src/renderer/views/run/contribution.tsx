@@ -40,12 +40,6 @@ const SEGMENTS: Record<Lens, readonly {color: string; key: string; label: string
     ],
 };
 
-const NOTES: Record<Lens, string> = {
-    damage  : 'Totals across every recorded fight (direct, bleed and shock damage). Poison and burn are counted per side, not per item.',
-    shield  : 'Shield given, health healed and max HP gained, added up across every recorded fight.',
-    triggers: 'How often each item went off, added up across every recorded fight.',
-};
-
 export const Contribution = ({fights}: ContributionProps): JSX.Element => {
     const [lens, setLens] = useState<Lens>('damage');
     const ranked = rankItems(itemTotals(fights), lens);
@@ -61,8 +55,7 @@ export const Contribution = ({fights}: ContributionProps): JSX.Element => {
                     value={lens}
                 />
             )}
-            description={NOTES[lens]}
-            title='What each item did'
+            title='Item breakdown'
         >
             {ranked.length === 0
                 ? <p className='text-sm text-muted-foreground'>None of the fights were recorded item by item.</p>
