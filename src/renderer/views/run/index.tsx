@@ -26,6 +26,7 @@ import {WIN_TROPHIES} from '../../../shared/types';
 import {Build} from './build';
 import {Contribution} from './contribution';
 import {DamageChart} from './damage-chart';
+import {DpsChart} from './dps-chart';
 import {Gold} from './gold';
 import {Timeline} from './timeline';
 
@@ -356,6 +357,7 @@ export const RunDetail = (): JSX.Element => {
                                 fights={fights}
                             />
                         )}
+                        {fights.length > 0 && <DpsChart fights={fights} />}
                         <Timeline
                             build={run.items}
                             endlessFrom={withEndless ? endlessFrom : null}

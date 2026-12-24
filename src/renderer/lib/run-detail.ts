@@ -147,6 +147,15 @@ export const goldSeries = (gold: GoldPoint[]): GoldSeries => {
     return {dayStarts, peak, points};
 };
 
+export interface DpsDayPoint {
+    day   : number;
+    dealt : number;
+    enemy : null | string;
+    oak   : boolean;
+    result: FightResult;
+    taken : null | number;
+}
+
 export interface FightDamage {
     dealt: number;
     taken: number;
@@ -166,4 +175,26 @@ export const fightDamage = (fight: FightRecord): FightDamage => {
         dealt: Math.max(fight.totalDamage, trusted ? healthLost(fight.enemyMaxHp, fight.enemyHpEnd) : 0),
         taken: Math.max(fight.totalDamageEnemy + (fight.playerDots?.poison ?? 0), trusted ? healthLost(fight.playerMaxHp, fight.playerHpEnd) : 0),
     };
+};
+
+// Whole-combat average DPS for each day that has a timed combat on record.
+// When a day has more than one timed combat, the last one speaks for the day.
+export const dpsByDay = (fights: FightRecord[]): DpsDayPoint[] => {
+    const byDay = new Map<number, DpsDayPoint>();
+    for (const fight of fights) {
+        const dps = fightDps(fight);
+        if (!dps) {
+            continue;
+        }
+        const oak = fight.enemyMaxHp === 0;
+        byDay.set(fight.day, {
+            day   : fight.day,
+            dealt : Math.round(dps.dealt),
+            enemy : fight.enemyName,
+            oak,
+            result: fight.result,
+            taken : oak ? null : Math.round(dps.taken),
+        });
+    }
+    return [...byDay.values()].sort((a, b) => a.day - b.day);
 };

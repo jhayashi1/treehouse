@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
 import type {Lens} from './run-detail';
 
-import {dayRows, fightDamage, fightDps, goldSeries, itemAmounts, itemTotals, rankItems} from './run-detail';
+import {dayRows, dpsByDay, fightDamage, fightDps, goldSeries, itemAmounts, itemTotals, rankItems} from './run-detail';
 
 const event = (day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
     day,
@@ -221,5 +221,31 @@ describe('fightDamage', () => {
 
     it('counts that poison in the damage the opponent dealt a second', () => {
         expect(fightDps({...poisoned, fightMs: 20_000})).toEqual({dealt: 470, taken: 127.35});
+    });
+});
+
+describe('dpsByDay', () => {
+    it('returns rounded whole-combat DPS per day, skipping untimed fights and omitting opponent DPS for the Oak', () => {
+        const points = dpsByDay([
+            {...fight(2, 'loss', []), enemyHpEnd: 190, enemyMaxHp: 600, enemyName: 'Opponent B', fightMs: 10_000, playerHpEnd: 0, playerMaxHp: 500, totalDamage: 410, totalDamageEnemy: 505},
+            {...fight(1, 'win', []), enemyMaxHp: 500, enemyName: 'Opponent A', fightMs: 20_000, playerHpEnd: 290, playerMaxHp: 500, totalDamage: 620, totalDamageEnemy: 210},
+            {...fight(3, 'win', []), enemyMaxHp: 700, enemyName: 'Untimed', totalDamage: 700, totalDamageEnemy: 100},
+            {...fight(4, 'win', []), enemyMaxHp: 0, enemyName: null, fightMs: 10_000, totalDamage: 2500, totalDamageEnemy: 0},
+        ]);
+
+        expect(points).toEqual([
+            {day: 1, dealt: 31, enemy: 'Opponent A', oak: false, result: 'win', taken: 11},
+            {day: 2, dealt: 41, enemy: 'Opponent B', oak: false, result: 'loss', taken: 51},
+            {day: 4, dealt: 250, enemy: null, oak: true, result: 'win', taken: null},
+        ]);
+    });
+
+    it('uses the last timed combat when a day has more than one', () => {
+        const points = dpsByDay([
+            {...fight(5, 'loss', []), enemyMaxHp: 500, enemyName: 'First', fightMs: 10_000, playerHpEnd: 100, playerMaxHp: 500, totalDamage: 200, totalDamageEnemy: 400},
+            {...fight(5, 'win', []), enemyMaxHp: 500, enemyName: 'Second', fightMs: 10_000, playerHpEnd: 200, playerMaxHp: 500, totalDamage: 500, totalDamageEnemy: 300},
+        ]);
+
+        expect(points).toEqual([{day: 5, dealt: 50, enemy: 'Second', oak: false, result: 'win', taken: 30}]);
     });
 });
