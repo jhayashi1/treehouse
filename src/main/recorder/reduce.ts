@@ -1,6 +1,7 @@
 import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
 import type {RunMode} from '../../shared/types';
 
+import {characterSkills} from '../../shared/encounters';
 import {fatigueAtEnd} from '../../shared/fatigue';
 import {ITEM_STATS} from '../../shared/live';
 import {WIN_TROPHIES} from '../../shared/types';
@@ -115,10 +116,12 @@ interface ActiveFight {
 interface ActiveRun {
     // The choices a chest or present is offering, until one is taken.
     choosing    : Choosing | null;
+    // The character that left while others it was offered with still stood: the one chosen.
+    chosen      : EncounterCharacter | null;
     // When obj_concede was last seen during this run, or null if not recently seen.
     concedeSeenAt: null | number;
     dayChangedAt : number;
-    // The encounter skills already recorded, by instance id.
+    // The encounter skills and characters already recorded, by instance id.
     encountered : number[];
     fight       : ActiveFight | null;
     // The offers already recorded as frozen, by instance id.
@@ -133,6 +136,8 @@ interface ActiveRun {
     last        : InRun;
     // The encounter characters seen since the last encounter was recorded.
     met         : EncounterCharacter[];
+    // When those characters were first found all gone with no skills in their place.
+    metGoneAt   : null | number;
     offered     : number[];
     pendingGains: PendingGain[];
     // The presents bought today and not yet opened, oldest first.
@@ -205,6 +210,9 @@ const HEALTH_CAUSE_MS = 2000;
 const RANKED_STAKE = 100;
 // If obj_concede was seen within this long before a run closes, the run was conceded.
 const CONCEDE_WINDOW_MS = 10_000;
+// A skill can be taken before a reading has seen it. Characters gone this long with no
+// skill read since are an encounter that went that way.
+const ENCOUNTER_WAIT_MS = 2000;
 // A counted reroll and its new offers can show up one reading apart.
 const REROLL_SETTLE_MS = 1000;
 
@@ -681,9 +689,20 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
 
     // Choosing a character puts their skills on screen, where they stay until one is taken.
     // The chosen character has left the screen by then, so the ones seen before are kept.
+    // The ones passed over stand on for a moment after the skills are read.
+    const unrecorded = (character: EncounterCharacter): boolean => !run.encountered.includes(character.id);
+    const standing = sample.encounter.characters.filter(unrecorded);
+    const standingIds = new Set(standing.map((character) => character.id));
     const seenIds = new Set(run.met.map((character) => character.id));
-    const met = [...run.met, ...sample.encounter.characters.filter((character) => !seenIds.has(character.id))];
+    const met = [...run.met, ...standing.filter((character) => !seenIds.has(character.id))];
     const newSkills = sample.encounter.skills.filter((skill) => !run.encountered.includes(skill.id));
+    const left = previous.encounter.characters.filter((character) => unrecorded(character) && !standingIds.has(character.id));
+    const chosen = run.chosen && !standingIds.has(run.chosen.id)
+        ? run.chosen
+        : (standing.length > 0 && left.length === 1 ? left[0] : null);
+    const gone = met.length > 0 && standing.length === 0 && sample.encounter.skills.length === 0;
+    const metGoneAt = gone ? run.metGoneAt ?? sample.t : null;
+    const unread = metGoneAt !== null && sample.t - metGoneAt >= ENCOUNTER_WAIT_MS;
     if (newSkills.length > 0) {
         const character = characterOf(newSkills, met);
         emit(
@@ -692,7 +711,19 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
             0,
             newSkills.map(({key, name, text}) => ({key, name, picked: false, text}))
         );
+    } else if (unread) {
+        // The skills came and went unread. What is on record is who was chosen, where that
+        // could be seen, with the skills that character offers; their names were only read
+        // as a pair, so each goes by its key until it is shown. Failing that, who was offered.
+        const taken = met.length === 1 ? met[0] : chosen;
+        emit(
+            'encounter',
+            {item: null, name: taken?.name ?? met.map((character) => character.name).join(' or ')},
+            0,
+            taken ? characterSkills(taken.key).map((key) => ({key, name: key, picked: false, text: null})) : []
+        );
     }
+    const encounterRecorded = newSkills.length > 0 || unread;
 
     // Gold that moves during a fight is left to the fight's own counters.
     if (unexplained !== 0 && !inCombat) {
@@ -713,9 +744,10 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
 
     const next: ActiveRun = {
         choosing,
+        chosen       : encounterRecorded ? null : chosen,
         concedeSeenAt: sample.conceding ? sample.t : run.concedeSeenAt,
         dayChangedAt,
-        encountered  : [...run.encountered, ...newSkills.map((skill) => skill.id)],
+        encountered  : [...run.encountered, ...newSkills.map((skill) => skill.id), ...(encounterRecorded ? met.map((character) => character.id) : [])],
         fight        : stepped.fight,
         frozen       : [...run.frozen, ...newlyFrozen.map((offer) => offer.id)],
         goldGained   : run.goldGained + Math.max(goldDelta, 0),
@@ -723,7 +755,8 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         healthCause,
         judged       : stepped.record ? stepped.judged : (stillOpen ? run.judged : null),
         last         : sample,
-        met          : newSkills.length > 0 ? [] : met,
+        met          : encounterRecorded ? [] : met,
+        metGoneAt    : encounterRecorded ? null : metGoneAt,
         offered      : [...run.offered, ...newOffers.map((offer) => offer.id)],
         pendingGains,
         presents,
@@ -743,6 +776,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
 const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
     const run: ActiveRun = {
         choosing     : null,
+        chosen       : null,
         concedeSeenAt: sample.conceding ? sample.t : null,
         dayChangedAt : 0,
         encountered  : [],
@@ -754,6 +788,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
         judged       : null,
         last         : sample,
         met          : sample.encounter.characters,
+        metGoneAt    : null,
         offered      : sample.offers.map((offer) => offer.id),
         pendingGains : [],
         presents     : [],

@@ -219,6 +219,10 @@ export const describeEvent = (event: RunEvent): EventText => {
                 : `Offered ${event.options.map((option) => option.name).join(', ')}${from}`);
         }
         case 'encounter': {
+            // The skills of an encounter can go unread, and then only who was met is known.
+            if (event.options.length === 0) {
+                return words(event.name === null ? 'Encounter' : `Met ${event.name}`);
+            }
             const picked = event.options.find((option) => option.picked);
             const outcome = picked ? `took ${picked.name}` : `offered ${event.options.map((option) => option.name).join(' or ')}`;
             return words(event.name === null ? `Encounter: ${outcome}` : `Met ${event.name}${picked ? ' and' : ','} ${outcome}`);

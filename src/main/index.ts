@@ -16,7 +16,7 @@ import {importSave, watchSave} from './save/watcher';
 import {loadSettings, saveSettings} from './settings';
 import {startUpdates} from './updates';
 import {resolveUserDataDir} from './user-data';
-import {insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} from './views';
+import {describeOptions, insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} from './views';
 
 const createWindow = (): BrowserWindow => {
     const window = new BrowserWindow({
@@ -81,7 +81,7 @@ const start = (): void => {
 
     const liveState = (): LiveState => ({
         enabled: settings.liveCapture,
-        events : recorder.recentEvents(),
+        events : recorder.recentEvents().map((event) => describeOptions(catalog, event)),
         packs  : namedPacks(sample?.packs ?? []),
         perk   : sample?.perk ? catalog.perk(sample.perk) : null,
         runId  : recorder.runId(),

@@ -158,6 +158,25 @@ describe('recorder', () => {
         expect(db.runEvents(recorder.runId() ?? 0)).toMatchObject([expected]);
     });
 
+    it('stores an encounter whose skills were never read', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const priest = {id: 720, key: 'choosePriest', name: 'Priest', skills: ['Healing Touch', 'Blessing']};
+
+        recorder.push({...base, phase: 'between'}, null);
+        recorder.push({...base, encounter: {characters: [priest], skills: []}, phase: 'between', t: 1000}, null);
+        recorder.push({...base, phase: 'between', t: 3000}, null);
+        recorder.push({...base, phase: 'between', t: 5200}, null);
+
+        const expected = {
+            name   : 'Priest',
+            options: [{key: 'healingTouch', name: 'healingTouch', picked: false, text: null}, {key: 'restoration', name: 'restoration', picked: false, text: null}],
+            type   : 'encounter',
+        };
+        expect(db.runEvents(recorder.runId() ?? 0)).toMatchObject([expected]);
+        expect(recorder.recentEvents()).toMatchObject([expected]);
+    });
+
     it('ignores a match record that cannot be decoded', () => {
         const db = openDatabase(':memory:');
         const recorder = createRecorder(db, new Map());

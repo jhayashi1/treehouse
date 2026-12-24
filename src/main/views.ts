@@ -46,12 +46,13 @@ export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary
 
 // The live reader names a skill by its object and the game's own record by its picture, so
 // the skills an encounter offered are renamed the record's way before the two are compared.
-// A skill recorded without its description takes the one in the game's text file.
-const describeOptions = (catalog: Catalog, event: RunEvent): RunEvent => ({
+// A skill recorded without its description takes the one in the game's text file, and so
+// does one recorded without its name, which then has its key for a name.
+export const describeOptions = (catalog: Catalog, event: RunEvent): RunEvent => ({
     ...event,
     options: event.options.map((option) => {
         const known = catalog.encounter(option.key);
-        return {...option, key: known.key, text: option.text ?? known.text};
+        return {...option, key: known.key, name: option.name === option.key ? known.name : option.name, text: option.text ?? known.text};
     }),
 });
 

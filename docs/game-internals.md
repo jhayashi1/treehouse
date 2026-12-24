@@ -78,6 +78,12 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - `totalDamage` counts the poison the player deals (8 poison: the opponent's health down 8, the total up 8). `totalDamageEnemy` counts the burn and the shock the player takes (6 burn: health down 6, total up 6; 20 shock likewise) and the bleed (a total of 25,145 where the opponent's items logged 4,300 of damage and the bleed came to 17,682).
 - `totalDamageEnemy` does not count the poison the player takes. In stored combats with no healing the health the player lost is that total plus the poison (25,145 + 792 = 25,937; 23,239 + 2,512 = 25,751; 1,523 + 751 + 152 of fatigue = 2,426), and a combat lost to poison alone had a total of 0.
 
+## Encounters
+
+- The characters offered stand until one is chosen. The chosen one's object goes at once; the other stood on for about a second each of the three times this was watched (1.1, 1.2 and 1.2 s), through the time the skills were up. A single character goes in the reading its skills appear.
+- The two skills appear within 0.7 s of the choice and stay until one is taken. In the five encounters watched they were up for 0.3 to 0.5 s, which a reading every 0.3 s can miss.
+- A character's `skill1Name` and `skill2Name` are in the order its skill objects are made (Chronomancer: "Request Potion", "Request Artifact", then `obj_requestPotion` and `obj_requestArtifact`). That is not always the order of `CHARACTERS` in `src/shared/encounters.ts`, so a name read from a character cannot be put to a key by its place.
+
 ## A combat's result
 
 - Lives and trophies move when the game shows the result, not when the combat ends: 1.7, 1.9, 2.1, 2.1, 2.7, 2.9, 3.0, 4.9, 5.6, 6.2, 9.5 and 13.6 s after it in the twelve watched. The health bars and the damage totals go in that reading or up to 1.6 s later, and the day moves on about half a second after that.

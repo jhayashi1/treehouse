@@ -965,15 +965,102 @@ describe('encounters', () => {
         expect(encounters(actions)).toHaveLength(1);
     });
 
-    it('records nothing while the characters are only being looked at', () => {
+    it('records nothing while the characters stand, or have only just gone', () => {
         const actions = play([
             between([], []),
             between([vlado, lyra, celestia], []),
             between([vlado, lyra, celestia], []),
             between([], []),
+            between([], []),
         ]);
 
         expect(encounters(actions)).toEqual([]);
+    });
+
+    // A skill can be taken before a reading has seen the pair. The character chosen leaves at
+    // once and the others stand a moment longer, as was watched on days 4, 6 and 9 of a run.
+    it('records an encounter whose skills were never read, from the character that left first', () => {
+        const actions = play([
+            between([], []),
+            between([vlado, lyra, celestia], []),
+            between([lyra, celestia], []),
+            between([lyra, celestia], []),
+            between([], []),
+            {...between([], []), t: 3500},
+            {...between([], []), t: 9000},
+        ]);
+
+        expect(encounters(actions)).toEqual([{
+            day    : 2,
+            gold   : 0,
+            item   : null,
+            name   : 'Count Vlado',
+            // The skills this character offers, under the names the game's record uses.
+            options: [
+                {key: 'cursedArtifact', name: 'cursedArtifact', picked: false, text: null},
+                {key: 'gainHisAmulet', name: 'gainHisAmulet', picked: false, text: null},
+            ],
+            stars: 0,
+            t    : 3500,
+            type : 'encounter',
+        }]);
+    });
+
+    it('records an encounter with a single character whose skills were never read', () => {
+        const actions = play([
+            between([bishop], []),
+            between([], []),
+            {...between([], []), t: 2700},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Bishop', options: [{key: 'exaltation', picked: false}, {key: 'benediction', picked: false}]}]);
+    });
+
+    it('names every character offered, and no skills, when it cannot tell which was chosen', () => {
+        const actions = play([
+            between([vlado, lyra], []),
+            between([], []),
+            {...between([], []), t: 2700},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Count Vlado or Lyra', options: []}]);
+    });
+
+    it('records a character it has no skills on file for by name alone', () => {
+        const stranger: EncounterCharacter = {id: 740, key: 'chooseStranger', name: 'Stranger', skills: ['One', 'Other']};
+        const actions = play([
+            between([stranger], []),
+            between([], []),
+            {...between([], []), t: 2700},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Stranger', options: []}]);
+    });
+
+    it('does not take the characters passed over, who stand on after the skills are read, for another encounter', () => {
+        const actions = play([
+            between([vlado, lyra], []),
+            between([lyra], [amulet, cursed]),
+            between([lyra], []),
+            between([], []),
+            {...between([], []), t: 4000},
+            {...between([], []), t: 9000},
+        ]);
+
+        expect(encounters(actions).map((event) => event.name)).toEqual(['Count Vlado']);
+    });
+
+    it('still reads the skills when they show up after the characters have gone, and records them once', () => {
+        const actions = play([
+            between([vlado, lyra], []),
+            between([lyra], []),
+            between([], []),
+            {...between([], [amulet, cursed]), t: 1500},
+            {...between([], []), t: 1800},
+            {...between([], []), t: 9000},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Count Vlado', options: [{name: 'Gain Amulet'}, {name: 'Cursed Item'}]}]);
     });
 
     it('remembers the chosen character when the skills show up a reading late', () => {
