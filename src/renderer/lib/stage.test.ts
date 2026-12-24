@@ -87,6 +87,14 @@ describe('damageDealt', () => {
     it('keeps the game\'s own total when healing hides the damage', () => {
         expect(damageDealt(reading(0, 1000, 950, {fatigue: 8, totalDamage: 300, totalDamageEnemy: 120}))).toEqual({enemy: 120, player: 300});
     });
+
+    it('adds the poison the player has taken, which the game\'s total for the opponent leaves out', () => {
+        const poisoned = {dots: {bleed: 0, burn: 30, poison: 200, shock: 0}, hp: 900, maxHp: 1000};
+
+        expect(damageDealt(reading(0, 0, 950, {player: poisoned, totalDamage: 300, totalDamageEnemy: 120}))).toEqual({enemy: 320, player: 300});
+        // The health lost shows the poison too, so it is not added to that.
+        expect(damageDealt(reading(0, 0, 950, {player: {...poisoned, hp: 600}, totalDamage: 300, totalDamageEnemy: 120}))).toEqual({enemy: 400, player: 300});
+    });
 });
 
 describe('damagePace with fatigue', () => {

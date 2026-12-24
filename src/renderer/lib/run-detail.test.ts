@@ -193,4 +193,33 @@ describe('fightDamage', () => {
 
         expect(fightDamage(won)).toEqual({dealt: 900, taken: 300});
     });
+
+    // Run 25, day 10: won with 13,170 health left of 15,117, having taken 200 of poison.
+    const poisoned = {
+        ...fight(10, 'win', []),
+        enemyHpEnd      : -120,
+        enemyMaxHp      : 9000,
+        playerDots      : {bleed: 0, burn: 1107, poison: 200, shock: 40},
+        playerHpEnd     : 13_170,
+        playerMaxHp     : 15_117,
+        totalDamage     : 9400,
+        totalDamageEnemy: 2347,
+    };
+
+    it('adds the poison the player took, which the game\'s total for the opponent leaves out', () => {
+        expect(fightDamage(poisoned)).toEqual({dealt: 9400, taken: 2547});
+        // Burn, bleed and shock are in the game's total already.
+        expect(fightDamage({...poisoned, playerDots: {bleed: 300, burn: 1107, poison: 0, shock: 40}}).taken).toBe(2347);
+    });
+
+    it('does not add the poison to the health lost, which already shows it', () => {
+        // Run 25, day 11: lost to poison alone. The bar lost 29,388 and the total read 0.
+        const lost = {...fight(11, 'loss', []), playerDots: {bleed: 0, burn: 0, poison: 23_745, shock: 0}, playerHpEnd: -3941, playerMaxHp: 25_447, totalDamageEnemy: 0};
+
+        expect(fightDamage(lost).taken).toBe(29_388);
+    });
+
+    it('counts that poison in the damage the opponent dealt a second', () => {
+        expect(fightDps({...poisoned, fightMs: 20_000})).toEqual({dealt: 470, taken: 127.35});
+    });
 });

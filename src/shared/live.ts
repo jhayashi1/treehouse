@@ -79,6 +79,8 @@ export interface FightRecord {
     playerMaxHp     : null | number;
     result          : FightResult;
     startedAt       : number;
+    // The game's own totals. The opponent's leaves out the poison the player took, which
+    // is in playerDots.
     totalDamage     : number;
     totalDamageEnemy: number;
 }

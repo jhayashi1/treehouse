@@ -75,7 +75,8 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - It hits both sides at once, every 60 steps of the game's clock (`obj_ctrlTimer.steps`, 120 a second): half a second of the fight, a quarter of a second of real time at double speed. It is armed at step 1800 and lands its first hit at step 3400. Four hits of 2, then four of 4, and so on, doubling. What it has dealt to each side is `4 * (damage - 2) + dmgcounter * damage` (`src/shared/fatigue.ts`).
 - Neither `totalDamage` nor `totalDamageEnemy` counts it.
 - The object is destroyed as the combat ends. Of eight combats watched, in seven it was gone in the first reading after the combat with its last hit in no counter, and in one it was still live in that reading with the hit counted. A reader taking a reading every 8 ms never saw the count of the hit that ended a combat. That hit shows as health both sides lose at once: 32 each (28 to -4 and 16 to -16) after a count of 120, with neither damage total moving.
-- `totalDamage` counts the poison the player deals (8 poison: the opponent's health down 8, the total up 8). `totalDamageEnemy` counts the burn and the shock the player takes (6 burn: health down 6, total up 6; 20 shock likewise).
+- `totalDamage` counts the poison the player deals (8 poison: the opponent's health down 8, the total up 8). `totalDamageEnemy` counts the burn and the shock the player takes (6 burn: health down 6, total up 6; 20 shock likewise) and the bleed (a total of 25,145 where the opponent's items logged 4,300 of damage and the bleed came to 17,682).
+- `totalDamageEnemy` does not count the poison the player takes. In stored combats with no healing the health the player lost is that total plus the poison (25,145 + 792 = 25,937; 23,239 + 2,512 = 25,751; 1,523 + 751 + 152 of fatigue = 2,426), and a combat lost to poison alone had a total of 0.
 
 ## A combat's result
 
