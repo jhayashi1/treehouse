@@ -150,7 +150,7 @@ const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
                 </>
             )}
         >
-            {items.length === 0
+            {items.length === 0 && activeDots.length === 0 && fatigue === 0
                 ? <p className='text-xs text-muted-foreground'>No items recorded.</p>
                 : (
                     <ul className='flex flex-col gap-1.5'>
