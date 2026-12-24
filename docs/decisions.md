@@ -190,3 +190,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: Decision 13 adds the stake of 100 to the first rating read in a ranked run. One run was first read before the game had taken the stake, so its starting rating was stored 100 too high and its change read -122 where the game showed -22.
 - **Decision**: The first reading is still taken for one made after the stake. If the rating then falls by exactly 100 inside the run, before the end screen, the reading before the fall was the starting rating, and a `startRating` action stores it (`db.setStartRating`). A migration (`REPAIR_EARLY_STAKES`) takes 100 off a stored ranked run that starts exactly 100 above the rating the run recorded before it ended on.
 - **Consequence**: A run read before the stake and never read again until its end screen keeps the wrong figure. The repair cannot tell such a run from one that follows unrecorded runs worth exactly +100, which is taken to be rarer.
+
+## 40. A day card is no taller than three rows of pictures
+- **Context**: The day cards grew with the window up to 19rem, and in a tall window most of each card was empty. The owner was offered filling them (a damage chart in today's card, each day's tower in its own) or capping them, and chose the cap for now.
+- **Decision**: `day-card-size` stops at 12.25rem: the card's title, three rows of pictures and its tally. The stage takes the room that frees, since the strip does not grow. What a day has beyond three rows is counted, as before.
+- **Consequence**: In a tall window the scenery is taller and a long damage list has more room before it scrolls. Below about 900 high nothing changes: the cards were already under the cap.

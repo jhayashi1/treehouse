@@ -8,6 +8,7 @@ import type {Page} from 'playwright-core';
 // the narrowest the window goes; anything that runs off the side is reported.
 //   bun run build && bun run shots        pictures land in out/shots
 //   bun run shots --only=04               only the pictures whose names start with 04
+//   bun run shots --height=640            in a window that tall, into out/shots/h640
 import {existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
@@ -38,9 +39,7 @@ interface Shot {
 }
 
 const RENDERER = join(import.meta.dirname, '..', 'out', 'renderer');
-const OUTPUT = join(import.meta.dirname, '..', 'out', 'shots');
 const VERSION = '0.6.5.2';
-const HEIGHT = 820;
 const WIDTHS = [{folder: '', width: 1304}, {folder: 'narrow', width: 1024}];
 
 const MIME: Record<string, string> = {
@@ -228,6 +227,9 @@ const SCRIPT: [number, Partial<Sample>][] = [
 const args = process.argv.slice(2);
 const databaseFile = args.find((arg) => !arg.startsWith('--')) as string | undefined;
 const only = args.find((arg) => arg.startsWith('--only='))?.slice('--only='.length) ?? '';
+const asked = args.find((arg) => arg.startsWith('--height='))?.slice('--height='.length);
+const HEIGHT = asked === undefined ? 820 : Number(asked);
+const OUTPUT = join(import.meta.dirname, '..', 'out', 'shots', asked === undefined ? '' : `h${asked}`);
 const db = openDatabase(databaseFile ?? ':memory:');
 const observedNames = db.itemNames();
 const gameDir = findGameDir();
