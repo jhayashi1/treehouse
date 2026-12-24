@@ -52,7 +52,7 @@ const COUNTER_LABELS: Record<string, string> = {
     cleansedLog   : 'Cleansed',
     critsLog      : 'Crits',
     damageLog     : 'Damage',
-    generatedLog  : 'Generated',
+    generatedLog  : 'Items generated',
     goldLog       : 'Gold',
     healLog       : 'Healing',
     incomeLog     : 'Income',

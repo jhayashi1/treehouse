@@ -12,7 +12,7 @@ export const STAT_LABELS = {
     day        : 'Day',
     fatigue    : 'Fatigue',
     freeze     : 'Frozen',
-    generated  : 'Generated',
+    generated  : 'Items generated',
     gold       : 'Gold',
     haste      : 'Haste',
     heal       : 'Heal',
