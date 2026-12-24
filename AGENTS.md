@@ -75,3 +75,7 @@ See also:
 ### 11. Wording
 - On screen it is a "combat", never a "fight" (`docs/decisions.md` 29). Code keeps `fight` in identifiers, files and tables.
 - A gain an item keeps is marked "(permanent)"; one for the combat only, "(temporary)".
+
+### 12. Another player's account id stays in the game
+- The game's record of the opponent (`enemyString`) carries that player's Steam id. Only `src/reader/opponent.ts` reads the record, one named field at a time. Never spread it, pass it through, log it, or put a real one in a fixture, a document or a commit message.
+- The game has that record a shop before the combat. An opponent is shown only once the game has shown them (`docs/decisions.md` 42).

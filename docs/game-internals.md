@@ -49,9 +49,10 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
   - `totalEnemyRating` (cumulative sum of opponents' ratings faced so far in the run; average = `round(totalEnemyRating / day)`)
   - `packs` (array of `obj_type*` object refs), `perkSelected` (numeric index → `perk<N>`)
   - `match1` (newest encoded match record, populated on end screen / menu)
+  - `enemyString` (the opponent's record, see below)
 - **Known decoys (do NOT use)**:
   - `enemy_fake_name` — unused placeholder
-  - `enemyStatsJson` — actually the player's own record
+  - `enemyStatsJson` and `enemyEncounterJson` — the player's own record, set as each combat starts: one name and one perk all run while the opponents change, and no `steamId`. `enemySlotBuffJson` is set with them and was `{}` whenever it was read.
 
 ## Item Variables
 
@@ -68,6 +69,25 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 ## Rating
 
 - `_obf_rating` during a **ranked** run is 100 below the rating the player came in with: the game takes a stake of 100 as the run starts and gives it back with the run's result on the end screen. Verified on four consecutive ranked runs, each starting exactly 100 below the previous run's final rating, and against the end screen's own "Rating Change". Casual runs leave the rating alone. The stake does not always come off before the run can be read: one run's first reading, taken 38 s before its first shop opened, still held the full rating (it was stored 100 above the rating the run before it ended on, and the game showed a change of -22 where the record gave -122). When the stake does come off has not been watched.
+
+## The opponent's record (`enemyString`)
+
+Watched through two runs, 24 combats, on v0.6.5.6, beside what the reader already shows of the opponent.
+
+- The global `enemyString` is plain JSON, 650 bytes on day 1 to 2 KB with a full tower. It is not encoded like the save file's records. Every number in it is written as text (`"3.30"`).
+- Its keys:
+  - `"1"` to `"6"`: the item in each tower slot in use, with `item` (`obj_hook`), `slot`, `triple` (stars), `price`, `rotation` (0 in every combat watched) and twelve stats under the names in `ITEM_STATS`. It has no `haste` or `slow`, and no pouch items. `price` is not the `price` read off the opponent's item in the combat: the two agree without stars, and with stars the record's is usually two or four times as much (140 against 35), though not always (45 against 30). Unverified what it counts.
+  - `encounters`: day to picture. Day 1 is the perk (`spr_perk22`), the rest are the skills taken, named as the save record names them (`spr_restoration`).
+  - `slotBuffs`: `slot1` to `slot6` to the special slot's object (`obj_slotTime`).
+  - `statistics`: `maxhp`, `day`, and `dps_3`, `dps_6`, `dps_9`, `dps_12`, `dps_final`. Unverified what each of these measures.
+  - `stats`: `name`, `rating`, `level`, `maxhp`, `day`, `trophies`, `lives`, `gold`, `income`, `luck`, `shockdmg`, the cosmetic `avatar`, `title` and `towerskin`, `rank` and `miriel` (meaning unverified), and **`steamId`**, the opponent's Steam account id.
+  - It has no packs.
+- **The Steam id is never read out.** `src/reader/opponent.ts` builds what the app keeps field by field from the names above; the record's text is not logged, stored or sent anywhere. Do the same in any script: delete `stats.steamId` before looking at a parsed record, and print keys and types, not values.
+- It is the opponent on screen: in every combat `stats.name` was the name on `obj_avatarGame` (team 2), `stats.maxhp` the opponent's bar at the first reading, `stats.rating` the step in `totalEnemyRating`, each item the same object and stars as the opponent's item in slot + 6 (the opponent's tower is 7 to 12 in a combat), and `slotBuffs` the opponent's special slots.
+- An item's stats in the record are the ones it had **before the combat**, in the reader's units (cooldown in seconds). Where the first reading in combat differed, the item had already gained something: +15 crit on the three items beside a Spyglass, with the item's lasting value already raised.
+- When it is set: it is there in the first reading of day 1, before the first shop, and holds the day's opponent through the shop, the combat and the result. So during a shop it is the **next** opponent, whom the game has not shown yet. It is replaced within a reading of the opponent leaving the screen, sometimes a reading before, sometimes empty for one reading in between, and a reading before the day moves on. It is empty on the end screen and at the menu.
+- The game put one record's text at an address an earlier record had used, with another length. An address alone does not say the record is the same one.
+- `enemyString2` stayed empty (solo runs). Unverified: a record whose name is not plain ASCII (the string's length is taken to be in bytes), the Oak, duos.
 
 ## Fatigue (`obj_suddenDeath`)
 

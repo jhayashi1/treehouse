@@ -1,9 +1,10 @@
-import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
+import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, Opponent, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
 import type {RunMode} from '../../shared/types';
 
 import {characterSkills} from '../../shared/encounters';
 import {fatigueAtEnd} from '../../shared/fatigue';
 import {ITEM_STATS} from '../../shared/live';
+import {statsBeforeCombat} from '../../shared/opponent';
 import {WIN_TROPHIES} from '../../shared/types';
 
 // Turns the stream of readings into the records worth keeping. It does no I/O and keeps
@@ -113,6 +114,8 @@ interface ActiveFight {
     fightMs         : number;
     items           : FightItem[];
     livesBefore     : number;
+    // The opponent as the game's record has them, once a reading in the fight carried it.
+    opponent?       : Opponent;
     player          : HpBar | null;
     playerDots      : DotDamage;
     startedAt       : number;
@@ -369,7 +372,8 @@ const toRecord = (fight: ActiveFight, result: FightResult, endedAt: number): Fig
     enemyName       : fight.enemyName,
     fatigue         : fight.fatigue,
     fightMs         : fight.fightMs,
-    items           : fight.items,
+    items           : fight.items.map((item) => ({...item, before: statsBeforeCombat(item.before, item, fight.opponent)})),
+    opponent        : fight.opponent,
     playerDots      : fight.playerDots,
     playerHpEnd     : fight.player?.hp ?? null,
     playerMaxHp     : fight.player?.maxHp ?? null,
@@ -414,6 +418,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
                 // The fight's own clock runs with the game's speed.
                 fightMs         : fight.fightMs + (previous ? (sample.t - run.last.t) * sample.speed : 0),
                 items           : mergeCounters(fight.items, sample.items, true, run.rested),
+                opponent        : sample.opponent ?? fight.opponent,
                 player          : sample.player ?? fight.player,
                 playerDots      : mergeDots(fight.playerDots, sample.player?.dots),
                 totalDamage     : Math.max(fight.totalDamage, sample.totalDamage),

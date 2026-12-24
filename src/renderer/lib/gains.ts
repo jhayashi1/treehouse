@@ -1,6 +1,7 @@
-import type {LiveItem, Neighbour} from '../../shared/live';
+import type {LiveItem, Neighbour, Opponent} from '../../shared/live';
 
 import {ITEM_STATS} from '../../shared/live';
+import {statsBeforeCombat} from '../../shared/opponent';
 
 // What an item's stats have changed by. The game keeps no tally of what an item gave to
 // another; it changes the stat on the item that received it. So what a supporting item
@@ -113,6 +114,7 @@ export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyM
 };
 
 // Each item's stats as they stood before the fight under way: the last reading outside a
-// fight, or the first one in it for an item not seen until then.
-export const statsBefore = (known: ReadonlyMap<number, Stats>, items: LiveItem[], fighting: boolean): ReadonlyMap<number, Stats> => new Map(items
-    .map((item): [number, Stats] => [item.id, fighting ? known.get(item.id) ?? item.stats : item.stats]));
+// fight, or the first one in it for an item not seen until then. The opponent's items are
+// never seen before it, and take theirs from the game's record of the opponent.
+export const statsBefore = (known: ReadonlyMap<number, Stats>, items: LiveItem[], fighting: boolean, opponent?: null | Opponent): ReadonlyMap<number, Stats> => new Map(items
+    .map((item): [number, Stats] => [item.id, statsBeforeCombat(fighting ? known.get(item.id) ?? item.stats : item.stats, item, opponent)]));

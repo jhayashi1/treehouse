@@ -5,6 +5,7 @@ import {ArrowRight} from 'lucide-react';
 
 import type {LiveView} from '@/lib/live';
 
+import {OpponentFigures} from '@/components/opponent-figures';
 import {PlayerName} from '@/components/player-name';
 import {StatIcon} from '@/components/stat-icon';
 import {Button} from '@/components/ui/button';
@@ -305,6 +306,14 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                     <Health
                         average={average?.enemy ?? null}
                         bar={sample.enemy}
+                        beside={sample.opponent && live.opponent && (
+                            <OpponentFigures
+                                brief
+                                className='shrink-0 flex-nowrap self-center text-xs game-lettering'
+                                opponent={sample.opponent}
+                                text={live.opponent}
+                            />
+                        )}
                         name={opponent}
                         pace={pace?.enemy ?? null}
                         theirs

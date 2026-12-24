@@ -266,7 +266,7 @@ export const RunDetail = (): JSX.Element => {
         );
     }
 
-    const {run} = detail.data;
+    const {opponents, run} = detail.data;
     const {endlessFrom} = run;
     // The run as it was decided, and with the switch on what was played on after it.
     const upTo = <Row extends {day: number}>(rows: Row[], endless: boolean): Row[] => (endlessFrom === null || endless
@@ -361,6 +361,7 @@ export const RunDetail = (): JSX.Element => {
                             endlessFrom={withEndless ? endlessFrom : null}
                             events={events}
                             fights={fights}
+                            opponents={opponents}
                         />
                     </>
                 )}

@@ -103,17 +103,20 @@ export interface ItemStat {
 export type KnownPath = 'database' | 'game' | 'save';
 
 export interface LiveState {
-    enabled: boolean;
+    enabled  : boolean;
     // The current run's most recent events, newest last.
-    events : RunEvent[];
+    events   : RunEvent[];
+    // The game's words for the perk and skills of the opponent on screen. Missing from a
+    // state made before these were read.
+    opponent?: OpponentText;
     // The packs and perk of the latest reading, with their display names.
-    packs  : Named[];
-    perk   : Named | null;
-    runId  : null | number;
-    sample : null | Sample;
+    packs    : Named[];
+    perk     : Named | null;
+    runId    : null | number;
+    sample   : null | Sample;
     // What the game's text file says of the skills offered by the characters on screen.
-    skills : EncounterInfo[];
-    status : ReaderStatus;
+    skills   : EncounterInfo[];
+    status   : ReaderStatus;
 }
 
 export interface Named {
@@ -121,11 +124,20 @@ export interface Named {
     name: string;
 }
 
+// An opponent's record names their perk and the skills they took by key. These are the
+// game's words for them.
+export interface OpponentText {
+    perks : Named[];
+    skills: EncounterInfo[];
+}
+
 export interface RunDetail {
-    events: RunEvent[];
-    fights: FightRecord[];
-    gold  : GoldPoint[];
-    run   : RunSummary;
+    events   : RunEvent[];
+    fights   : FightRecord[];
+    gold     : GoldPoint[];
+    // The perks and skills of every opponent the run's fights have on record.
+    opponents: OpponentText;
+    run      : RunSummary;
 }
 
 // Only runs that match every part given. Perk, pack and encounter are keys, not names.

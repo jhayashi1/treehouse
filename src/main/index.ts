@@ -17,7 +17,7 @@ import {importSave, watchSave} from './save/watcher';
 import {loadSettings, saveSettings} from './settings';
 import {startUpdates} from './updates';
 import {resolveUserDataDir} from './user-data';
-import {describeOptions, insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} from './views';
+import {describeOptions, insights, itemStats, namedPacks, offeredSkills, opponentText, runDetail, toSummary} from './views';
 
 const createWindow = (): BrowserWindow => {
     const window = new BrowserWindow({
@@ -81,13 +81,14 @@ const start = (): void => {
     let status: ReaderStatus = settings.liveCapture ? WAITING_STATUS : OFF_STATUS;
 
     const liveState = (): LiveState => ({
-        enabled: settings.liveCapture,
-        events : recorder.recentEvents().map((event) => describeOptions(catalog, event)),
-        packs  : namedPacks(sample?.packs ?? []),
-        perk   : sample?.perk ? catalog.perk(sample.perk) : null,
-        runId  : recorder.runId(),
+        enabled : settings.liveCapture,
+        events  : recorder.recentEvents().map((event) => describeOptions(catalog, event)),
+        opponent: opponentText(catalog, [sample?.opponent]),
+        packs   : namedPacks(sample?.packs ?? []),
+        perk    : sample?.perk ? catalog.perk(sample.perk) : null,
+        runId   : recorder.runId(),
         sample,
-        skills : offeredSkills(catalog, sample),
+        skills  : offeredSkills(catalog, sample),
         status,
     });
 

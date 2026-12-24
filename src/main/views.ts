@@ -1,5 +1,5 @@
-import type {RunEvent, Sample} from '../shared/live';
-import type {EncounterInfo, GroupStat, Insights, ItemStat, Named, RunDetail, RunFilter, RunSummary} from '../shared/types';
+import type {Opponent, RunEvent, Sample} from '../shared/live';
+import type {EncounterInfo, GroupStat, Insights, ItemStat, Named, OpponentText, RunDetail, RunFilter, RunSummary} from '../shared/types';
 import type {Catalog} from './catalog';
 import type {Database, GroupStatRow, StoredRun} from './db';
 
@@ -16,6 +16,15 @@ export const namedPacks = (keys: string[]): Named[] => keys.map((key) => ({key, 
 export const offeredSkills = (catalog: Catalog, sample: null | Sample): EncounterInfo[] => (sample?.encounter.characters ?? [])
     .flatMap((character) => characterSkills(character.key))
     .map(catalog.encounter);
+
+// The game's words for the perks and skills these opponents had, each once.
+export const opponentText = (catalog: Catalog, opponents: (null | Opponent | undefined)[]): OpponentText => {
+    const known = opponents.filter((opponent) => opponent !== null && opponent !== undefined);
+    return {
+        perks : [...new Set(known.flatMap((opponent) => opponent.perk ?? []))].map(catalog.perk),
+        skills: [...new Set(known.flatMap((opponent) => opponent.encounters.map((encounter) => encounter.key)))].map(catalog.encounter),
+    };
+};
 
 export const toSummary = (catalog: Catalog, {items, run}: StoredRun): RunSummary => ({
     avgEnemyRating: run.avg_enemy_rating,
@@ -77,17 +86,19 @@ export const runDetail = (db: Database, catalog: Catalog, runId: number): null |
     if (!stored) {
         return null;
     }
+    const fights = db.runFights(runId);
     return {
         // Items take their current name from the game's files; anything else keeps the name
         // it was recorded with, such as the level reached.
         events: markPicked(db.runEvents(runId).map((event) => describeOptions(catalog, event)), parseList(stored.run.encounters))
             .map((event) => ({...event, name: event.item ? catalog.item(event.item) : event.name})),
-        fights: db.runFights(runId).map((fight) => ({
+        fights: fights.map((fight) => ({
             ...fight,
             items: fight.items.map((item) => ({...item, name: catalog.item(item.item)})),
         })),
-        gold: db.runGold(runId),
-        run : toSummary(catalog, stored),
+        gold     : db.runGold(runId),
+        opponents: opponentText(catalog, fights.map((fight) => fight.opponent)),
+        run      : toSummary(catalog, stored),
     };
 };
 

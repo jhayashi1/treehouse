@@ -160,3 +160,22 @@ export const EncounterName = ({skill}: EncounterNameProps): JSX.Element => (
         </span>
     </EncounterTooltip>
 );
+
+// A skill's picture alone, for a row of them, with what it does on hover or focus. Its name
+// is written out while the game has no picture of it.
+export const EncounterMark = ({skill}: EncounterNameProps): JSX.Element => {
+    const {data: icons} = useIcons();
+    const icon = `encounter:${skill.key}`;
+    return (
+        <EncounterTooltip story={storyOfSkill(skill, true)}>
+            <span
+                aria-label={skill.name}
+                className={cn('inline-flex rounded-sm', FOCUS)}
+                role='img'
+                tabIndex={0}
+            >
+                {icons && icon in icons ? <EncounterArt icon={icon} /> : skill.name}
+            </span>
+        </EncounterTooltip>
+    );
+};

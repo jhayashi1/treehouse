@@ -12,6 +12,7 @@ import {Inventory} from '@/components/inventory';
 import {ItemHint} from '@/components/item-details';
 import {GainChips} from '@/components/item-gains';
 import {ItemIcon} from '@/components/item-icon';
+import {OpponentFigures} from '@/components/opponent-figures';
 import {PlayerName} from '@/components/player-name';
 import {ResultBadge} from '@/components/result-badge';
 import {Section} from '@/components/section';
@@ -25,7 +26,7 @@ import {dayRows, fightDamage, fightDps} from '@/lib/run-detail';
 import {cn} from '@/lib/utils';
 
 import type {DotDamage, FightItem, FightRecord, RunEvent} from '../../../shared/live';
-import type {BuildItem} from '../../../shared/types';
+import type {BuildItem, OpponentText} from '../../../shared/types';
 
 interface ColumnProps {
     children: ReactNode;
@@ -36,18 +37,23 @@ interface ColumnProps {
 interface DayProps {
     // Every recorded fight of the run and its final build, for the stats of an item that is only named.
     allFights: FightRecord[];
-    build   : BuildItem[];
-    fights  : FightRecord[];
-    onToggle: () => void;
-    open    : boolean;
-    row     : DayRow;
+    build    : BuildItem[];
+    fights   : FightRecord[];
+    onToggle : () => void;
+    open     : boolean;
+    opponents: OpponentText;
+    row      : DayRow;
 }
 
 interface FightProps {
-    fight: FightRecord;
+    fight    : FightRecord;
+    opponents: OpponentText;
 }
 
 interface HealthBarProps {
+    // What stands under the bar. Null keeps the room for it, so that this bar stays level
+    // with one that has something there.
+    below? : ReactNode;
     // The damage this side dealt each second over the whole fight, when that is on record.
     dps    : null | number;
     hp     : number;
@@ -80,7 +86,8 @@ interface TimelineProps {
     // The first day of endless play among the days shown, or null when there is none.
     endlessFrom: null | number;
     events     : RunEvent[];
-    fights: FightRecord[];
+    fights     : FightRecord[];
+    opponents  : OpponentText;
 }
 
 const PLAYER = 1;
@@ -95,7 +102,7 @@ const Column = ({children, end, title}: ColumnProps): JSX.Element => (
     </div>
 );
 
-const HealthBar = ({dps, hp, maxHp, name, theirs = false}: HealthBarProps): JSX.Element => {
+const HealthBar = ({below, dps, hp, maxHp, name, theirs = false}: HealthBarProps): JSX.Element => {
     const remaining = Math.max(0, hp);
     const fill = Math.min(Math.max(percent(remaining, maxHp), 0), 100);
     return (
@@ -133,6 +140,7 @@ const HealthBar = ({dps, hp, maxHp, name, theirs = false}: HealthBarProps): JSX.
                     }}
                 />
             </div>
+            {below !== undefined && <div className={cn('mt-1.5 flex min-h-5 text-xs text-muted-foreground', theirs && 'justify-end')}>{below}</div>}
         </div>
     );
 };
@@ -280,7 +288,7 @@ const Side = ({color, dots, fatigue, items, marked, onMark, owner}: SideProps): 
     );
 };
 
-const Fight = ({fight}: FightProps): JSX.Element => {
+const Fight = ({fight, opponents}: FightProps): JSX.Element => {
     const [marked, setMarked] = useState<null | number>(null);
     const inTower = fight.items.filter((item) => item.slot > 0);
     const mine = inTower.filter((item) => item.team === PLAYER);
@@ -292,6 +300,7 @@ const Fight = ({fight}: FightProps): JSX.Element => {
             <div className='mb-4 flex items-center gap-4'>
                 {hasBars && (
                     <HealthBar
+                        below={fight.opponent ? null : undefined}
                         dps={dps?.dealt ?? null}
                         hp={fight.playerHpEnd ?? 0}
                         maxHp={fight.playerMaxHp ?? 1}
@@ -330,6 +339,13 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                 )}
                 {hasBars && (
                     <HealthBar
+                        below={fight.opponent && (
+                            <OpponentFigures
+                                className='justify-end'
+                                opponent={fight.opponent}
+                                text={opponents}
+                            />
+                        )}
                         dps={dps?.taken ?? null}
                         hp={fight.enemyHpEnd ?? 0}
                         maxHp={fight.enemyMaxHp ?? 1}
@@ -441,7 +457,7 @@ const Decisions = ({allFights, build, row}: Pick<DayProps, 'allFights' | 'build'
     );
 };
 
-const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Element => {
+const Day = ({allFights, build, fights, onToggle, open, opponents, row}: DayProps): JSX.Element => {
     const panel = `day-${String(row.day)}`;
     const dealt = fights.reduce((sum, fight) => sum + fightDamage(fight).dealt, 0);
     const taken = fights.reduce((sum, fight) => sum + fightDamage(fight).taken, 0);
@@ -517,6 +533,7 @@ const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Ele
                             <Fight
                                 fight={fight}
                                 key={fight.startedAt}
+                                opponents={opponents}
                             />
                         ))}
                     </div>
@@ -533,7 +550,7 @@ const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Ele
 
 // Each day once: how its fight went, and what was bought and spent. One day at a time opens
 // out, and which one is in the address so that a link can point at it.
-export const Timeline = ({build, endlessFrom, events, fights}: TimelineProps): JSX.Element => {
+export const Timeline = ({build, endlessFrom, events, fights, opponents}: TimelineProps): JSX.Element => {
     const {day: open} = useSearch({from: '/runs/$runId'});
     const navigate = useNavigate();
     const rows = dayRows(events, fights).toReversed();
@@ -566,6 +583,7 @@ export const Timeline = ({build, endlessFrom, events, fights}: TimelineProps): J
                                         });
                                     }}
                                     open={open === row.day}
+                                    opponents={opponents}
                                     row={row}
                                 />
                             </Fragment>
