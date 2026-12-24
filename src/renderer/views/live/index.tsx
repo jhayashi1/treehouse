@@ -84,11 +84,12 @@ const whatFaces = ({encounter, items, offers, phase, rewards}: Sample): Facing =
 };
 
 // The sizes of everything drawn to the game's measure hang on --t, which is one unit of the
-// tower. The page is a container in both directions, so that the day cards can be sized by
-// the height the window has.
+// tower. The page is a container in both directions, so that the towers and the day cards
+// can be sized by the room the window has. It is exactly as tall as the window and never scrolls: what
+// is on it gives up height instead, the day cards first.
 const Layout = ({children}: LayoutProps): JSX.Element => (
-    <div className='h-full overflow-y-auto stage-colors bg-background [container-type:size]'>
-        <div className='flex min-h-full flex-col [--t:0.58px] @min-[56rem]:[--t:0.74px] @min-[72rem]:[--t:1px]'>{children}</div>
+    <div className='h-full overflow-hidden stage-colors bg-background [container-type:size]'>
+        <div className='flex h-full flex-col stage-measure'>{children}</div>
     </div>
 );
 
@@ -300,8 +301,8 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                     />
                 </div>
             )}
-            <div className='grid grid-cols-2 items-start gap-4'>
-                <div className='flex min-w-0 items-start gap-2 @min-[72rem]:gap-3'>
+            <div className='grid min-h-0 flex-[1_1_auto] grid-cols-2 grid-rows-[minmax(0,1fr)] gap-4'>
+                <div className='flex h-full min-w-0 items-start gap-2 @min-[72rem]:gap-3'>
                     <Tower
                         items={mine}
                         label='Your tower'
@@ -322,7 +323,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                             runId !== null && <LastFight runId={runId} />
                         )}
                 </div>
-                <div className='flex min-w-0 items-start gap-2 @min-[72rem]:gap-3'>
+                <div className='flex h-full min-w-0 items-start gap-2 @min-[72rem]:gap-3'>
                     {fighting && (
                         <>
                             <DamagePanel

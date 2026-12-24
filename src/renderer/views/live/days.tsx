@@ -260,7 +260,7 @@ const DayCard = ({fights, lost, measure, row, rows, runId, today}: DayCardProps)
     return (
         <li
             className={cn(
-                'relative flex h-(--day-card) shrink-0 flex-col gap-1 rounded-md p-2 transition-colors focus-within:ring-2 focus-within:ring-ring',
+                'relative flex h-[calc(100cqh-0.75rem)] shrink-0 flex-col gap-1 rounded-md p-2 transition-colors focus-within:ring-2 focus-within:ring-ring',
                 today ? 'min-w-88 flex-1 bg-accent hover:bg-accent/80' : 'w-40 bg-secondary hover:bg-accent/70'
             )}
         >
@@ -324,22 +324,25 @@ export const Days = ({day, live, runId}: DaysProps): JSX.Element => {
     const today = rows.find((row) => row.day === day) ?? {bought: [], day: day ?? 1, freeRerolls: 0, gained: 0, other: [], rerolls: 0, results: [], spent: 0};
     // Laid out from the right with today first, so the strip starts out showing the latest
     // days and is scrolled back to reach the first ones. Its height leaves room for the
-    // scrollbar a long run brings, so that nothing moves when it appears.
+    // scrollbar a long run brings, so that nothing moves when it appears. The cards take
+    // their height from the box around them, which gives some up when the stage needs it.
     return (
-        <ol className='flex h-[calc(var(--day-card)+0.75rem)] flex-row-reverse gap-1.5 overflow-x-auto day-card-size'>
-            {[today, ...rows.filter((row) => row !== today).toReversed()].map((row) => (
-                <DayCard
-                    fights={fights.filter((fight) => fight.day === row.day)}
-                    key={row.day}
-                    lost={lost.get(row.day) ?? 0}
-                    measure={row === today ? measure : undefined}
-                    row={row}
-                    rows={Math.max(1, Math.floor((room + GAP) / (FRAME + GAP)))}
-                    runId={runId}
-                    today={row === today}
-                />
-            ))}
-        </ol>
+        <div className='h-[calc(var(--day-card)+0.75rem)] min-h-35 shrink day-card-size [container-type:size]'>
+            <ol className='flex h-full flex-row-reverse gap-1.5 overflow-x-auto'>
+                {[today, ...rows.filter((row) => row !== today).toReversed()].map((row) => (
+                    <DayCard
+                        fights={fights.filter((fight) => fight.day === row.day)}
+                        key={row.day}
+                        lost={lost.get(row.day) ?? 0}
+                        measure={row === today ? measure : undefined}
+                        row={row}
+                        rows={Math.max(1, Math.floor((room + GAP) / (FRAME + GAP)))}
+                        runId={runId}
+                        today={row === today}
+                    />
+                ))}
+            </ol>
+        </div>
     );
 };
 
@@ -347,9 +350,9 @@ export const Days = ({day, live, runId}: DaysProps): JSX.Element => {
 export const Strip = ({children, enabled, packs, runId}: StripProps): JSX.Element => (
     <section
         aria-label='This run so far'
-        className='shrink-0 px-4 py-2 @min-[72rem]:px-6'
+        className='flex min-h-49 flex-[0_1000_auto] flex-col px-4 py-2 @min-[72rem]:px-6'
     >
-        <div className='mb-2 flex min-h-8 items-center gap-4'>
+        <div className='mb-2 flex min-h-8 shrink-0 items-center gap-4'>
             <h2 className='shrink-0 text-base font-semibold'>This run so far</h2>
             <PackBadges packs={packs} />
             <div className='ml-auto flex shrink-0 items-center gap-3'>

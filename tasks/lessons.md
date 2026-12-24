@@ -48,3 +48,13 @@
 
 ## Game Icons First
 - Prefer Oaken Tower's own extracted sprites via `<StatIcon stat='...' />` (e.g., `lives`, `day`, `damage`, `maxhp`, `trophies`, `gold`, `reroll`, `lucky`, `cooldown`) over generic Lucide icons wherever a matching game sprite exists.
+
+## The Live page never scrolls
+- **What happened**: The day cards were sized as if a fight's panels were never taller than its towers. A long damage list made the page taller than the window and a scrollbar appeared.
+- **Rule**: The Live page is exactly as tall as its window. Size by flex, not by a formula that assumes how tall another part is: the day strip gives up height first, then the towers are drawn smaller, then a panel scrolls within itself.
+- **Rule**: When sharing leftover shrink between flex items, keep every `flex-shrink` at 1 or more. Factors that sum to less than 1 only hand out that fraction of the missing space, and the rest overflows.
+- **Rule**: Check a layout change at 640, 820 and 1040 high, with the longest damage list the sample data has.
+
+## Ranked rating
+- **What happened**: The rating change read about 100 too high. The game takes 100 rating as a ranked run starts, so the rating read during a run is not what the player came in with.
+- **Rule**: Check a derived figure against the game's own screen for the same run before trusting it, and compare one run's end with the next run's start in the stored records.

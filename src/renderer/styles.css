@@ -253,10 +253,24 @@
 }
 
 /*
- * How tall a day card on the Live page is: the window's height, less the top bar, what a
- * fight takes when its panels are no taller than its towers, and the heading and padding
- * of the strip the cards are in. It follows the window alone, so the cards keep their size
- * all run, and a window too short for it scrolls.
+ * One unit of the game's tower on the Live page. The towers are drawn larger where the page
+ * is both wide and tall enough for a fight to fit above the day cards at their shortest.
+ */
+@utility stage-measure {
+    --t: 0.58px;
+    @container (min-width: 56rem) and (min-height: 41rem) {
+        --t: 0.74px;
+    }
+    @container (min-width: 72rem) and (min-height: 47rem) {
+        --t: 1px;
+    }
+}
+
+/*
+ * How tall a day card on the Live page would like to be: the window's height, less the top
+ * bar, what a fight takes when its panels are no taller than its towers, and the heading
+ * and padding of the strip the cards are in. It follows the window alone, so the cards keep
+ * their size all run, except while the stage needs more room and they give some up.
  */
 @utility day-card-size {
     --day-card: clamp(10.5rem, calc(100cqh - var(--t) * 381 - 14.75rem), 19rem);

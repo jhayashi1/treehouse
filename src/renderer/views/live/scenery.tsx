@@ -19,14 +19,16 @@ interface StageProps {
 
 // The game's own scenery behind whatever is happening, dimmed so that the panels in front
 // stay easy to read. Without the game's pictures the plain page shows instead. What it
-// holds starts at the top: the height a short scene leaves over goes to the day cards.
+// holds starts at the top: the height a short scene leaves over goes to the day cards. It
+// gives up height only once the day cards are as short as they go, and then a panel too
+// tall for it is scrolled within itself.
 export const Stage = ({children, label, scene}: StageProps): JSX.Element => {
     const {data: icons} = useIcons();
     const key = `stage:${scene}`;
     return (
         <section
             aria-label={label}
-            className='relative isolate flex flex-[1_0_auto] flex-col gap-3 border-b-3 border-well px-4 py-3 @min-[72rem]:px-6'
+            className='relative isolate flex min-h-0 flex-[1_1_auto] flex-col gap-3 overflow-hidden border-b-3 border-well px-4 py-3 @min-[72rem]:px-6'
         >
             {icons && key in icons && (
                 <div
@@ -40,7 +42,7 @@ export const Stage = ({children, label, scene}: StageProps): JSX.Element => {
 };
 
 export const Panel = ({children, end, title}: PanelProps): JSX.Element => (
-    <section className='min-w-0 flex-1 rounded-md bg-card/95 p-2.5 @min-[56rem]:p-3'>
+    <section className='max-h-full min-w-0 flex-1 overflow-y-auto rounded-md bg-card/95 p-2.5 [scrollbar-width:none] @min-[56rem]:p-3'>
         <div className='flex min-h-8 items-center justify-between gap-3'>
             <h2 className='truncate text-base font-semibold'>{title}</h2>
             {end}
