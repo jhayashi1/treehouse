@@ -125,7 +125,8 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     );
     return (
         <TableRow className='relative h-13 border-0 hover:bg-foreground/4'>
-            <TableCell className='pt-0.5 pr-1 pb-2.5 pl-0'>
+            {/* The name takes what the figures leave over, and is cut short before a figure is. */}
+            <TableCell className='w-full max-w-0 pt-0.5 pr-0 pb-2.5 pl-0'>
                 <span className='flex items-center gap-2.5'>
                     <span
                         className='relative flex size-8 shrink-0 items-center justify-center rounded-sm socket'
@@ -165,10 +166,10 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
                     </span>
                 </span>
             </TableCell>
-            <TableCell className='hidden pt-0.5 pr-0 pb-2.5 pl-0 text-right align-top leading-5 text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
+            <TableCell className='hidden pt-0.5 pr-0 pb-2.5 pl-3 text-right align-top leading-5 text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
                 {formatFull(item.counters.triggersLog ?? 0)}
             </TableCell>
-            <TableCell className={cn('pt-0.5 pr-0 pb-2.5 pl-0 text-right align-top text-base leading-5 tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
+            <TableCell className={cn('pt-0.5 pr-0 pb-2.5 pl-3 text-right align-top text-base leading-5 tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
                 {formatFull(damage)}
                 {segments.length > 0
                     ? (
@@ -251,8 +252,12 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
             )}
             title={title}
         >
-            <Table className='table-fixed'>
-                <TableHeader className='[&_button]:mx-0 [&_button]:min-h-6 [&_tr:first-child_button]:px-1 [&_button]:text-xs [&_tr]:border-0'>
+            {/* The columns are as wide as their figures, which have no upper limit late in a run. */}
+            <Table>
+                <TableHeader
+                    className='[&_button]:mx-0 [&_button]:min-h-6 [&_tr:first-child_button]:px-1 [&_button]:text-xs [&_tr]:border-0'
+                    hidden={items.length === 0}
+                >
                     <TableRow className='hover:bg-transparent'>
                         <SortHeader
                             className='h-7 p-0 pl-9.5'
@@ -264,7 +269,7 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                         </SortHeader>
                         <SortHeader
                             align='right'
-                            className='hidden h-7 w-18 p-0 @min-[60rem]:table-cell'
+                            className='hidden h-7 min-w-12 p-0 @min-[60rem]:table-cell @min-[72rem]:min-w-18'
                             column='triggersLog'
                             onSort={onSort}
                             sort={sort}
@@ -276,7 +281,7 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                         </SortHeader>
                         <SortHeader
                             align='right'
-                            className='h-7 w-19 p-0 @min-[60rem]:w-20'
+                            className='h-7 min-w-19 p-0 @min-[60rem]:min-w-20'
                             column='damageLog'
                             onSort={onSort}
                             sort={sort}
@@ -291,13 +296,13 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                         <TableHead
                             aria-sort={ariaSort(sort, others.some((counter) => counter.name === sort.key))}
                             className='h-7 p-0 pl-10.5 normal-case'
-                            colSpan={2}
+                            colSpan={3}
                         >
-                            <span className='flex w-max items-center'>
-                                <span className='sr-only text-xs font-normal @min-[56rem]:not-sr-only @min-[56rem]:mr-1'>Effects</span>
+                            <span className='flex flex-wrap items-center'>
+                                <span className={cn('sr-only text-xs font-normal', others.length > 0 && '@min-[72rem]:not-sr-only @min-[72rem]:mr-1')}>Effects</span>
                                 {others.map((counter) => (
                                     <SortButton
-                                        className='gap-0.5 px-0.5 @min-[56rem]:px-1'
+                                        className='gap-0.5 px-0.5 @min-[72rem]:px-1'
                                         column={counter.name}
                                         key={counter.name}
                                         onSort={onSort}
@@ -316,7 +321,6 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                                 ))}
                             </span>
                         </TableHead>
-                        <TableHead className='hidden h-7 p-0 @min-[60rem]:table-cell' />
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -334,7 +338,7 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                             className='h-9 border-0 hover:bg-transparent'
                             key={row.key}
                         >
-                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>
+                            <TableCell className='w-full max-w-0 py-0 pr-0 pl-10.5 text-sm leading-4 font-semibold'>
                                 <span className='inline-flex items-center gap-1.5'>
                                     <StatIcon
                                         bare
@@ -345,12 +349,12 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                                 </span>
                             </TableCell>
                             <TableCell className='hidden @min-[60rem]:table-cell' />
-                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(effectiveDots[row.key])}</TableCell>
+                            <TableCell className='py-0 pr-0 pl-3 text-right text-base font-semibold tabular-nums'>{formatFull(effectiveDots[row.key])}</TableCell>
                         </TableRow>
                     ))}
                     {fatigue > 0 && (
                         <TableRow className='h-9 border-0 hover:bg-transparent'>
-                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>
+                            <TableCell className='w-full max-w-0 py-0 pr-0 pl-10.5 text-sm leading-4 font-semibold'>
                                 <span className='inline-flex items-center gap-1.5'>
                                     <StatIcon
                                         bare
@@ -361,14 +365,14 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                                 </span>
                             </TableCell>
                             <TableCell className='hidden @min-[60rem]:table-cell' />
-                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(fatigue)}</TableCell>
+                            <TableCell className='py-0 pr-0 pl-3 text-right text-base font-semibold tabular-nums'>{formatFull(fatigue)}</TableCell>
                         </TableRow>
                     )}
                     {uncredited > 0 && (
                         <TableRow className='h-9 border-0 hover:bg-transparent'>
-                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>Other damage</TableCell>
+                            <TableCell className='w-full max-w-0 py-0 pr-0 pl-10.5 text-sm leading-4 font-semibold'>Other damage</TableCell>
                             <TableCell className='hidden @min-[60rem]:table-cell' />
-                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(uncredited)}</TableCell>
+                            <TableCell className='py-0 pr-0 pl-3 text-right text-base font-semibold tabular-nums'>{formatFull(uncredited)}</TableCell>
                         </TableRow>
                     )}
                 </TableBody>

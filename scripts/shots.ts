@@ -14,7 +14,7 @@ import {extname, join, normalize} from 'node:path';
 import {chromium} from 'playwright-core';
 
 import type {Handlers} from '../src/main/ipc';
-import type {EncounterCharacter, EncounterSkill, LiveItem, Sample, ShopOffer, SpecialSlot} from '../src/shared/live';
+import type {EncounterCharacter, EncounterSkill, LiveItem, RunEvent, Sample, ShopOffer, SpecialSlot} from '../src/shared/live';
 import type {Api, LiveState} from '../src/shared/types';
 
 import {loadCatalog} from '../src/main/catalog';
@@ -334,6 +334,61 @@ const lateFight: LiveState = {
     },
 };
 
+// The figures of a run that got out of hand, as each day's card has to hold them.
+const event = (day: number, index: number, changes: Partial<RunEvent>): RunEvent => ({
+    day,
+    gold   : 0,
+    item   : null,
+    name   : null,
+    options: [],
+    stars  : 0,
+    t      : start + day * 200_000 + index,
+    type   : 'gold',
+    ...changes,
+});
+const longRun = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13].flatMap((day) => [
+    event(day, 0, {gold: day * 131, type: 'income'}),
+    event(day, 1, {health: day * 760, type: 'health'}),
+    event(day, 2, {name: `level ${String(day)}`, type: 'level'}),
+    ...Array.from({length: day * day}, (_, index) => event(day, 3 + index, {gold: -day, type: 'reroll'})),
+    ...['petalStaff', 'nobleSpear', 'huntersTome', 'wildfire', 'bloodPact', 'crystalFlare'].map((key, index) => event(day, 1000 + index, {gold: -45, item: key, name: NAMES[key], type: 'buy'})),
+]);
+
+// The Oak, met once the run is won: it has no health to lose and logs for items, and the
+// damage dealt to it runs to nine figures.
+const oakFight: LiveState = {
+    ...midFight,
+    events: [...live.events, ...longRun],
+    sample: {
+        ...lastSample,
+        day    : 13,
+        enemy  : {dots: {bleed: 0, burn: 29_020_230, poison: 14_845_845, shock: 1400}, hp: 0, maxHp: 0},
+        fatigue: 50_331_640,
+        gold   : 5,
+        income : 173,
+        items  : [
+            {...starStaff, counters: {bleedDamageLog: 142_600_000, bleedLog: 754_900, burnLog: 762_600, critsLog: 665, damageLog: 20_455_230, healLog: 87_800_000, maxhpLog: 33_700_000, poisonLog: 782_200, shockLog: 751_100, triggersLog: 665}},
+            {...shield, counters: {bleedDamageLog: 142_726_980, bleedLog: 1414, burnLog: 1414, damageLog: 3535, shieldLog: 2121, triggersLog: 12_707}, stats: {cooldown: 2.8, shield: 5079}},
+            {...blade, counters: {triggersLog: 84}},
+            item(140, 'runicShield', 4, {counters: {triggersLog: 10}, stars: 2}),
+            item(141, 'crescentshot', 5, {counters: {triggersLog: 18}}),
+            item(142, 'crystalFlare', 6, {counters: {bleedLog: 96, triggersLog: 24}, stars: 3}),
+            tome,
+            ...[7, 8, 9, 10, 11, 12].map((slot) => ({...item(920 + slot, 'log', slot, {team: 2}), name: 'Log', rarity: null})),
+        ],
+        level      : 10,
+        lives      : 1,
+        maxHp      : 33_720_245,
+        phase      : 'combat',
+        player     : {hp: 12_408_116, maxHp: 33_720_245},
+        slots      : [],
+        totalDamage: 357_584_923,
+        trophies   : 10,
+        xp         : 60,
+        xpMax      : 92,
+    },
+};
+
 // The shop with two spare copies in the pouch and a third on the shelf, short of gold for one offer.
 const withCopies: LiveState = {
     ...live,
@@ -372,6 +427,7 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {live: withCopies, name: '01-live-shop-star', route: '/live'},
     {live: before(midFight, 2000), name: '02-live-fight', route: '/live', steps: replay([midFight])},
     {live: lateFight, name: '02-live-fight-late', route: '/live'},
+    {live: oakFight, name: '02-live-fight-oak', route: '/live'},
     {live: midFight, name: '02-live-fight-by-shield', route: '/live', steps: press('Shield')},
     {live: withCopies, name: '02-live-preparing', route: '/live', steps: replay([covered])},
     {live: ended, name: '03-live-end', route: '/live'},

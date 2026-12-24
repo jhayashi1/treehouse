@@ -185,3 +185,12 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: Dropping a shop item onto an occupied slot sells the item there and buys the new one in one move. The item sold goes and the gold for both moves at once, but the offer can leave the shelf and the new item arrive a reading later. Read apart, the two halves were stored as an item lost, gold spent and an item gained.
 - **Decision**: An item that leaves in the shop as gold falls, with no offer gone and nothing arrived, is held for up to a second (`SWAP_SETTLE_MS`) instead of being recorded. It counts as lost in the reading an offer leaves and its item arrives, where the rule for a swap already makes of the two a purchase at the listed price and a sale for the rest. If nothing is bought in that time, or the shop closes, the item is recorded as lost and the gold as spent, as before.
 - **Consequence**: Those two events can be a second late. A purchase that completes a set as two copies leave is not covered: that is two items lost at once. Events already stored this way are not repaired.
+
+## 39. Figures set the width of what holds them on the Live page
+- **Context**: The damage column was a fixed 80 pixels and a past day's card a fixed 160. In a combat with the Oak on day 13 the damage reached nine figures: the last digits were cut off, the column ran into the triggers beside it and the panel grew a horizontal scrollbar. A day's level, max health and rerolls ran on into the next day's card.
+- **Decision**: The damage table lays itself out by its figures, and an item's name takes what is left and is cut short first. A past day's card is at least 160 pixels and widens for its counts. The level in it is the symbol and the number, as in the top bar.
+- **Consequence**: `scripts/shots.ts` has a combat of this size (`02-live-fight-oak`); its overflow report should list only the day strip.
+
+## 40. The Oak is shown without what it does not have
+- **Context**: The Oak's health bar reads 0 of 0, it has no name in the reading, and its tower is six logs. The page showed "0 of 0", "0 avg" and six rows of zeros under "Opponent".
+- **Decision**: `isOak` in `stage.ts` (an opponent's bar with a `maxHp` of 0) names it the Oak, leaves out the figures of its health and pace, and lists a log only once one of its counters is above zero. Its tower is drawn as it is.

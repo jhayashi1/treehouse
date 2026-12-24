@@ -5,7 +5,7 @@ import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
 import {statsBefore} from './gains';
-import {damageDealt, damagePace, fightDots, fightFatigue, isOutOfSight, recentReadings} from './stage';
+import {damageDealt, damagePace, fightDots, fightFatigue, isOak, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
@@ -68,9 +68,9 @@ const applyBaseline = (sample: Sample, base: OakBaseline): Sample => ({
 const publish = (next: LiveState): void => {
     const raw = next.sample;
     const seen = state?.runId === next.runId ? state.sample : null;
-    const isOak = raw !== null && raw.enemy !== null && raw.enemy.maxHp === 0;
+    const againstOak = raw !== null && isOak(raw);
     const startingCombat = raw !== null && raw.phase === 'combat' && seen?.phase !== 'combat';
-    if (!isOak || !raw.inRun) {
+    if (!againstOak || !raw.inRun) {
         oakBaseline = null;
     } else if (startingCombat && seen?.day === raw.day) {
         // Fighting the Oak multiple times on the end screen can carry over totalDamage and
@@ -96,7 +96,7 @@ const publish = (next: LiveState): void => {
         const fighting = sample.phase === 'combat' || sample.items.some((item) => item.team !== 1);
         // What an item gains as combat starts is counted from the stats it had before. Only
         // a rematch with the Oak, which has no shop before it, starts from its first reading.
-        before = statsBefore(startingCombat && isOak ? new Map() : before, sample.items, fighting);
+        before = statsBefore(startingCombat && againstOak ? new Map() : before, sample.items, fighting);
     }
     // The average holds once the fight is over, for as long as the fight stays on screen.
     if (sample?.phase === 'combat') {
