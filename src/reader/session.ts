@@ -3,10 +3,10 @@ import type {RunMode} from '../shared/types';
 import type {Calibration} from './calibrate';
 import type {Region} from './win32';
 
+import {fatigueDealt} from '../shared/fatigue';
 import {ITEM_COUNTERS, ITEM_STATS} from '../shared/live';
 import {calibrate, resolveRuntimeNames} from './calibrate';
 import {descendantsOf, packKey} from './datawin';
-import {fatigueDealt} from './fatigue';
 import {KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
 import {heapRegions, pointerBytes, scan} from './scan';
 import {currentStats} from './stats';
@@ -432,7 +432,7 @@ export const attach = (): null | Session => {
             endScreen,
             enemy           : inRun ? hpBar(named('obj_enemyHp')) : null,
             enemyName       : inRun ? opponentName(instances) : null,
-            fatigue         : phase === 'combat' ? fatigueOf(named('obj_suddenDeath')) : 0,
+            fatigue         : inRun ? fatigueOf(named('obj_suddenDeath')) : 0,
             gold            : masked('gold'),
             income          : masked('income'),
             inRun,

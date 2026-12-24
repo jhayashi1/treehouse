@@ -183,4 +183,20 @@ describe('fightFatigue', () => {
         expect(fightFatigue(peak, combat, afterFight)).toBe(2529);
         expect(fightFatigue(peak, afterFight, nextShop)).toBe(0);
     });
+
+    it('adds the hit that ended the fight, which shows only in the health both sides lost', () => {
+        const towers = [item(1, 'spear'), {...item(9, 'dagger'), team: 2}];
+        const combat = reading(5, 28, 16, {fatigue: 120, items: towers, totalDamage: 364, totalDamageEnemy: 510});
+        const afterFight = reading(6, -4, -16, {items: towers, phase: 'between', totalDamage: 364, totalDamageEnemy: 510});
+
+        expect(fightFatigue(120, combat, afterFight)).toBe(152);
+        expect(fightFatigue(152, afterFight, {...afterFight, t: 7})).toBe(152);
+    });
+
+    it('takes the game\'s own count when it is still there after the fight', () => {
+        const towers = [item(1, 'spear'), {...item(9, 'dagger'), team: 2}];
+        const combat = reading(5, 237, 169, {fatigue: 1016, items: towers});
+
+        expect(fightFatigue(1016, combat, {...combat, fatigue: 1272, phase: 'between'})).toBe(1272);
+    });
 });

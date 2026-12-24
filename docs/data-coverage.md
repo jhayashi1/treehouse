@@ -19,7 +19,7 @@ Defects at `891548d`, with evidence. None needs new game knowledge to fix.
 
 | # | What happens | Evidence | Past data |
 | --- | --- | --- | --- |
-| 1 | Fatigue is short by its last hit or two. `session.ts` reads it only while `phase === 'combat'`, and the game destroys `obj_suddenDeath` as the combat ends. | Fatigue can be worked out from health lost where one side healed and shielded nothing. Of 48 combats with fatigue that settles 37: 8 are exact, 26 are one hit short, 3 are two short. | Repairable for those 37. For the rest the stored figure is a floor. |
+| 1 | **Fixed** in `fix(recorder): count fatigue's last hits` (decision 32). Fatigue was short by its last hit or two. `session.ts` read it only while `phase === 'combat'`, and the game destroys `obj_suddenDeath` as the combat ends. | Fatigue can be worked out from health lost where one side healed and shielded nothing. Of 48 combats with fatigue that settles 37: 8 are exact, 26 are one hit short, 3 are two short. | Not repaired: repairable for those 37. For the rest the stored figure is a floor. |
 | 2 | Status damage (`fights.dots`) misses the last ticks. `stepFight` merges item counters and totals from the readings after combat, but not `dots`. | In 7 of 14 combats with bleed, the stored bleed is below the items' own `bleedDamageLog` (33,369 against 38,047 in all). | Bleed and shock repairable from `fight_items.counters`. Player-dealt poison and burn roughly, from the total. Poison taken: no. |
 | 3 | A combat in which both sides fall can be stored as a loss when it was a win. The game can take over 5 s to move trophies (6.2 and 8.5 s seen), `RESULT_WAIT_MS` is 5 s, and `resultByHp` checks the player's health first. | Run 15 day 1 and run 29 day 3: both sides at or below 0, stored `loss`, no life lost, and each run has one more trophy than recorded wins. The other 8 double falls are stored as wins. | Repairable: a loss after which no life was lost and a trophy came. |
 | 4 | A run left early is merged with the next one. `startRun` rejoins any unfinished run of the same mode within 12 hours whose day and trophies are not ahead, and does not compare packs. | Reproduced with an in-memory database: leave a run on day 1, start another, and the second is written into the first's row with the first's packs and starting rating. Not seen in the real data yet. | Merged rows cannot be split reliably. |
@@ -105,7 +105,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Item counters | Stored | All 16 `*Log` variables the game has are read. |
 | Damage and status totals | Lossy | Defects 2 and 8. |
 | Blocked and healed by each side | Not read | `totalDefense`, `totalDefenseEnemy`. Items' `shieldLog` and `healLog` cover most of it. |
-| Fatigue | Lossy | Defect 1. |
+| Fatigue | Stored | The game's count, plus the hits after the last reading in combat where the health both sides lost shows them (`fatigueAtEnd`); otherwise a floor. Combats stored before that fix are a hit or two short (defect 1). |
 | Health at the end | Stored | `player_hp_end`, `enemy_hp_end`. `obj_ctrlFight.rememberHpPlayer` and `.rememberHpEnemy` are the exact figures. |
 | Max health changes in combat | Lossy | Last value per side; items' `maxhpLog`. |
 | Length | Lossy | Defect 7. The first reading of a combat already has 1 to 1.8 s on the game's clock. |

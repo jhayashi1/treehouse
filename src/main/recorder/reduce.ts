@@ -1,6 +1,7 @@
 import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
 import type {RunMode} from '../../shared/types';
 
+import {fatigueAtEnd} from '../../shared/fatigue';
 import {ITEM_STATS} from '../../shared/live';
 import {WIN_TROPHIES} from '../../shared/types';
 
@@ -379,6 +380,9 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
         ...previous,
         endedAt,
         enemy           : justEnded ? lastBlow(previous.enemy, sample.enemy) : previous.enemy,
+        // The game's own count goes with the combat, at most a reading later. The hits that
+        // landed after the last reading in combat are told from the health both sides lost.
+        fatigue         : Math.max(previous.fatigue, sample.fatigue, justEnded ? fatigueAtEnd(previous.fatigue, run.last, sample) : 0),
         items           : mergeCounters(previous.items, sample.items, false),
         player          : justEnded ? lastBlow(previous.player, sample.player) : previous.player,
         totalDamage     : Math.max(previous.totalDamage, sample.totalDamage),

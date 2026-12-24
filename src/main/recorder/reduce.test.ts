@@ -574,6 +574,30 @@ describe('fights', () => {
         expect(fight.items.find((entry) => entry.item === 'petalStaff')).toMatchObject({before: {cooldown: 4}, stats: {cooldown: 3.2}});
     });
 
+    it('adds the hit of fatigue that ended the fight, which no reading in combat shows', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4}, 8, 489),
+            {...fighting(20_000, {poisonLog: 33}, 64, 28), enemy: {hp: 16, maxHp: 658}, fatigue: 120},
+            // The game's count is gone with the combat. Both bars are down by the next hit, of 32.
+            {enemy: {hp: -16, maxHp: 658}, items: [staff], phase: 'between', player: {hp: -4, maxHp: 500}, t: 20_300, totalDamage: 330, totalDamageEnemy: 64},
+            {items: [staff], phase: 'between', t: 22_000, trophies: 2},
+        ]);
+
+        expect(fights(actions)[0].fatigue).toBe(152);
+    });
+
+    it('takes the game\'s own count of fatigue when it outlasts the fight by a reading', () => {
+        const actions = play([
+            {items: [staff]},
+            {...fighting(1000, {poisonLog: 4}, 8, 489), fatigue: 1016},
+            {fatigue: 1272, items: [staff], phase: 'between', t: 1300},
+            {items: [staff], phase: 'between', t: 3000, trophies: 2},
+        ]);
+
+        expect(fights(actions)[0].fatigue).toBe(1272);
+    });
+
     it('counts what an item gains as combat starts, and tells what it keeps from what is for the fight', () => {
         const blade = (damage: number, lasting: number, counters: Record<string, number> = {}): LiveItem => ({...staff, counters, lasting: {damage: lasting}, stats: {damage}});
         const actions = play([

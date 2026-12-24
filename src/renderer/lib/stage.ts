@@ -1,6 +1,7 @@
 import type {DotDamage, FightRecord, HpBar, LiveItem, RunEvent, Sample} from '../../shared/live';
 import type {GoldPoint} from '../../shared/types';
 
+import {fatigueAtEnd} from '../../shared/fatigue';
 import {percent, plural} from './format';
 
 // Works out what the Live page says beyond the figures the game gives it.
@@ -159,7 +160,8 @@ export const fightDots = (
 };
 
 // Holds the fight's peak fatigue while the opponent's tower is still on screen after
-// incombat flips off, so fatigue does not vanish and get dumped into "Other damage".
+// incombat flips off, so fatigue does not vanish and get dumped into "Other damage". The
+// hits that landed after the last reading in combat are added as the fight ends.
 export const fightFatigue = (held: number, previous: null | Sample, next: null | Sample): number => {
     if (!next?.inRun || (next.phase !== 'combat' && !next.items.some((item) => item.team !== 1))) {
         return 0;
@@ -167,7 +169,8 @@ export const fightFatigue = (held: number, previous: null | Sample, next: null |
     if (isNewFight(previous, next)) {
         return next.fatigue;
     }
-    return Math.max(held, next.fatigue);
+    const ended = previous?.phase === 'combat' && next.phase !== 'combat';
+    return Math.max(held, next.fatigue, ended ? fatigueAtEnd(held, previous, next) : 0);
 };
 
 // What is on record for the run, followed by what has happened since it was last read.
