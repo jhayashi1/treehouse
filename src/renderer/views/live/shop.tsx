@@ -1,23 +1,16 @@
 import type {JSX} from 'react';
 
-import {Link} from '@tanstack/react-router';
-
 import {ItemIcon} from '@/components/item-icon';
 import {Pill} from '@/components/pill';
 import {StatIcon} from '@/components/stat-icon';
-import {keepFilters} from '@/lib/filters';
 import {formatFull, plural, stars} from '@/lib/format';
-import {useItemStats, useRun} from '@/lib/queries';
-import {describeFight, plainCopies, starsFromNextCopy} from '@/lib/stage';
+import {useItemStats} from '@/lib/queries';
+import {plainCopies, starsFromNextCopy} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
 import type {LiveItem, Sample, ShopOffer} from '../../../shared/live';
 
 import {Panel} from './scenery';
-
-interface LastFightProps {
-    runId: number;
-}
 
 interface OfferProps {
     gold : null | number;
@@ -45,33 +38,6 @@ const Stars = ({count}: {count: number}): JSX.Element => (
         <span className='sr-only'>{plural(count, 'star')}</span>
     </span>
 );
-
-// How the last fight went, linking to that day of the run. Nothing is drawn before the
-// run's first fight.
-export const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
-    const {data: detail} = useRun(runId);
-    const fight = detail?.fights.at(-1);
-    if (!fight) {
-        return null;
-    }
-    return (
-        <Panel title='Last combat'>
-            <Link
-                className='flex items-center gap-2 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-                params={{runId: String(runId)}}
-                search={(address) => ({...keepFilters(address), day: fight.day})}
-                to='/runs/$runId'
-            >
-                <StatIcon
-                    bare
-                    label={`Day ${String(fight.day)}`}
-                    stat={fight.result === 'loss' ? 'lives' : 'trophies'}
-                />
-                {describeFight(fight)}
-            </Link>
-        </Panel>
-    );
-};
 
 const Price = ({gold, price}: PriceProps): JSX.Element => {
     const short = gold === null ? 0 : price - gold;

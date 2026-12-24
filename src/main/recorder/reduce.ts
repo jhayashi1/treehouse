@@ -1,4 +1,4 @@
-import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, Opponent, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
+import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightPace, FightRecord, FightResult, HpBar, LiveItem, Opponent, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
 import type {RunMode} from '../../shared/types';
 
 import {characterSkills} from '../../shared/encounters';
@@ -125,6 +125,7 @@ interface ActiveFight {
     livesBefore     : number;
     // The opponent as the game's record has them, once a reading in the fight carried it.
     opponent?       : Opponent;
+    pace            : FightPace[];
     player          : HpBar | null;
     playerDots      : DotDamage;
     startedAt       : number;
@@ -372,6 +373,38 @@ const resultByHp = (fight: ActiveFight): FightResult => {
 
 const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
 
+// Sample cumulative combat damage at most once per second of combat-clock time.
+const PACE_STEP_MS = 1000;
+
+const healthGone = (bar: HpBar | null): number => (bar ? Math.max(0, bar.maxHp - bar.hp) : 0);
+
+const appendPace = (
+    pace: FightPace[],
+    ms: number,
+    totalDamage: number,
+    totalDamageEnemy: number,
+    player: HpBar | null,
+    enemy: HpBar | null,
+    playerDots: DotDamage,
+    fatigue: number,
+    final: boolean
+): FightPace[] => {
+    if (ms < PACE_STEP_MS) {
+        return pace;
+    }
+    const last = pace.at(-1);
+    if (!final && last && ms - last.ms < PACE_STEP_MS) {
+        return pace;
+    }
+    const dealt = Math.max(last?.dealt ?? 0, totalDamage, healthGone(enemy) - fatigue);
+    const taken = Math.max(last?.taken ?? 0, totalDamageEnemy + playerDots.poison, healthGone(player) - fatigue);
+    const point: FightPace = {dealt, ms, taken};
+    if (last && last.ms === ms) {
+        return [...pace.slice(0, -1), point];
+    }
+    return [...pace, point];
+};
+
 const mergeDots = (held: DotDamage, next?: DotDamage): DotDamage => ({
     bleed : Math.max(held.bleed, next?.bleed ?? 0),
     burn  : Math.max(held.burn, next?.burn ?? 0),
@@ -390,6 +423,7 @@ const toRecord = (fight: ActiveFight, result: FightResult, endedAt: number): Fig
     fightMs         : fight.fightMs,
     items           : fight.items.map((item) => ({...item, before: statsBeforeCombat(item.before, item, fight.opponent)})),
     opponent        : fight.opponent,
+    ...fight.pace.length > 0 ? {pace: fight.pace} : {},
     playerDots      : fight.playerDots,
     playerHpEnd     : fight.player?.hp ?? null,
     playerMaxHp     : fight.player?.maxHp ?? null,
@@ -416,6 +450,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
             fightMs         : 0,
             items           : [],
             livesBefore     : run.last.lives,
+            pace            : [],
             player          : null,
             playerDots      : ZERO_DOTS,
             startedAt       : sample.t,
@@ -423,22 +458,30 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
             totalDamageEnemy: 0,
             trophiesBefore  : run.last.trophies,
         };
+        const enemy = sample.enemy ?? fight.enemy;
+        const player = sample.player ?? fight.player;
+        const playerDots = mergeDots(fight.playerDots, sample.player?.dots);
+        const fatigue = Math.max(fight.fatigue, sample.fatigue);
+        // The fight's own clock runs with the game's speed.
+        const fightMs = fight.fightMs + (previous ? (sample.t - run.last.t) * sample.speed : 0);
+        const totalDamage = Math.max(fight.totalDamage, sample.totalDamage);
+        const totalDamageEnemy = Math.max(fight.totalDamageEnemy, sample.totalDamageEnemy);
         return {
             fight: {
                 ...fight,
-                endedAt         : null,
-                enemy           : sample.enemy ?? fight.enemy,
-                enemyDots       : mergeDots(fight.enemyDots, sample.enemy?.dots),
-                enemyName       : sample.enemyName ?? fight.enemyName,
-                fatigue         : Math.max(fight.fatigue, sample.fatigue),
-                // The fight's own clock runs with the game's speed.
-                fightMs         : fight.fightMs + (previous ? (sample.t - run.last.t) * sample.speed : 0),
-                items           : mergeCounters(fight.items, sample.items, true, run.rested),
-                opponent        : sample.opponent ?? fight.opponent,
-                player          : sample.player ?? fight.player,
-                playerDots      : mergeDots(fight.playerDots, sample.player?.dots),
-                totalDamage     : Math.max(fight.totalDamage, sample.totalDamage),
-                totalDamageEnemy: Math.max(fight.totalDamageEnemy, sample.totalDamageEnemy),
+                endedAt  : null,
+                enemy,
+                enemyDots: mergeDots(fight.enemyDots, sample.enemy?.dots),
+                enemyName: sample.enemyName ?? fight.enemyName,
+                fatigue,
+                fightMs,
+                items    : mergeCounters(fight.items, sample.items, true, run.rested),
+                opponent : sample.opponent ?? fight.opponent,
+                pace     : appendPace(fight.pace, fightMs, totalDamage, totalDamageEnemy, player, enemy, playerDots, fatigue, false),
+                player,
+                playerDots,
+                totalDamage,
+                totalDamageEnemy,
             },
             judged: null,
             record: null,
@@ -453,19 +496,28 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
     // the fight's.
     const justEnded = previous.endedAt === null;
     const endedAt = previous.endedAt ?? sample.t;
+    const enemy = justEnded ? lastBlow(previous.enemy, sample.enemy) : previous.enemy;
+    const player = justEnded ? lastBlow(previous.player, sample.player) : previous.player;
+    const playerDots = mergeDots(previous.playerDots, sample.player?.dots);
+    // The game's own count goes with the combat, at most a reading later. The hits that
+    // landed after the last reading in combat are told from the health both sides lost.
+    const fatigue = Math.max(previous.fatigue, sample.fatigue, justEnded ? fatigueAtEnd(previous.fatigue, run.last, sample) : 0);
+    const totalDamage = Math.max(previous.totalDamage, sample.totalDamage);
+    const totalDamageEnemy = Math.max(previous.totalDamageEnemy, sample.totalDamageEnemy);
     const fight = {
         ...previous,
         endedAt,
-        enemy           : justEnded ? lastBlow(previous.enemy, sample.enemy) : previous.enemy,
-        enemyDots       : mergeDots(previous.enemyDots, sample.enemy?.dots),
-        // The game's own count goes with the combat, at most a reading later. The hits that
-        // landed after the last reading in combat are told from the health both sides lost.
-        fatigue         : Math.max(previous.fatigue, sample.fatigue, justEnded ? fatigueAtEnd(previous.fatigue, run.last, sample) : 0),
-        items           : mergeCounters(previous.items, sample.items, false),
-        player          : justEnded ? lastBlow(previous.player, sample.player) : previous.player,
-        playerDots      : mergeDots(previous.playerDots, sample.player?.dots),
-        totalDamage     : Math.max(previous.totalDamage, sample.totalDamage),
-        totalDamageEnemy: Math.max(previous.totalDamageEnemy, sample.totalDamageEnemy),
+        enemy,
+        enemyDots: mergeDots(previous.enemyDots, sample.enemy?.dots),
+        fatigue,
+        items    : mergeCounters(previous.items, sample.items, false),
+        pace     : justEnded
+            ? appendPace(previous.pace, previous.fightMs, totalDamage, totalDamageEnemy, player, enemy, playerDots, fatigue, true)
+            : previous.pace,
+        player,
+        playerDots,
+        totalDamage,
+        totalDamageEnemy,
     };
     const decided = resultByScore(fight, sample);
     const timedOut = sample.t - endedAt > RESULT_WAIT_MS || sample.day !== fight.day;

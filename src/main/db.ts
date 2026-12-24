@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 
-import type {DotDamage, EncounterChoice, FightItem, FightRecord, FightResult, RunEvent, RunEventType, Sample} from '../shared/live';
+import type {DotDamage, EncounterChoice, FightItem, FightPace, FightRecord, FightResult, RunEvent, RunEventType, Sample} from '../shared/live';
 import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch} from '../shared/types';
 import type {ReadingChunk} from './recorder/readings';
 import type {RunEnd, RunProgress, RunSnapshot, RunStart} from './recorder/reduce';
@@ -181,6 +181,8 @@ interface FightRow {
     // The opponent as the game's record had them, as JSON. Null for fights recorded before
     // it was read.
     opponent          : null | string;
+    // Cumulative damage checkpoints along the fight's own clock, as JSON. Null for older fights.
+    pace              : null | string;
     player_hp_end     : null | number;
     player_max_hp     : null | number;
     result            : FightResult;
@@ -428,6 +430,8 @@ const MIGRATIONS = [
     );
     CREATE INDEX run_marks_run ON run_marks(run_id);
     `,
+    // Cumulative damage checkpoints along the fight's own clock, for average DPS over a combat.
+    'ALTER TABLE fights ADD COLUMN pace TEXT;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -744,10 +748,11 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         const dots = fight.enemyDots || fight.playerDots
             ? JSON.stringify({enemy: fight.enemyDots, player: fight.playerDots})
             : null;
+        const pace = fight.pace && fight.pace.length > 0 ? JSON.stringify(fight.pace) : null;
         const inserted = db.prepare(`
             INSERT INTO fights (run_id, day, started_at, duration_ms, result, player_hp_end, player_max_hp,
-                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name, fatigue, dots, fight_ms)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name, fatigue, dots, fight_ms, pace)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
             runId,
             fight.day,
@@ -763,7 +768,8 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             fight.enemyName,
             fight.fatigue,
             dots,
-            fight.fightMs ?? null
+            fight.fightMs ?? null,
+            pace
         );
         // Written field by field, so that nothing else an opponent was handed in with is kept.
         const opponent = toOpponent(fight.opponent);
@@ -842,6 +848,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         return fights.map((fight) => {
             const dots = fight.dots ? JSON.parse(fight.dots) as {enemy?: DotDamage; player?: DotDamage} : null;
             const opponent = fight.opponent === null ? null : toOpponent(JSON.parse(fight.opponent));
+            const pace = fight.pace === null ? null : JSON.parse(fight.pace) as FightPace[];
             return {
                 day       : fight.day,
                 durationMs: fight.duration_ms,
@@ -862,6 +869,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
                     team    : row.team,
                 })),
                 ...opponent ? {opponent} : {},
+                ...pace && pace.length > 0 ? {pace} : {},
                 playerDots      : dots?.player,
                 playerHpEnd     : fight.player_hp_end,
                 playerMaxHp     : fight.player_max_hp,

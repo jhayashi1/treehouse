@@ -57,4 +57,17 @@ describe('fight items', () => {
         expect(untimed).not.toHaveProperty('fightMs');
         db.close();
     });
+
+    it('keeps cumulative combat damage checkpoints for average DPS graphs, when recorded', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'casual', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);
+        const pace = [{dealt: 100, ms: 2000, taken: 50}, {dealt: 600, ms: 10_000, taken: 200}];
+        db.addFight(runId, {...fight([item()]), pace});
+        db.addFight(runId, fight([item()]));
+
+        const [withPace, withoutPace] = db.runFights(runId);
+        expect(withPace.pace).toEqual(pace);
+        expect(withoutPace).not.toHaveProperty('pace');
+        db.close();
+    });
 });

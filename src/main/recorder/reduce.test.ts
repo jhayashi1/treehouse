@@ -691,6 +691,22 @@ describe('fights', () => {
         expect(timed(2).fightMs).toBe(40_000);
     });
 
+    it('records cumulative damage checkpoints along the fight\'s own clock, including at double speed', () => {
+        const actions = play([
+            {items: [staff], offers: shop},
+            {...fighting(1000, {poisonLog: 0}, 0, 500), speed: 2, totalDamage: 0, totalDamageEnemy: 0},
+            {...fighting(1300, {poisonLog: 3}, 30, 480), speed: 2, totalDamage: 30, totalDamageEnemy: 20},
+            {...fighting(2000, {poisonLog: 12}, 120, 400), speed: 2, totalDamage: 120, totalDamageEnemy: 100},
+            {...fighting(3000, {poisonLog: 30}, 300, 200), speed: 2, totalDamage: 300, totalDamageEnemy: 300},
+            {items: [staff], phase: 'between', t: 3500, totalDamage: 450, totalDamageEnemy: 320, trophies: 2},
+        ]);
+
+        expect(fights(actions)[0].pace).toEqual([
+            {dealt: 120, ms: 2000, taken: 100},
+            {dealt: 450, ms: 4000, taken: 320},
+        ]);
+    });
+
     it('keeps a fight\'s counters when a later reading no longer has them', () => {
         const actions = play([
             {items: [staff]},
