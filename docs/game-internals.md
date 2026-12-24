@@ -97,6 +97,7 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 ## Shop
 
 - A frozen offer has `freezeShop = 1` on its `obj_<item>Shop` instance. The freeze button (`obj_freeze`) sets it on every offer on the shelf at once.
+- A shop item dropped onto an occupied slot sells the item there and buys the new one. In the one such move read with its offers, the item sold was gone and the gold had moved by the sale less the price (25 - 60) in one reading, and the offer left the shelf and the new item arrived in the next, 0.3 s later. In two more, read without offers, the new item arrived 0.3 and 0.7 s after the gold.
 
 ## Max health
 

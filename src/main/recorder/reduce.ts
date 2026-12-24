@@ -147,6 +147,9 @@ interface ActiveRun {
     // The player's items as last read outside a fight, which is how they go into the next.
     rested      : LiveItem[];
     signature   : string;
+    // An item that left in the shop as gold fell, with nothing bought to show for it yet:
+    // the half of a swap that is seen first.
+    swapping    : null | Swapping;
 }
 
 // A chest's or a present's choices while they are on screen.
@@ -185,6 +188,12 @@ interface Purchase {
     price: number;
 }
 
+interface Swapping {
+    gold : number;
+    lost : LiveItem;
+    since: number;
+}
+
 const PLAYER = 1;
 // A new item has to stay this long before it counts. Opponent items show up on the
 // player's side for a moment while a fight is being set up.
@@ -213,6 +222,9 @@ const CONCEDE_WINDOW_MS = 10_000;
 // A skill can be taken before a reading has seen it. Characters gone this long with no
 // skill read since are an encounter that went that way.
 const ENCOUNTER_WAIT_MS = 2000;
+// A shop item dropped onto an occupied slot sells what was there at once, and the gold for
+// both moves then. The item bought was seen to show 0.3 to 0.7 s later.
+const SWAP_SETTLE_MS = 1000;
 // A counted reroll and its new offers can show up one reading apart.
 const REROLL_SETTLE_MS = 1000;
 
@@ -608,7 +620,11 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         .map((item) => ({copies: removed.filter((copy) => copy.item === item.item), item}))
         .filter((merge) => merge.copies.length > 0);
     const accounted = new Set(merges.flatMap((merge) => [merge.item.id, ...merge.copies.map((copy) => copy.id)]));
-    const lost = removed.filter((item) => !accounted.has(item.id));
+    const lostNow = removed.filter((item) => !accounted.has(item.id));
+    // The item given up in a swap is held until what was bought for it shows, and counts
+    // as lost in that reading, so that the two are told as one purchase and one sale.
+    const held = run.swapping;
+    const lost = held ? [held.lost, ...lostNow] : lostNow;
 
     const onOffer = new Set([...previous.offers, ...sample.offers].map((offer) => offer.item));
     const spent = sample.phase === 'shop' ? -Math.min(unexplained, 0) : 0;
@@ -655,7 +671,20 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         }
     }
 
-    for (const item of lost) {
+    const waiting = held !== null && sample.phase === 'shop' && purchases.length === 0 && arrived.length === 0
+        && lostNow.length === 0 && sample.t - held.since < SWAP_SETTLE_MS;
+    if (held && !waiting) {
+        unexplained += held.gold;
+    }
+    // An item gone and gold down in one reading is no sale. It is the first half of a swap.
+    const starting = held === null && sample.phase === 'shop' && lost.length === 1 && purchases.length === 0 && arrived.length === 0
+        && unexplained < 0 && !pendingGains.some((gain) => gain.id === lost[0].id);
+    const swapping = starting ? {gold: unexplained, lost: lost[0], since: sample.t} : (waiting ? held : null);
+    if (starting) {
+        unexplained = 0;
+    }
+
+    for (const item of swapping ? [] : lost) {
         if (pendingGains.some((gain) => gain.id === item.id)) {
             pendingGains = pendingGains.filter((gain) => gain.id !== item.id);
         } else if (CHEST.test(item.item) && arrived.length > 0 && !inCombat) {
@@ -763,6 +792,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         rerolledAt   : rerolled ? sample.t : run.rerolledAt,
         rested       : inCombat || owned(sample).length === 0 ? run.rested : owned(sample),
         signature    : signatureOf(sample),
+        swapping,
     };
     if (next.signature === run.signature) {
         return {actions, run: next};
@@ -795,6 +825,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
         rerolledAt   : Number.NEGATIVE_INFINITY,
         rested       : sample.phase === 'combat' ? [] : owned(sample),
         signature    : signatureOf(sample),
+        swapping     : null,
     };
     const offers: Action[] = sample.offers.map((offer) => ({
         event: {day: sample.day, gold: 0, item: offer.item, name: offer.name, options: [], stars: 0, t: sample.t, type: 'offer'},

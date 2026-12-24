@@ -318,6 +318,57 @@ describe('shop', () => {
         expect(events(actions)).toEqual(['buy:dreamCatcher:-35', 'sell:regularBow:8']);
     });
 
+    // Run 28, day 13: an Ice Spear sold for 25 and a Lost Fragment bought for 60 in one move.
+    // The spear and the gold went in one reading; the offer left and the item came in the next.
+    const spear = item(300, 'iceSpear', {stars: 1});
+    const fragment = offer(9, 'lostFragment', 60);
+    const bought = item(301, 'lostFragment', {slot: -2});
+
+    it('records a swap whose new item shows a reading after the gold as a purchase and a sale', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff, bought], offers: shop},
+            {gold: 22, items: [staff, bought], offers: shop, t: 5000},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:lostFragment:-60', 'sell:iceSpear:25']);
+    });
+
+    it('waits two readings for the new item of a swap', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff, bought], offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:lostFragment:-60', 'sell:iceSpear:25']);
+    });
+
+    it('records an item lost and gold spent when nothing is bought within a second of them', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment], t: 1500},
+            // What is bought later is its own purchase.
+            {gold: 7, items: [staff, item(302, 'boneClub', {slot: 2})], offers: [shop[1], shop[2], fragment], t: 4000},
+        ]);
+
+        expect(events(actions)).toEqual(['lose:iceSpear:0', 'gold::-35', 'buy:boneClub:-15']);
+    });
+
+    it('does not wait for a purchase once the shop has closed', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], phase: 'between'},
+        ]);
+
+        expect(events(actions)).toEqual(['lose:iceSpear:0', 'gold::-35']);
+    });
+
     it('does not treat the shop closing as purchases', () => {
         const actions = play([
             {offers: shop},
