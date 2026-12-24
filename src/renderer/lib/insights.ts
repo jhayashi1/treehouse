@@ -3,10 +3,10 @@ import type {Sort} from './sort';
 
 import {percent} from './format';
 
-export interface GroupHighlights {
-    played  : GroupStat | null;
-    trophies: GroupStat | null;
-    winning : GroupStat | null;
+export interface GroupHighlights<Row extends GroupStat = GroupStat> {
+    played  : null | Row;
+    trophies: null | Row;
+    winning : null | Row;
 }
 
 export type GroupKind = 'encounters' | 'packs' | 'perks';
@@ -28,8 +28,8 @@ export const sortGroups = <Row extends GroupStat>(rows: Row[], sort: Sort<GroupS
     return (sort.descending ? -order : order) || b.runs - a.runs || a.name.localeCompare(b.name);
 });
 
-export const groupHighlights = (rows: GroupStat[]): GroupHighlights => {
-    const first = (candidates: GroupStat[], key: GroupSortKey): GroupStat | null => sortGroups(candidates, {descending: true, key}).at(0) ?? null;
+export const groupHighlights = <Row extends GroupStat>(rows: Row[]): GroupHighlights<Row> => {
+    const first = (candidates: Row[], key: GroupSortKey): null | Row => sortGroups(candidates, {descending: true, key}).at(0) ?? null;
     const tested = rows.filter((row) => row.runs >= HIGHLIGHT_RUNS);
     return {
         played  : first(rows, 'runs'),

@@ -66,13 +66,15 @@ const SOURCES: {label: string; value: Choice<SourceFilter>}[] = [
 ];
 
 const RecentForm = ({form}: FormProps): JSX.Element => (
-    <div className='flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-xs well'>
-        <span className='text-muted-foreground'>{`Last ${String(form.length)}, newest first`}</span>
-        <ol className='flex items-center gap-1'>
+    <div className='flex shrink-0 items-center rounded-lg px-2.5 py-2 well'>
+        <ol
+            aria-label={`Last ${String(form.length)} runs, newest first`}
+            className='flex items-center gap-1.5'
+        >
             {form.map((result, index) => (
                 <li
                     className={cn(
-                        'flex size-4.5 items-center justify-center rounded-[3px] border text-[0.625rem] font-bold',
+                        'flex size-7 items-center justify-center rounded-[4px] border text-xs font-bold',
                         result === 'win' ? 'border-success/35 bg-success/16 text-success' : 'border-destructive/35 bg-destructive/16 text-destructive'
                     )}
                     key={`:${String(index)}`}
@@ -435,10 +437,7 @@ export const Runs = (): JSX.Element => {
 
     if (runs.isPending) {
         return (
-            <Page
-                subtitle='Loading your run history'
-                title='Runs'
-            >
+            <Page title='Runs'>
                 <RunsSkeleton />
             </Page>
         );
@@ -446,10 +445,7 @@ export const Runs = (): JSX.Element => {
 
     if (runs.isError) {
         return (
-            <Page
-                subtitle='Your run history'
-                title='Runs'
-            >
+            <Page title='Runs'>
                 <ErrorState
                     message={runs.error.message}
                     onRetry={() => void runs.refetch()}
@@ -460,10 +456,7 @@ export const Runs = (): JSX.Element => {
 
     if (runs.data.length === 0 && !isFiltered(filters)) {
         return (
-            <Page
-                subtitle='Your run history'
-                title='Runs'
-            >
+            <Page title='Runs'>
                 <EmptyState
                     description={status?.saveFound
                         ? 'Finish a run in Oaken Tower and it will appear here, with its final build and result.'

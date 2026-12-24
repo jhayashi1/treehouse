@@ -13,6 +13,7 @@ import {RunFilters} from '@/components/run-filters';
 import {SearchInput} from '@/components/search-input';
 import {Segmented} from '@/components/segmented';
 import {SortHeader} from '@/components/sort-header';
+import {StatIcon} from '@/components/stat-icon';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Toolbar} from '@/components/toolbar';
 import {Button} from '@/components/ui/button';
@@ -28,13 +29,14 @@ import {cn} from '@/lib/utils';
 
 import type {ItemStat} from '../../../shared/types';
 
+import {WIN_TROPHIES} from '../../../shared/types';
 import {Inspector} from './inspector';
 
 interface Column {
     // What the cell says, or null when there is nothing on record for it.
     cell  : (stat: ItemStat) => ReactNode;
     key   : ItemSortKey;
-    label : string;
+    label : ReactNode;
     lenses: ItemLens[];
     // Left out of the lens with everything in a narrow window. Another lens still has it.
     roomy? : boolean;
@@ -69,8 +71,6 @@ interface ItemTableProps {
 
 type MinRuns = '0' | '2' | '3' | '5';
 
-const SUBTITLE = 'How items in your final tower did, and what they did in fights and the shop on runs recorded live. Pick one for more.';
-
 const MIN_RUNS: {label: string; value: MinRuns}[] = [
     {label: 'Any runs', value: '0'},
     {label: '2+', value: '2'},
@@ -100,7 +100,32 @@ const COLUMNS: Column[] = [
         label : 'Win rate',
         lenses: ['all', 'build'],
     },
-    {cell: (stat) => (stat.runs > 0 ? stat.avgTrophies.toFixed(1) : null), key: 'avgTrophies', label: 'Avg trophies', lenses: ['all', 'build']},
+    {
+        cell: (stat) => (stat.runs > 0
+            ? (
+                <span className={cn('inline-flex items-center justify-end gap-1 font-semibold', stat.avgTrophies >= WIN_TROPHIES && 'text-gold')}>
+                    <StatIcon
+                        bare
+                        className={cn('size-3.5', stat.avgTrophies < WIN_TROPHIES && 'opacity-65')}
+                        stat='trophies'
+                    />
+                    {stat.avgTrophies.toFixed(1)}
+                </span>
+            )
+            : null),
+        key  : 'avgTrophies',
+        label: (
+            <span className='inline-flex items-center gap-1.5'>
+                <StatIcon
+                    bare
+                    className='size-3.5'
+                    stat='trophies'
+                />
+                Avg trophies
+            </span>
+        ),
+        lenses: ['all', 'build'],
+    },
     {cell: (stat) => (stat.runs > 0 ? stat.avgStars.toFixed(1) : null), key: 'avgStars', label: 'Avg stars', lenses: ['all', 'build'], roomy: true},
     {cell: (stat) => (stat.pouchRuns > 0 ? stat.pouchRuns : null), key: 'pouchRuns', label: 'Only in the pouch', lenses: ['build']},
     {cell: (stat) => (stat.fights > 0 ? stat.fights : null), key: 'fights', label: 'Fights', lenses: ['combat']},
@@ -355,10 +380,7 @@ export const Items = (): JSX.Element => {
 
     if (stats.isPending) {
         return (
-            <Page
-                subtitle='Loading item results'
-                title='Items'
-            >
+            <Page title='Items'>
                 <Skeleton className='h-96 rounded-xl' />
             </Page>
         );
@@ -366,10 +388,7 @@ export const Items = (): JSX.Element => {
 
     if (stats.isError) {
         return (
-            <Page
-                subtitle={SUBTITLE}
-                title='Items'
-            >
+            <Page title='Items'>
                 <ErrorState
                     message={stats.error.message}
                     onRetry={() => void stats.refetch()}
@@ -380,10 +399,7 @@ export const Items = (): JSX.Element => {
 
     if (stats.data.length === 0 && !isFiltered(toRunFilter(filters))) {
         return (
-            <Page
-                subtitle={SUBTITLE}
-                title='Items'
-            >
+            <Page title='Items'>
                 <EmptyState
                     description='Once a run is on record, every item from its final build shows up here with its win rate.'
                     icon={Swords}
@@ -394,10 +410,7 @@ export const Items = (): JSX.Element => {
     }
 
     return (
-        <Page
-            subtitle={SUBTITLE}
-            title='Items'
-        >
+        <Page title='Items'>
             <div className='flex flex-col gap-3'>
                 <Highlights
                     onOpen={onOpen}

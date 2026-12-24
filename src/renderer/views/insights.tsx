@@ -28,8 +28,11 @@ import {percent, plural, winRateColor} from '@/lib/format';
 import {groupHighlights, sortGroups} from '@/lib/insights';
 import {useInsights} from '@/lib/queries';
 import {nextSort} from '@/lib/sort';
+import {cn} from '@/lib/utils';
 
 import type {EncounterInfo, GroupStat} from '../../shared/types';
+
+import {WIN_TROPHIES} from '../../shared/types';
 
 interface GroupsProps<Row extends GroupStat> {
     empty  : string;
@@ -41,15 +44,14 @@ interface GroupsProps<Row extends GroupStat> {
     rows   : Row[];
 }
 
-interface HighlightsProps {
-    rows: GroupStat[];
+interface HighlightsProps<Row extends GroupStat> {
+    name: (row: Row) => ReactNode;
+    rows: Row[];
 }
-
-const SUBTITLE = 'How your finished runs went by perk, pack and encounter';
 
 const NO_RECORD = 'Needs two runs with the same one';
 
-const Highlights = ({rows}: HighlightsProps): JSX.Element => {
+const Highlights = <Row extends GroupStat>({name, rows}: HighlightsProps<Row>): JSX.Element => {
     const {played, trophies, winning} = groupHighlights(rows);
     const rate = winning ? Math.round(percent(winning.wins, winning.runs)) : 0;
     return (
@@ -58,18 +60,18 @@ const Highlights = ({rows}: HighlightsProps): JSX.Element => {
                 accent={winning ? winRateColor(rate) : undefined}
                 hint={winning ? `Won ${String(winning.wins)} of ${plural(winning.runs, 'run')}, ${String(rate)}%` : NO_RECORD}
                 label='Best win rate'
-                value={winning?.name ?? '-'}
+                value={winning ? name(winning) : '-'}
             />
             <StatTile
                 hint={played ? `${plural(played.runs, 'run')}, ${played.avgTrophies.toFixed(1)} trophies on average` : undefined}
                 label='Most played'
-                value={played?.name ?? '-'}
+                value={played ? name(played) : '-'}
             />
             <StatTile
                 hint={trophies ? `${trophies.avgTrophies.toFixed(1)} on average over ${plural(trophies.runs, 'run')}` : NO_RECORD}
                 icon={<StatIcon stat='trophies' />}
                 label='Most trophies'
-                value={trophies?.name ?? '-'}
+                value={trophies ? name(trophies) : '-'}
             />
         </div>
     );
@@ -85,7 +87,10 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
     }
     return (
         <div className='flex flex-col gap-3'>
-            <Highlights rows={rows} />
+            <Highlights
+                name={name}
+                rows={rows}
+            />
             <div className='overflow-hidden rounded-md surface'>
                 <Table>
                     <TableHeader>
@@ -120,7 +125,14 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
                                 onSort={onSort}
                                 sort={sort}
                             >
-                                Avg trophies
+                                <span className='inline-flex items-center gap-1.5'>
+                                    <StatIcon
+                                        bare
+                                        className='size-3.5'
+                                        stat='trophies'
+                                    />
+                                    Avg trophies
+                                </span>
                             </SortHeader>
                             <TableHead className='pr-4'><span className='sr-only'>Its runs</span></TableHead>
                         </TableRow>
@@ -143,7 +155,16 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
                                     {row.runs}
                                     <span className='block text-xs text-muted-foreground'>{`${String(row.wins)} won, ${String(row.runs - row.wins)} lost`}</span>
                                 </TableCell>
-                                <TableCell className='text-right tabular-nums'>{row.avgTrophies.toFixed(1)}</TableCell>
+                                <TableCell className={cn('text-right font-semibold tabular-nums', row.avgTrophies >= WIN_TROPHIES && 'text-gold')}>
+                                    <span className='inline-flex items-center justify-end gap-1'>
+                                        <StatIcon
+                                            bare
+                                            className={cn('size-3.5', row.avgTrophies < WIN_TROPHIES && 'opacity-65')}
+                                            stat='trophies'
+                                        />
+                                        {row.avgTrophies.toFixed(1)}
+                                    </span>
+                                </TableCell>
                                 <TableCell className='pr-4 text-right'>
                                     <Button
                                         asChild
@@ -177,10 +198,7 @@ export const Insights = (): JSX.Element => {
 
     if (insights.isPending) {
         return (
-            <Page
-                subtitle='Loading your results'
-                title='Insights'
-            >
+            <Page title='Insights'>
                 <Skeleton className='h-96 rounded-xl' />
             </Page>
         );
@@ -188,10 +206,7 @@ export const Insights = (): JSX.Element => {
 
     if (insights.isError) {
         return (
-            <Page
-                subtitle={SUBTITLE}
-                title='Insights'
-            >
+            <Page title='Insights'>
                 <ErrorState
                     message={insights.error.message}
                     onRetry={() => void insights.refetch()}
@@ -203,10 +218,7 @@ export const Insights = (): JSX.Element => {
     const {encounters, packs, perks} = insights.data;
     if (!isFiltered(toRunFilter(filters)) && perks.length + packs.length + encounters.length === 0) {
         return (
-            <Page
-                subtitle={SUBTITLE}
-                title='Insights'
-            >
+            <Page title='Insights'>
                 <EmptyState
                     description='Once a finished run is on record, this page compares your results by the perk you took, the packs in play and the encounters you chose.'
                     icon={Lightbulb}
@@ -222,10 +234,7 @@ export const Insights = (): JSX.Element => {
         {count: encounters.length, kind: 'encounters', label: 'Encounters'},
     ];
     return (
-        <Page
-            subtitle={SUBTITLE}
-            title='Insights'
-        >
+        <Page title='Insights'>
             <Tabs
                 className='gap-3'
                 onValueChange={(next) => {

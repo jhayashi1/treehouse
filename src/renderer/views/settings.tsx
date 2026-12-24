@@ -281,10 +281,7 @@ const DiagnosticsSection = (): JSX.Element => {
 };
 
 export const Settings = (): JSX.Element => (
-    <Page
-        subtitle='Where your stats come from and where they are kept'
-        title='Settings'
-    >
+    <Page title='Settings'>
         <div className='flex max-w-3xl flex-col gap-4'>
             <LiveCaptureSection />
             <UpdatesSection />

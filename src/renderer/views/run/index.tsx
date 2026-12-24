@@ -228,7 +228,6 @@ export const RunDetail = (): JSX.Element => {
         return (
             <Page
                 actions={<BackLink />}
-                subtitle='Loading this run'
                 title='Run'
             >
                 <Skeleton className='h-96 rounded-xl' />
@@ -240,7 +239,6 @@ export const RunDetail = (): JSX.Element => {
         return (
             <Page
                 actions={<BackLink />}
-                subtitle='One run in detail'
                 title='Run'
             >
                 <ErrorState
@@ -255,7 +253,6 @@ export const RunDetail = (): JSX.Element => {
         return (
             <Page
                 actions={<BackLink />}
-                subtitle='One run in detail'
                 title='Run'
             >
                 <EmptyState
@@ -297,7 +294,6 @@ export const RunDetail = (): JSX.Element => {
                     <ResultBadge result={runResult(run)} />
                 </span>
             )}
-            subtitle={recorded ? undefined : 'From the game\'s save file'}
             tags={(
                 <span className='inline-flex items-center gap-2'>
                     {run.mode !== 'unknown' && <Pill tone='muted'>{MODE_LABELS[run.mode]}</Pill>}
