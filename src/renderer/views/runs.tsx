@@ -245,20 +245,40 @@ const RunRow = ({isLive, run}: RunRowProps): JSX.Element => {
             </TableCell>
             <TableCell className={cn('text-right font-semibold tabular-nums', run.trophies === WIN_TROPHIES && 'text-gold')}>
                 <span className='inline-flex items-center justify-end gap-1'>
-                    {run.trophies === WIN_TROPHIES && (
+                    {run.trophies !== null && (
                         <StatIcon
                             bare
-                            className='size-3.5'
+                            className={cn('size-3.5', run.trophies !== WIN_TROPHIES && 'opacity-65')}
                             stat='trophies'
                         />
                     )}
                     {`${String(run.trophies ?? '-')}/${String(WIN_TROPHIES)}`}
                 </span>
             </TableCell>
-            <TableCell className={cn('text-right tabular-nums', run.lives === FULL_LIVES && 'text-success', run.lives === 0 && 'text-destructive')}>
-                {run.lives ?? '-'}
+            <TableCell className={cn('text-right font-semibold tabular-nums', run.lives === FULL_LIVES && 'text-success', run.lives === 0 && 'text-destructive')}>
+                <span className='inline-flex items-center justify-end gap-1'>
+                    {run.lives !== null && (
+                        <StatIcon
+                            bare
+                            className={cn('size-3.5', run.lives === 0 && 'opacity-45 grayscale')}
+                            stat='lives'
+                        />
+                    )}
+                    {run.lives === null ? '-' : `${String(run.lives)}/${String(FULL_LIVES)}`}
+                </span>
             </TableCell>
-            <TableCell className='text-right text-muted-foreground tabular-nums'>{run.finalDay ?? '-'}</TableCell>
+            <TableCell className='text-right text-muted-foreground tabular-nums'>
+                <span className='inline-flex items-center justify-end gap-1'>
+                    {run.finalDay !== null && (
+                        <StatIcon
+                            bare
+                            className='size-3.5 opacity-80'
+                            stat='day'
+                        />
+                    )}
+                    {run.finalDay ?? '-'}
+                </span>
+            </TableCell>
             <TableCell>
                 <span className='flex gap-x-2 gap-y-0.5 max-xl:flex-col xl:items-center'>
                     {run.mode !== 'unknown' && MODE_LABELS[run.mode]}
