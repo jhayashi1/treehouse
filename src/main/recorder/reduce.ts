@@ -126,6 +126,8 @@ interface ActiveRun {
     pendingGains: PendingGain[];
     // When the last reroll was recorded.
     rerolledAt  : number;
+    // The player's items as last read outside a fight, which is how they go into the next.
+    rested      : LiveItem[];
     signature   : string;
 }
 
@@ -220,10 +222,23 @@ const snapshotOf = (sample: InRun): RunSnapshot => ({
     t    : sample.t,
 });
 
-const toFightItem = ({counters, id, item, name, slot, stars, stats, team}: LiveItem): FightItem => ({before: stats, counters, id, item, name, slot, stars, stats, team});
+// An item's stats before the fight are the ones it rested at, so that what it gains as
+// combat starts counts. One not seen until the fight has only its first reading in it.
+const toFightItem = ({counters, id, item, lasting, name, slot, stars, stats, team}: LiveItem, rested: LiveItem[]): FightItem => ({
+    before: rested.find((earlier) => earlier.id === id)?.stats ?? stats,
+    counters,
+    id,
+    item,
+    lasting,
+    name,
+    slot,
+    stars,
+    stats,
+    team,
+});
 
 // Counters only grow during a fight and reset shortly after it, so the highest value seen wins.
-const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean): FightItem[] => {
+const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean, rested: LiveItem[] = []): FightItem[] => {
     const byId = new Map(known.map((item) => [item.id, item]));
     for (const item of current) {
         const existing = byId.get(item.id);
@@ -232,9 +247,14 @@ const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean)
             const raised = Object.entries(item.counters)
                 .map(([name, value]): [string, number] => [name, Math.max(value, existing.counters[name] ?? 0)]);
             // Once the fight is over the game puts some stats back, so the last reading in it stands.
-            byId.set(item.id, {...existing, counters: {...existing.counters, ...Object.fromEntries(raised)}, stats: addNew ? item.stats : existing.stats});
+            byId.set(item.id, {
+                ...existing,
+                counters: {...existing.counters, ...Object.fromEntries(raised)},
+                lasting : addNew ? item.lasting : existing.lasting,
+                stats   : addNew ? item.stats : existing.stats,
+            });
         } else if (addNew) {
-            byId.set(item.id, toFightItem(item));
+            byId.set(item.id, toFightItem(item, rested));
         }
     }
     return [...byId.values()];
@@ -305,7 +325,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
                 enemyDots       : mergeDots(fight.enemyDots, sample.enemy?.dots),
                 enemyName       : sample.enemyName ?? fight.enemyName,
                 fatigue         : Math.max(fight.fatigue, sample.fatigue),
-                items           : mergeCounters(fight.items, sample.items, true),
+                items           : mergeCounters(fight.items, sample.items, true, run.rested),
                 player          : sample.player ?? fight.player,
                 playerDots      : mergeDots(fight.playerDots, sample.player?.dots),
                 totalDamage     : Math.max(fight.totalDamage, sample.totalDamage),
@@ -570,6 +590,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         offered      : [...run.offered, ...newOffers.map((offer) => offer.id)],
         pendingGains,
         rerolledAt   : rerolled ? sample.t : run.rerolledAt,
+        rested       : inCombat || owned(sample).length === 0 ? run.rested : owned(sample),
         signature    : signatureOf(sample),
     };
     if (next.signature === run.signature) {
@@ -595,6 +616,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
         offered      : sample.offers.map((offer) => offer.id),
         pendingGains : [],
         rerolledAt   : Number.NEGATIVE_INFINITY,
+        rested       : sample.phase === 'combat' ? [] : owned(sample),
         signature    : signatureOf(sample),
     };
     const offers: Action[] = sample.offers.map((offer) => ({

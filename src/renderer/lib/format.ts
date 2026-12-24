@@ -132,9 +132,10 @@ export const formatStat = (stat: string, value: number): string => {
 export const formatChange = ({from, stat, to}: {from: number; stat: string; to: number}): string => `${to < from ? '-' : '+'}${formatStat(stat, Math.abs(to - from))}`;
 
 // The same change in words, with where the stat started and ended.
-export const describeGain = (gain: {from: number; stat: string; to: number}): string => {
+export const describeGain = (gain: {from: number; kept?: boolean; stat: string; to: number}): string => {
     const label = isStat(gain.stat) ? STAT_LABELS[gain.stat] : gain.stat;
-    return `${label} ${formatStat(gain.stat, gain.from)} to ${formatStat(gain.stat, gain.to)} in this fight`;
+    const how = {false: 'for this fight only', true: 'kept after the fight', undefined: 'in this fight'}[String(gain.kept)];
+    return `${label} ${formatStat(gain.stat, gain.from)} to ${formatStat(gain.stat, gain.to)}, ${how ?? 'in this fight'}`;
 };
 
 // Green from 60%, amber from 40%, red below.

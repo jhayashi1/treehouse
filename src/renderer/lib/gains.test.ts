@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {LiveItem} from '../../shared/live';
 
-import {gainsBetween, gainsGiven, neighbourSlot, statsBefore} from './gains';
+import {gainsBetween, gainsGiven, gainsInFight, neighbourSlot, statsBefore} from './gains';
 
 const item = (id: number, slot: number, stats: Record<string, number>, overrides: Partial<LiveItem> = {}): LiveItem => ({
     base    : {},
@@ -28,6 +28,26 @@ describe('gainsBetween', () => {
 
     it('ignores the noise of a stored fraction', () => {
         expect(gainsBetween({cooldown: 3.1}, {cooldown: 3.1000001})).toEqual([]);
+    });
+});
+
+describe('gainsInFight', () => {
+    it('tells what an item keeps from what it has for this fight only', () => {
+        // Nightfall keeps the damage it gains as combat starts; a Warhorn's bonus goes with the fight.
+        expect(gainsInFight({crit: 0, damage: 40}, {lasting: {crit: 15, damage: 65}, stats: {crit: 15, damage: 185}})).toEqual([
+            {from: 40, kept: true, stat: 'damage', to: 65},
+            {from: 65, kept: false, stat: 'damage', to: 185},
+            {from: 0, kept: true, stat: 'crit', to: 15},
+        ]);
+    });
+
+    it('does not take charges being used up for a loss', () => {
+        expect(gainsInFight({charges: 4}, {lasting: {charges: 4}, stats: {charges: 1}})).toEqual([]);
+        expect(gainsInFight({charges: 4}, {lasting: {charges: 6}, stats: {charges: 2}})).toEqual([{from: 4, kept: true, stat: 'charges', to: 6}]);
+    });
+
+    it('cannot tell the two apart in a record without lasting values', () => {
+        expect(gainsInFight({damage: 40}, {stats: {damage: 185}})).toEqual([{from: 40, stat: 'damage', to: 185}]);
     });
 });
 

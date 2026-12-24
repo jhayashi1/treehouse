@@ -1,5 +1,7 @@
 import type {JSX} from 'react';
 
+import {Infinity as Lasting} from 'lucide-react';
+
 import type {Gain, NeighbourGain} from '@/lib/gains';
 
 import {ItemIcon} from '@/components/item-icon';
@@ -32,9 +34,10 @@ const GainFigure = ({gain, on}: GainFigureProps): JSX.Element => {
             <TooltipTrigger asChild>
                 <span
                     aria-label={sentence}
-                    className='inline-flex items-center gap-0.5 whitespace-nowrap text-success'
+                    className={cn('inline-flex items-center gap-0.5 whitespace-nowrap', gain.kept ? 'text-gold' : 'text-success')}
                     role='img'
                 >
+                    {gain.kept && <Lasting className='size-3 shrink-0' />}
                     {on && (
                         <ItemIcon
                             className='size-4'
@@ -55,19 +58,20 @@ const GainFigure = ({gain, on}: GainFigureProps): JSX.Element => {
     );
 };
 
-// What a fight has changed for good on an item, and on the neighbours it acts on.
+// What a fight has changed on an item, and on the neighbours it acts on. A change the
+// item keeps is gold and marked as lasting; one for this fight only is green.
 export const GainChips = ({className, given, own}: GainChipsProps): JSX.Element => (
     <span className={cn('inline-flex items-center gap-x-2', className)}>
         {own.map((gain) => (
             <GainFigure
                 gain={gain}
-                key={gain.stat}
+                key={`${gain.stat}-${String(gain.kept)}`}
             />
         ))}
         {given.flatMap((entry) => entry.gains.map((gain) => (
             <GainFigure
                 gain={gain}
-                key={`${entry.where}-${gain.stat}`}
+                key={`${entry.where}-${gain.stat}-${String(gain.kept)}`}
                 on={entry}
             />
         )))}

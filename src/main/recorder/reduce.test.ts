@@ -413,7 +413,7 @@ describe('fights', () => {
     it('keeps what fatigue dealt, and each item\'s stats as the fight began and ended', () => {
         const growing = (cooldown: number, counters: Record<string, number>): LiveItem => ({...staff, counters, stats: {cooldown}});
         const actions = play([
-            {items: [staff], offers: shop},
+            {items: [growing(4, {})], offers: shop},
             {...fighting(1000, {poisonLog: 4}, 8, 489), items: [growing(4, {poisonLog: 4})]},
             {...fighting(20_000, {poisonLog: 33}, 64, 95), fatigue: 14, items: [growing(3.2, {poisonLog: 33})]},
             // After the fight fatigue reads nothing again and the game may put stats back.
@@ -424,6 +424,22 @@ describe('fights', () => {
         const [fight] = fights(actions);
         expect(fight.fatigue).toBe(14);
         expect(fight.items.find((entry) => entry.item === 'petalStaff')).toMatchObject({before: {cooldown: 4}, stats: {cooldown: 3.2}});
+    });
+
+    it('counts what an item gains as combat starts, and tells what it keeps from what is for the fight', () => {
+        const blade = (damage: number, lasting: number, counters: Record<string, number> = {}): LiveItem => ({...staff, counters, lasting: {damage: lasting}, stats: {damage}});
+        const actions = play([
+            {items: [blade(40, 40)], offers: shop},
+            // Out of sight while the fight loads, then already grown in the first reading of it.
+            {items: [], phase: 'between', t: 600},
+            {...fighting(1000, {poisonLog: 4}, 8, 489), items: [blade(65, 65, {poisonLog: 4})]},
+            {...fighting(20_000, {poisonLog: 33}, 64, 95), items: [blade(185, 65, {poisonLog: 33})]},
+            // The fight-only part is gone again once it is over.
+            {items: [blade(65, 65, {poisonLog: 33})], phase: 'between', t: 20_300},
+            {items: [blade(65, 65)], lives: 9, phase: 'between', t: 22_000},
+        ]);
+
+        expect(fights(actions)[0].items.find((entry) => entry.item === 'petalStaff')).toMatchObject({before: {damage: 40}, lasting: {damage: 65}, stats: {damage: 185}});
     });
 
     it('keeps a fight\'s counters when a later reading no longer has them', () => {

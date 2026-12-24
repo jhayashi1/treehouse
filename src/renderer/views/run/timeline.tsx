@@ -15,7 +15,7 @@ import {CounterChips, Gold} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {storyOfEvent} from '@/lib/encounters';
 import {describeEvent, formatDuration, formatFull, formatNumber, percent, plural, stars} from '@/lib/format';
-import {gainsBetween} from '@/lib/gains';
+import {gainsInFight} from '@/lib/gains';
 import {dayRows, fightDamage} from '@/lib/run-detail';
 import {cn} from '@/lib/utils';
 
@@ -162,10 +162,10 @@ const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
                                                 className='empty:hidden'
                                                 counters={item.counters}
                                             />
-                                            {gainsBetween(item.before, item.stats).length > 0 && (
+                                            {gainsInFight(item.before, item).length > 0 && (
                                                 <GainChips
                                                     given={[]}
-                                                    own={gainsBetween(item.before, item.stats)}
+                                                    own={gainsInFight(item.before, item)}
                                                 />
                                             )}
                                         </span>

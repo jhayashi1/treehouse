@@ -42,16 +42,19 @@ export interface EncounterSkill {
 }
 
 export interface FightItem {
-    // The item's stats as the fight began. Empty for fights recorded before these were kept.
+    // The item's stats before the fight, so that what it gains as combat starts counts.
+    // Empty for fights recorded before these were kept.
     before  : Record<string, number>;
     counters: Record<string, number>;
     id      : number;
     item    : string;
+    // The part of stats that outlasts the fight, as the fight ended. Missing for fights
+    // recorded before it was kept.
+    lasting?: Record<string, number>;
     name    : string;
     slot    : number;
     stars   : number;
-    // The item's stats as the fight ended. What it gained for good in the fight is the
-    // difference from before.
+    // The item's stats as the fight ended, with what it had for that fight only.
     stats   : Record<string, number>;
     team    : number;
 }
@@ -97,6 +100,10 @@ export interface LiveItem {
     // Instance id, stable for as long as this copy of the item exists.
     id      : number;
     item    : string;
+    // Each stat's lasting value: what the item keeps once the fight is over. Its stats are
+    // these plus what it has for this fight only. Missing in readings captured before it
+    // was read.
+    lasting?: Record<string, number>;
     name    : string;
     price   : number;
     rarity  : null | string;

@@ -7,9 +7,12 @@ import {ITEM_STATS} from '../../shared/live';
 // such as Dream Catcher has done is read off the neighbour it acts on.
 
 export interface Gain {
-    from: number;
-    stat: string;
-    to  : number;
+    from : number;
+    // True for a change the item keeps after the fight, false for one that lasts only for
+    // the fight. Missing when the record does not say which it was.
+    kept?: boolean;
+    stat : string;
+    to   : number;
 }
 
 export interface NeighbourGain {
@@ -53,6 +56,21 @@ export const gainsBetween = (from: Stats, to: Stats): Gain[] => ITEM_STATS
     .filter((stat) => stat in from && stat in to && Math.abs(to[stat] - from[stat]) >= NOTICEABLE)
     .map((stat) => ({from: from[stat], stat, to: to[stat]}));
 
+// What a fight has changed on an item since the stats it had before, told apart: what it
+// keeps, such as Nightfall's damage, and what it has only for the fight, such as the
+// damage a Warhorn hands out. Charges count down as an item fires, which is no gain.
+export const gainsInFight = (before: Stats, after: {lasting?: Stats; stats: Stats}): Gain[] => {
+    const {lasting, stats} = after;
+    if (!lasting) {
+        return gainsBetween(before, stats);
+    }
+    return ITEM_STATS.filter((stat) => stat in before && stat in stats && stat in lasting).flatMap((stat): Gain[] => {
+        const kept = {from: before[stat], kept: true, stat, to: lasting[stat]};
+        const forNow = {from: lasting[stat], kept: false, stat, to: stats[stat]};
+        return [kept, ...stat === 'charges' ? [] : [forNow]].filter((gain) => Math.abs(gain.to - gain.from) >= NOTICEABLE);
+    });
+};
+
 // The slot beside a tower slot, or null at the tower's edge. Slots run left to right and
 // top to bottom, two to a row: 1 to 6 on the player's tower and 7 to 12 on the opponent's.
 export const neighbourSlot = (slot: number, where: Neighbour): null | number => {
@@ -74,7 +92,7 @@ export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyM
         const slot = neighbourSlot(item.slot, where);
         const neighbour = tower.find((other) => other.team === item.team && other.slot === slot);
         const gains = neighbour
-            ? gainsBetween(earlier.get(neighbour.id) ?? neighbour.stats, neighbour.stats)
+            ? gainsInFight(earlier.get(neighbour.id) ?? neighbour.stats, neighbour)
                 .filter((gain) => allowed.includes(gain.stat))
             : [];
         return neighbour && gains.length > 0 ? [{gains, neighbour, where}] : [];

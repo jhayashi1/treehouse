@@ -13,7 +13,7 @@ import {StatIcon} from '@/components/stat-icon';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
-import {gainsBetween, gainsGiven} from '@/lib/gains';
+import {gainsGiven, gainsInFight} from '@/lib/gains';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
 import {barSegments, barTotal, dotTotal} from '@/lib/stage';
 import {cn} from '@/lib/utils';
@@ -96,7 +96,7 @@ export const Health = ({bar, name, pace, theirs = false}: HealthProps): JSX.Elem
 
 const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     const damage = item.counters.damageLog ?? 0;
-    const own = gainsBetween(before.get(item.id) ?? item.stats, item.stats);
+    const own = gainsInFight(before.get(item.id) ?? item.stats, item);
     const given = gainsGiven(item, tower, before);
     const segments = barSegments(item.counters);
     const bar = (
@@ -133,13 +133,20 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
                     </span>
                     <span className='min-w-0'>
                         <span className='block truncate text-sm leading-5 font-semibold'>{item.name}</span>
-                        <span className='flex h-5 items-center gap-x-2 overflow-hidden text-xs text-muted-foreground empty:hidden'>
+                        {/*
+                          * What the item did and gained runs under its name across the whole row,
+                          * with the row's numbers on the name's line. A figure that still does not
+                          * fit wraps out of sight whole: half a number reads as another number.
+                          */}
+                        <span className='block h-5' />
+                        <span className='absolute top-6 right-0 left-10.5 flex h-5 flex-wrap content-start items-center gap-x-2 overflow-hidden text-xs leading-5 text-muted-foreground empty:hidden'>
                             <CounterChips
-                                className='flex flex-nowrap gap-x-2 empty:hidden'
+                                className='contents'
                                 counters={item.counters}
                             />
                             {(own.length > 0 || given.length > 0) && (
                                 <GainChips
+                                    className='contents'
                                     given={given}
                                     own={own}
                                 />
@@ -148,10 +155,10 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
                     </span>
                 </span>
             </TableCell>
-            <TableCell className='hidden pt-0.5 pr-0 pb-2.5 pl-0 text-right text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
+            <TableCell className='hidden pt-0.5 pr-0 pb-2.5 pl-0 text-right align-top leading-5 text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
                 {formatFull(item.counters.triggersLog ?? 0)}
             </TableCell>
-            <TableCell className={cn('pt-0.5 pr-0 pb-2.5 pl-0 text-right text-base tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
+            <TableCell className={cn('pt-0.5 pr-0 pb-2.5 pl-0 text-right align-top text-base leading-5 tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
                 {formatFull(damage)}
                 {segments.length > 0
                     ? (

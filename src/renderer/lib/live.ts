@@ -89,7 +89,9 @@ const publish = (next: LiveState): void => {
     // Hold pre-fight stats while the opponent's tower is still on screen after combat ends.
     if (sample && !outOfSight) {
         const fighting = sample.phase === 'combat' || sample.items.some((item) => item.team !== 1);
-        before = statsBefore(startingCombat ? new Map() : before, sample.items, fighting);
+        // What an item gains as combat starts is counted from the stats it had before. Only
+        // a rematch with the Oak, which has no shop before it, starts from its first reading.
+        before = statsBefore(startingCombat && isOak ? new Map() : before, sample.items, fighting);
     }
     const withDots = sample && {
         ...sample,

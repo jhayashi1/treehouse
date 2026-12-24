@@ -390,6 +390,7 @@ export const attach = (): null | Session => {
                     id      : instance.id,
                     item,
                     ...labelOf(instance, vars, item),
+                    lasting : fields(vars, ITEM_STATS),
                     price   : numberIn(vars, 'price') ?? 0,
                     slot    : numberIn(vars, 'slot') ?? 0,
                     stars   : numberIn(vars, 'triple') ?? 0,
