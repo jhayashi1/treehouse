@@ -109,3 +109,8 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: A used potion was recorded only as leaving the inventory. Some potions are poured on an item, and the game keeps no record of which.
 - **Decision**: When exactly one potion leaves the inventory in a reading and exactly one of the player's items has different stats from the reading before, `reduce.ts` records that item on the `use` event (`RunEvent.on`), and the event reads "Used X on Y".
 - **Consequence**: Unverified against a potion in play: if the game changes the item a reading after the potion goes, no target is recorded. Two potions or two changed items in one reading record none.
+
+## 24. The main menu ends a run at once
+- **Context**: The run is held as going for `RUN_HOLD_MS` after its controller unloads, unless the menu's controller is loaded. That controller has no variables, so the reader never saw it (see decision 22), and for 30 seconds after quitting to the menu the Live page showed a run at day 1 with the last run's tower and day cards.
+- **Decision**: `obj_ctrlMenu` is read like the shelves, through `WITHOUT_VARIABLES`.
+- **Consequence**: Leaving for the menu shows the idle page straight away. The hold still covers the moments a fight is loading.

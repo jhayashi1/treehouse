@@ -87,3 +87,8 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 
 - `obj_shelf` (y 258) and `obj_shelfSmall` (y 454) are live in every shop and have **no variables**: their instance's map pointer (`+0x08`) is 0. A scan that skips map-less instances never sees them.
 - Shop offers stand about 45 px above a shelf (y around 212 and 409). A chest's or reward's choices are drawn at y around 320, between the shelves, beside `obj_chooseShop`.
+
+## Objects without variables
+
+- An instance of an object that declares no variables has a map pointer (`+0x08`) of 0. Verified for `obj_ctrlMenu` (present only at the main menu), `obj_shelf`, `obj_shelfSmall`, `obj_ctrlCursor` and `obj_gotoTitle`. The reader keeps a map-less instance only for the names in `WITHOUT_VARIABLES` (`src/reader/session.ts`); add a name there before relying on such an object being seen.
+- The `version` global read `0.6.5.2` while the game's own screens showed v0.6.5.6: it is not the version the player sees. Unverified what it tracks.

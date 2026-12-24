@@ -66,6 +66,10 @@ const INSTANCE_Y = 0xF0;
 // anywhere else are the choices from a chest or a reward.
 const SHELVES = ['obj_shelf', 'obj_shelfSmall'];
 const SHELF_REACH = 90;
+// Objects the reader looks for only to know they are there. They have no variables of
+// their own, so their instances have no map, and a scan that wants one never finds them.
+const MENU = 'obj_ctrlMenu';
+const WITHOUT_VARIABLES = [...SHELVES, MENU];
 
 // The only global variables this reader touches. The game also keeps sign-in tokens in
 // its globals, and those are never read.
@@ -156,9 +160,7 @@ export const attach = (): null | Session => {
             const id = header.readUInt32LE(INSTANCE_ID);
             const name = calibration.objectNames.at(header.readUInt32LE(INSTANCE_OBJECT));
             const map = readPointer(header, INSTANCE_MAP);
-            // An object with no variables of its own has no map. The shop's shelves are such
-            // objects, and are wanted for where they stand.
-            if (name !== undefined && (map !== 0 || SHELVES.includes(name)) && id >= MIN_INSTANCE_ID && id < MAX_INSTANCE_ID) {
+            if (name !== undefined && (map !== 0 || WITHOUT_VARIABLES.includes(name)) && id >= MIN_INSTANCE_ID && id < MAX_INSTANCE_ID) {
                 const found = (header.readUInt32LE(INSTANCE_FLAGS) & FLAG_LIVE) === 0 ? other : live;
                 found.set(id, {address, id, map, name});
             }
@@ -334,7 +336,7 @@ export const attach = (): null | Session => {
         if (named('obj_ctrlGame')) {
             runSeenAt = now;
         }
-        const inRun = runSeenAt === now || (now - runSeenAt < RUN_HOLD_MS && named('obj_ctrlMenu') === undefined);
+        const inRun = runSeenAt === now || (now - runSeenAt < RUN_HOLD_MS && named(MENU) === undefined);
         const endScreen = flag('endScreen');
         const phase = describePhase(inRun, endScreen, flag('incombat'), flag('shopOpen'));
         const speed = Math.max(1, numberIn(globals, 'speedup') ?? 1);
