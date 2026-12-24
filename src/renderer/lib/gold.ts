@@ -23,6 +23,14 @@ export interface DayGold extends GoldFlow {
     day: number;
 }
 
+// The gold paid as a day began.
+export interface DayIncome {
+    day      : number;
+    // The part of it the player's items added in the combat of the day before.
+    fromItems: number;
+    paid     : number;
+}
+
 export type Earning = typeof EARNING[number];
 
 export interface GoldBreakdown extends GoldFlow {
@@ -118,6 +126,21 @@ export const goldBreakdown = (events: RunEvent[], fights: FightRecord[], recorde
         totalSpent : sumGold(flow.spent) + unexplained.spent,
         unaccounted: {earned: unexplained.earned - fromUnexplained, spent: unexplained.spent},
     };
+};
+
+// What each day's income came to. A day whose income was not seen arriving is left out.
+export const incomeByDay = (events: RunEvent[], fights: FightRecord[]): DayIncome[] => {
+    const paid = new Map<number, number>();
+    for (const event of events.filter((entry) => entry.type === 'income')) {
+        paid.set(event.day, (paid.get(event.day) ?? 0) + event.gold);
+    }
+    return [...paid]
+        .sort(([a], [b]) => a - b)
+        .map(([day, amount]) => ({
+            day,
+            fromItems: Math.min(sum(itemAmounts(fights.filter((fight) => fight.day === day - 1), 'incomeLog').map((item) => item.amount)), amount),
+            paid     : amount,
+        }));
 };
 
 // The purchases that cost the most, dearest first.

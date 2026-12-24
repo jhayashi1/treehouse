@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
 
-import {countRerolls, goldBreakdown, goldFlow, sumGold, topPurchases} from './gold';
+import {countRerolls, goldBreakdown, goldFlow, incomeByDay, sumGold, topPurchases} from './gold';
 
 // One event of a reading. Events that share t came from the same reading of the game.
 const event = (t: number, day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
@@ -48,7 +48,7 @@ const fight = (day: number, items: FightItem[]): FightRecord => ({
     totalDamageEnemy: 0,
 });
 
-// Two combats in which the hook made 30 gold and the diary 12.
+// Two combats in which the hook made 30 gold and the diary 12, and the diary added income.
 const FIGHTS = [
     fight(1, [made('hook', {goldLog: 18}), made('midasDiary', {goldLog: 5, incomeLog: 3}), made('hook', {goldLog: 99}, {team: 2})]),
     fight(2, [made('hook', {goldLog: 12}), made('midasDiary', {goldLog: 7, incomeLog: 4}), made('brassKnife', {goldLog: 50}, {slot: -1})]),
@@ -213,6 +213,26 @@ describe('goldBreakdown with gold made in combat', () => {
 
         expect(breakdown.combat.amount).toBe(0);
         expect(breakdown.totalEarned).toBe(0);
+    });
+});
+
+describe('incomeByDay', () => {
+    it('gives each day\'s income with what items added in the combat of the day before', () => {
+        const events = [event(5, 2, 'income', 45), event(9, 3, 'income', 52), event(12, 4, 'income', 52)];
+
+        expect(incomeByDay(events, FIGHTS)).toEqual([
+            {day: 2, fromItems: 3, paid: 45},
+            {day: 3, fromItems: 4, paid: 52},
+            {day: 4, fromItems: 0, paid: 52},
+        ]);
+    });
+
+    it('adds up a day\'s income when it arrived in two parts, and skips a day with none', () => {
+        expect(incomeByDay([event(5, 2, 'income', 40), event(6, 2, 'income', 5), event(9, 4, 'gold', 30)], [])).toEqual([{day: 2, fromItems: 0, paid: 45}]);
+    });
+
+    it('never shows items adding more than was paid', () => {
+        expect(incomeByDay([event(5, 3, 'income', 2)], FIGHTS)).toEqual([{day: 3, fromItems: 2, paid: 2}]);
     });
 });
 
