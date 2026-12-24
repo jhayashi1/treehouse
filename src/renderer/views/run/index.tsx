@@ -1,10 +1,11 @@
 import type {JSX} from 'react';
 
 import {Link, useNavigate, useParams} from '@tanstack/react-router';
-import {ArrowLeft, HeartPulse, Info, SearchX, Trash2} from 'lucide-react';
+import {ArrowLeft, Info, SearchX, Trash2} from 'lucide-react';
 import {useState} from 'react';
 
 import {Page} from '@/components/page';
+import {PerkIcon} from '@/components/perk-icon';
 import {Pill} from '@/components/pill';
 import {ResultBadge} from '@/components/result-badge';
 import {StatIcon} from '@/components/stat-icon';
@@ -117,6 +118,22 @@ const formatRatingHint = (before: null | number, after: null | number): string |
     return `${signed} rating (${formatNumber(before)} to ${formatNumber(after)})`;
 };
 
+const TrophyRack = ({trophies}: {trophies: number}): JSX.Element => (
+    <span
+        aria-label={`${String(trophies)} of ${String(WIN_TROPHIES)} trophies`}
+        className='inline-flex items-center gap-0.5 rounded-[4px] px-1.5 py-1 well'
+    >
+        {Array.from({length: WIN_TROPHIES}, (_, index) => (
+            <StatIcon
+                bare
+                className={index < trophies ? 'size-3.5' : 'size-3.5 opacity-25 grayscale'}
+                key={`:${String(index)}`}
+                stat='trophies'
+            />
+        ))}
+    </span>
+);
+
 const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
     const won = fights.filter((fight) => fight.result === 'win').length;
     const lost = fights.filter((fight) => fight.result === 'loss').length;
@@ -129,6 +146,7 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
         <div className='grid grid-cols-3 gap-3 xl:grid-cols-6'>
             <StatTile
                 accent='var(--gold)'
+                glow
                 hint={formatRatingHint(run.ratingBefore, run.ratingAfter)}
                 icon={<StatIcon stat='trophies' />}
                 label='Trophies'
@@ -152,7 +170,7 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                 value={formatOptional(run.level)}
             />
             <StatTile
-                icon={<HeartPulse className='text-success' />}
+                icon={<StatIcon stat='maxhp' />}
                 label='Max health'
                 value={formatOptional(run.maxHp)}
             />
@@ -258,9 +276,25 @@ export const RunDetail = (): JSX.Element => {
                     <BackLink />
                 </div>
             )}
-            before={<ResultBadge result={runResult(run)} />}
+            before={(
+                <span className='inline-flex items-center gap-2'>
+                    {run.perk && (
+                        <PerkIcon
+                            className='size-8 rounded-[5px] border border-primary/35 shadow-sm'
+                            name={run.perk.name}
+                            perk={run.perk.key}
+                        />
+                    )}
+                    <ResultBadge result={runResult(run)} />
+                </span>
+            )}
             subtitle={recorded ? undefined : 'From the game\'s save file'}
-            tags={run.mode !== 'unknown' && <Pill tone='muted'>{MODE_LABELS[run.mode]}</Pill>}
+            tags={(
+                <span className='inline-flex items-center gap-2'>
+                    {run.mode !== 'unknown' && <Pill tone='muted'>{MODE_LABELS[run.mode]}</Pill>}
+                    {run.trophies !== null && <TrophyRack trophies={run.trophies} />}
+                </span>
+            )}
             title={`Run on ${formatDate(run.playedOn)}`}
         >
             <div className='flex flex-col gap-4'>

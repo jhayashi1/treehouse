@@ -14,10 +14,10 @@ interface SegmentedProps<Value extends string> {
     value     : Value;
 }
 
-const ITEM = 'h-7 rounded-md border border-transparent px-2.5 text-xs text-muted-foreground hover:bg-accent/60 active:bg-accent';
+const ITEM = 'h-7 rounded-[4px] border border-transparent px-2.5 text-xs text-muted-foreground hover:bg-accent/60 active:bg-accent';
 
 const TONES = {
-    amber: 'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground',
+    amber: 'data-[state=on]:border-primary/40 data-[state=on]:bg-primary data-[state=on]:font-semibold data-[state=on]:text-primary-foreground',
     quiet: 'data-[state=on]:border-[var(--border-strong)] data-[state=on]:bg-secondary data-[state=on]:text-foreground',
 };
 
@@ -25,7 +25,7 @@ const TONES = {
 export const Segmented = <Value extends string>({className, label, onChange, options, tone = 'quiet', value}: SegmentedProps<Value>): JSX.Element => (
     <ToggleGroup
         aria-label={label}
-        className={cn('well shrink-0 p-[3px]', className)}
+        className={cn('well shrink-0 rounded-[5px] p-[3px]', className)}
         onValueChange={(next) => {
             const chosen = options.find((option) => option.value === next);
             // Pressing the choice already taken would otherwise leave none.

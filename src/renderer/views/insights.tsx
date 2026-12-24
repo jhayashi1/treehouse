@@ -81,12 +81,12 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
         setSort((current) => nextSort(current, key, key !== 'name'));
     };
     if (rows.length === 0) {
-        return <p className='rounded-xl p-6 text-sm text-muted-foreground surface'>{empty}</p>;
+        return <p className='rounded-md p-6 text-sm text-muted-foreground surface'>{empty}</p>;
     }
     return (
         <div className='flex flex-col gap-3'>
             <Highlights rows={rows} />
-            <div className='overflow-hidden rounded-xl surface'>
+            <div className='overflow-hidden rounded-md surface'>
                 <Table>
                     <TableHeader>
                         <TableRow className='hover:bg-transparent'>

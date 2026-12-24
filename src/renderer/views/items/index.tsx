@@ -41,11 +41,12 @@ interface Column {
 }
 
 interface HighlightProps {
-    detail: string;
-    label : string;
-    onOpen: (item: string) => void;
-    stat  : ItemStat;
-    value : string;
+    detail   : string;
+    featured?: boolean;
+    label    : string;
+    onOpen   : (item: string) => void;
+    stat     : ItemStat;
+    value    : string;
 }
 
 interface HighlightsProps {
@@ -121,16 +122,19 @@ const COLUMNS: Column[] = [
     {cell: (stat) => stat.avgBuyDay?.toFixed(1), key: 'avgBuyDay', label: 'Avg day first bought', lenses: ['all', 'combat'], roomy: true},
 ];
 
-const Highlight = ({detail, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
+const Highlight = ({detail, featured = false, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
     <button
-        className='flex min-w-0 items-center gap-3.5 rounded-xl p-3.5 text-left outline-none surface hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent'
+        className={cn(
+            'flex min-w-0 items-center gap-3.5 rounded-md p-3.5 text-left outline-none hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent',
+            featured ? 'surface-featured' : 'surface'
+        )}
         onClick={() => {
             onOpen(stat.item);
         }}
         type='button'
     >
         <span
-            className='flex size-12 shrink-0 items-center justify-center rounded-xl socket'
+            className='flex size-12 shrink-0 items-center justify-center rounded-md socket'
             data-rarity={stat.rarity?.toLowerCase()}
         >
             <ItemIcon
@@ -139,7 +143,7 @@ const Highlight = ({detail, label, onOpen, stat, value}: HighlightProps): JSX.El
             />
         </span>
         <span className='min-w-0'>
-            <span className='block truncate text-xs font-medium tracking-wider text-muted-foreground uppercase'>{label}</span>
+            <span className='block truncate text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase'>{label}</span>
             <span className='mt-0.5 block truncate text-sm font-semibold'>{`${stat.name}, ${value}`}</span>
             <span className='mt-0.5 block truncate text-xs text-muted-foreground tabular-nums'>{detail}</span>
         </span>
@@ -157,6 +161,7 @@ const Highlights = ({onOpen, stats}: HighlightsProps): JSX.Element | null => {
             {winning && (
                 <Highlight
                     detail={`Won ${String(winning.wins)} of ${plural(winning.runs, 'run')}, ${winning.avgTrophies.toFixed(1)} trophies on average`}
+                    featured
                     label={`Best win rate (${String(HIGHLIGHT_RUNS)}+)`}
                     onOpen={onOpen}
                     stat={winning}
@@ -283,7 +288,7 @@ const ItemTable = ({onOpen, stats}: ItemTableProps): JSX.Element => {
             <Toolbar end={<p className='text-xs text-muted-foreground tabular-nums'>{`Showing ${plural(visible.length, 'item')}`}</p>}>
                 <RunFilters />
             </Toolbar>
-            <div className='overflow-hidden rounded-xl surface'>
+            <div className='overflow-hidden rounded-md surface'>
                 <Table>
                     <TableHeader>
                         <TableRow className='hover:bg-transparent'>

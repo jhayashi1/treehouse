@@ -1,9 +1,10 @@
 import type {JSX, ReactNode} from 'react';
 
 import {useNavigate, useSearch} from '@tanstack/react-router';
-import {ChevronRight, Timer} from 'lucide-react';
+import {ChevronRight} from 'lucide-react';
 
 import type {DayRow} from '@/lib/run-detail';
+import type {Stat} from '@/lib/symbols';
 
 import {EncounterChip} from '@/components/encounter-chip';
 import {GainChips} from '@/components/item-gains';
@@ -18,7 +19,7 @@ import {gainsBetween} from '@/lib/gains';
 import {dayRows, fightDamage} from '@/lib/run-detail';
 import {cn} from '@/lib/utils';
 
-import type {FightItem, FightRecord, RunEvent} from '../../../shared/live';
+import type {DotDamage, FightItem, FightRecord, RunEvent} from '../../../shared/live';
 
 interface ColumnProps {
     children: ReactNode;
@@ -46,10 +47,19 @@ interface HealthBarProps {
 
 interface SideProps {
     // Your side's color, or the opponent's.
-    color: string;
-    items: FightItem[];
-    owner: string;
+    color  : string;
+    dots?  : DotDamage;
+    fatigue: number;
+    items  : FightItem[];
+    owner  : string;
 }
+
+const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
+    {key: 'burn', label: 'Burn', stat: 'burn'},
+    {key: 'poison', label: 'Poison', stat: 'poison'},
+    {key: 'bleed', label: 'Bleed', stat: 'bleedDamage'},
+    {key: 'shock', label: 'Shock', stat: 'shock'},
+];
 
 interface TimelineProps {
     events: RunEvent[];
@@ -100,72 +110,116 @@ const HealthBar = ({hp, maxHp, name, theirs = false}: HealthBarProps): JSX.Eleme
     );
 };
 
-const Side = ({color, items, owner}: SideProps): JSX.Element => (
-    <Column
-        end={items.length > 0 && (
-            <span className='flex shrink-0 items-center gap-3 text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase'>
-                <span className='w-12 text-right'>Triggers</span>
-                <span className='w-14 text-right'>Damage</span>
-            </span>
-        )}
-        title={(
-            <>
-                <span
-                    className='size-2 rounded-full'
-                    style={{backgroundColor: color}}
-                />
-                {owner}
-            </>
-        )}
-    >
-        {items.length === 0
-            ? <p className='text-xs text-muted-foreground'>No items recorded.</p>
-            : (
-                <ul className='flex flex-col gap-1.5'>
-                    {items.toSorted((a, b) => (b.counters.damageLog ?? 0) - (a.counters.damageLog ?? 0)).map((item) => (
-                        <li
-                            className='flex items-start justify-between gap-3 text-[0.8125rem]'
-                            key={item.id}
-                        >
-                            <span className='flex min-w-0 items-start gap-2'>
-                                <ItemIcon
-                                    className='size-6'
-                                    item={item.item}
-                                />
-                                <span className='min-w-0'>
-                                    <span className='block leading-6'>
-                                        {item.name}
-                                        {item.stars > 0 && <span className='ml-1 text-gold'>{stars(item.stars)}</span>}
-                                    </span>
-                                    <span className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden'>
-                                        <CounterChips
-                                            className='empty:hidden'
-                                            counters={item.counters}
-                                        />
-                                        {gainsBetween(item.before, item.stats).length > 0 && (
-                                            <GainChips
-                                                given={[]}
-                                                own={gainsBetween(item.before, item.stats)}
-                                            />
-                                        )}
-                                    </span>
-                                </span>
-                            </span>
-                            <span className='flex shrink-0 items-baseline gap-3 tabular-nums'>
-                                <span
-                                    className='w-12 text-right text-xs leading-6 text-muted-foreground'
-                                    title='Triggers'
-                                >
-                                    {formatNumber(item.counters.triggersLog ?? 0)}
-                                </span>
-                                <span className='w-14 text-right leading-6 font-semibold'>{formatNumber(item.counters.damageLog ?? 0)}</span>
-                            </span>
-                        </li>
-                    ))}
-                </ul>
+const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
+    const itemBleed = items.reduce((sum, item) => sum + (item.counters.bleedDamageLog ?? 0), 0);
+    const itemShock = items.reduce((sum, item) => sum + (item.counters.shockDmgLog ?? 0), 0);
+    const effectiveDots: DotDamage = {
+        bleed : Math.max(dots?.bleed ?? 0, itemBleed),
+        burn  : dots?.burn ?? 0,
+        poison: dots?.poison ?? 0,
+        shock : Math.max(dots?.shock ?? 0, itemShock),
+    };
+    const activeDots = DOT_ROWS.filter((row) => effectiveDots[row.key] > 0);
+    return (
+        <Column
+            end={items.length > 0 && (
+                <span className='flex shrink-0 items-center gap-3 text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase'>
+                    <span className='w-12 text-right'>Triggers</span>
+                    <span className='w-14 text-right'>Damage</span>
+                </span>
             )}
-    </Column>
-);
+            title={(
+                <>
+                    <span
+                        className='size-2 rounded-full'
+                        style={{backgroundColor: color}}
+                    />
+                    {owner}
+                </>
+            )}
+        >
+            {items.length === 0
+                ? <p className='text-xs text-muted-foreground'>No items recorded.</p>
+                : (
+                    <ul className='flex flex-col gap-1.5'>
+                        {items.toSorted((a, b) => (b.counters.damageLog ?? 0) - (a.counters.damageLog ?? 0)).map((item) => (
+                            <li
+                                className='flex items-start justify-between gap-3 text-[0.8125rem]'
+                                key={item.id}
+                            >
+                                <span className='flex min-w-0 items-start gap-2'>
+                                    <ItemIcon
+                                        className='size-6'
+                                        item={item.item}
+                                    />
+                                    <span className='min-w-0'>
+                                        <span className='block leading-6'>
+                                            {item.name}
+                                            {item.stars > 0 && <span className='ml-1 text-gold'>{stars(item.stars)}</span>}
+                                        </span>
+                                        <span className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden'>
+                                            <CounterChips
+                                                className='empty:hidden'
+                                                counters={item.counters}
+                                            />
+                                            {gainsBetween(item.before, item.stats).length > 0 && (
+                                                <GainChips
+                                                    given={[]}
+                                                    own={gainsBetween(item.before, item.stats)}
+                                                />
+                                            )}
+                                        </span>
+                                    </span>
+                                </span>
+                                <span className='flex shrink-0 items-baseline gap-3 tabular-nums'>
+                                    <span
+                                        className='w-12 text-right text-xs leading-6 text-muted-foreground'
+                                        title='Triggers'
+                                    >
+                                        {formatNumber(item.counters.triggersLog ?? 0)}
+                                    </span>
+                                    <span className='w-14 text-right leading-6 font-semibold'>{formatNumber(item.counters.damageLog ?? 0)}</span>
+                                </span>
+                            </li>
+                        ))}
+                        {activeDots.map((row) => (
+                            <li
+                                className='flex items-center justify-between gap-3 border-t border-border/40 pt-1 text-[0.8125rem] first-of-type:mt-0.5'
+                                key={row.key}
+                            >
+                                <span className='flex items-center gap-2 font-medium'>
+                                    <span className='flex size-6 items-center justify-center'>
+                                        <StatIcon
+                                            bare
+                                            className='size-4'
+                                            stat={row.stat}
+                                        />
+                                    </span>
+                                    {row.label}
+                                </span>
+                                <span className='w-14 text-right font-semibold tabular-nums'>{formatNumber(effectiveDots[row.key])}</span>
+                            </li>
+                        ))}
+                        {fatigue > 0 && (
+                            <li className='flex items-center justify-between gap-3 border-t border-border/40 pt-1 text-[0.8125rem]'>
+                                <span className='flex items-center gap-2 font-medium'>
+                                    <span className='flex size-6 items-center justify-center'>
+                                        <StatIcon
+                                            bare
+                                            className='size-4'
+                                            stat='fatigue'
+                                        />
+                                    </span>
+                                    Fatigue
+                                </span>
+                                <span className='w-14 text-right font-semibold tabular-nums'>{formatNumber(fatigue)}</span>
+                            </li>
+                        )}
+                    </ul>
+                )}
+        </Column>
+    );
+};
 
 const Fight = ({fight}: FightProps): JSX.Element => {
     const inTower = fight.items.filter((item) => item.slot > 0);
@@ -184,9 +238,10 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                     className='inline-flex shrink-0 items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground tabular-nums'
                     title={`Fight lasted ${formatDuration(fight.durationMs)}`}
                 >
-                    <Timer
-                        aria-hidden
+                    <StatIcon
+                        bare
                         className='size-3.5'
+                        stat='cooldown'
                     />
                     {formatDuration(fight.durationMs)}
                 </span>
@@ -205,11 +260,15 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                     <div className='grid grid-cols-2 gap-6'>
                         <Side
                             color='var(--chart-1)'
+                            dots={fight.enemyDots}
+                            fatigue={fight.fatigue}
                             items={inTower.filter((item) => item.team === PLAYER)}
                             owner='Damage by your items'
                         />
                         <Side
                             color='var(--chart-2)'
+                            dots={fight.playerDots}
+                            fatigue={fight.fatigue}
                             items={inTower.filter((item) => item.team !== PLAYER)}
                             owner={`Damage by ${fight.enemyName ?? 'the opponent'}`}
                         />
@@ -298,9 +357,10 @@ const Day = ({fights, onToggle, open, row}: DayProps): JSX.Element => {
                                         {fights[0].enemyName ?? 'an opponent'}
                                     </span>
                                     <span className='inline-flex shrink-0 items-center gap-1 text-muted-foreground'>
-                                        <Timer
-                                            aria-hidden
+                                        <StatIcon
+                                            bare
                                             className='size-3.5'
+                                            stat='cooldown'
                                         />
                                         {formatDuration(fights[0].durationMs)}
                                     </span>

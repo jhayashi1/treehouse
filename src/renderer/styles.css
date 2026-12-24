@@ -6,7 +6,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
+    --font-display: 'Sitka Display', 'Sitka Heading', 'Sitka Text', Georgia, serif;
+    --font-heading: var(--font-display);
     --font-sans: 'Geist Variable', sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -61,27 +62,27 @@
 :root,
 .dark {
     color-scheme: dark;
-    --background: oklch(0.145 0.01 62);
-    --foreground: oklch(0.955 0.012 80);
-    --card: oklch(0.195 0.013 65);
-    --card-foreground: oklch(0.955 0.012 80);
-    --popover: oklch(0.225 0.015 65);
-    --popover-foreground: oklch(0.955 0.012 80);
-    --well: oklch(0.155 0.01 62);
+    --background: oklch(0.155 0.014 48);
+    --foreground: oklch(0.955 0.015 80);
+    --card: oklch(0.205 0.017 50);
+    --card-foreground: oklch(0.955 0.015 80);
+    --popover: oklch(0.235 0.019 52);
+    --popover-foreground: oklch(0.955 0.015 80);
+    --well: oklch(0.145 0.013 46);
     --primary: oklch(0.79 0.145 76);
     --primary-foreground: oklch(0.19 0.03 70);
-    --secondary: oklch(0.255 0.016 67);
-    --secondary-foreground: oklch(0.955 0.012 80);
-    --muted: oklch(0.245 0.015 66);
-    --muted-foreground: oklch(0.7 0.026 75);
-    --accent: oklch(0.265 0.018 67);
-    --accent-foreground: oklch(0.955 0.012 80);
+    --secondary: oklch(0.265 0.019 54);
+    --secondary-foreground: oklch(0.955 0.015 80);
+    --muted: oklch(0.25 0.018 52);
+    --muted-foreground: oklch(0.72 0.028 72);
+    --accent: oklch(0.275 0.021 54);
+    --accent-foreground: oklch(0.955 0.015 80);
     --destructive: oklch(0.67 0.18 25);
     --success: oklch(0.74 0.15 152);
     --gold: oklch(0.82 0.14 85);
-    --border: oklch(0.85 0.05 75 / 9%);
-    --border-strong: oklch(0.85 0.05 75 / 18%);
-    --input: oklch(0.85 0.05 75 / 14%);
+    --border: oklch(0.85 0.05 72 / 11%);
+    --border-strong: oklch(0.84 0.09 76 / 24%);
+    --input: oklch(0.85 0.05 72 / 15%);
     --ring: oklch(0.79 0.145 76 / 60%);
     /*
      * Chart series, in this fixed order. Checked for colorblind separation and contrast
@@ -94,14 +95,14 @@
     --chart-4: #d28e05;
     --chart-5: #e24d8b;
     --violet: #8f6fe8;
-    --radius: 0.625rem;
-    --sidebar: oklch(0.128 0.009 62);
-    --sidebar-foreground: oklch(0.955 0.012 80);
+    --radius: 0.375rem;
+    --sidebar: oklch(0.132 0.012 46);
+    --sidebar-foreground: oklch(0.955 0.015 80);
     --sidebar-primary: oklch(0.79 0.145 76);
     --sidebar-primary-foreground: oklch(0.19 0.03 70);
-    --sidebar-accent: oklch(0.2 0.014 65);
-    --sidebar-accent-foreground: oklch(0.955 0.012 80);
-    --sidebar-border: oklch(0.85 0.05 75 / 9%);
+    --sidebar-accent: oklch(0.21 0.017 50);
+    --sidebar-accent-foreground: oklch(0.955 0.015 80);
+    --sidebar-border: oklch(0.84 0.09 76 / 14%);
     --sidebar-ring: oklch(0.79 0.145 76 / 60%);
 }
 
@@ -114,17 +115,78 @@
     -webkit-app-region: no-drag;
 }
 
-/* A raised walnut card: a hairline edge and a lit top bevel. */
+/* A raised walnut plaque: a hairline edge, a lit top bevel, and subtle brass inner trim. */
 @utility surface {
+    background-image: linear-gradient(180deg, oklch(0.23 0.018 50 / 70%) 0%, transparent 100%);
     background-color: var(--card);
     border: 1px solid var(--border);
-    box-shadow: inset 0 1px 0 oklch(0.95 0.04 80 / 4%), 0 8px 24px -16px oklch(0 0 0 / 70%);
+    box-shadow:
+        inset 0 1px 0 oklch(0.95 0.05 80 / 7%),
+        inset 0 0 0 1px oklch(0.79 0.145 76 / 4%),
+        0 8px 20px -14px oklch(0 0 0 / 80%);
+}
+
+/* A focal brass-framed oak plaque with a recessed double bevel. */
+@utility surface-featured {
+    background-image: linear-gradient(180deg, oklch(0.25 0.022 52 / 90%) 0%, oklch(0.195 0.016 48 / 95%) 100%);
+    background-color: var(--card);
+    border: 1px solid oklch(0.79 0.145 76 / 28%);
+    box-shadow:
+        inset 0 0 0 2px oklch(0.145 0.013 46),
+        inset 0 0 0 3px oklch(0.79 0.145 76 / 13%),
+        0 10px 24px -14px oklch(0 0 0 / 85%);
 }
 
 /* A recess cut into a card, for rows, tracks and empty tower cells. */
 @utility well {
     background-color: var(--well);
-    border: 1px solid oklch(0.85 0.05 75 / 6%);
+    border: 1px solid oklch(0.85 0.05 72 / 8%);
+    box-shadow: inset 0 2px 5px oklch(0 0 0 / 35%);
+}
+
+/* Atmospheric vignetted backdrop behind page headers, echoing the game's misty sky. */
+@utility hero-banner {
+    background-image:
+        radial-gradient(620px 180px at 14% 0%, oklch(0.79 0.145 76 / 11%), transparent 70%),
+        radial-gradient(500px 160px at 86% 10%, oklch(0.6 0.06 235 / 8%), transparent 75%),
+        linear-gradient(180deg, oklch(0.21 0.018 50 / 75%) 0%, oklch(0.165 0.014 48 / 45%) 78%, transparent 100%);
+    border-bottom: 1px solid oklch(0.79 0.145 76 / 14%);
+}
+
+/* Subtle gold left-edge wash for flawless 10/10 10-life wins. */
+@utility flawless-row {
+    background-image: linear-gradient(90deg, oklch(0.79 0.145 76 / 8%) 0%, transparent 45%);
+    box-shadow: inset 2px 0 0 oklch(0.79 0.145 76 / 80%);
+}
+
+/* Rarity-tinted radial glow for the Item Inspector drawer header. */
+@utility rarity-glow {
+    --rarity: #baafa0;
+    background-image: radial-gradient(340px 170px at 50% 0%, color-mix(in srgb, var(--rarity) 18%, transparent), transparent 72%);
+    &[data-rarity='rare'] {
+        --rarity: #4da3ff;
+    }
+    &[data-rarity='epic'] {
+        --rarity: #a855f7;
+    }
+    &[data-rarity='legendary'] {
+        --rarity: #f59e0b;
+    }
+    &[data-rarity='cursed'] {
+        --rarity: #e24d8b;
+    }
+    &[data-rarity='forged'] {
+        --rarity: #e76624;
+    }
+    &[data-rarity='special'] {
+        --rarity: #00a888;
+    }
+}
+
+/* Editorial fantasy display serif matching the game's own Sitka typeface. */
+@utility font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
 }
 
 /* An item's setting, rimmed and tinted by its rarity. The rarity is in data-rarity, in
@@ -211,7 +273,17 @@
     }
     body {
         @apply bg-background text-foreground antialiased;
-        background-image: radial-gradient(900px 320px at 55% -120px, oklch(0.79 0.145 76 / 7%), transparent 70%);
+        background-image: radial-gradient(900px 320px at 55% -120px, oklch(0.79 0.145 76 / 8%), transparent 70%);
+        position: relative;
+    }
+    body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.028;
+        z-index: 50;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
     html,
     body,

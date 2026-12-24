@@ -1,7 +1,7 @@
 import type {JSX, ReactNode} from 'react';
 
 import {Link} from '@tanstack/react-router';
-import {ArrowRight, Award, Swords} from 'lucide-react';
+import {ArrowRight} from 'lucide-react';
 
 import type {LiveView} from '@/lib/live';
 
@@ -153,7 +153,13 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                         />
                         {ratingAfter !== null && (
                             <StatCell
-                                icon={<Award className='size-4 text-gold' />}
+                                icon={(
+                                    <StatIcon
+                                        bare
+                                        className='size-4'
+                                        stat='trophies'
+                                    />
+                                )}
                                 label='Rating'
                                 note={delta === null ? undefined : (
                                     <span className={cn('font-semibold', delta > 0 && 'text-success', delta < 0 && 'text-destructive')}>
@@ -165,7 +171,13 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                         )}
                         {avgEnemyRating !== null && (
                             <StatCell
-                                icon={<Swords className='size-4 text-chart-2' />}
+                                icon={(
+                                    <StatIcon
+                                        bare
+                                        className='size-4'
+                                        stat='damage'
+                                    />
+                                )}
                                 label='Avg. enemy rating'
                                 value={formatFull(avgEnemyRating)}
                             />
@@ -229,7 +241,13 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                     />
                     {avgEnemyRating !== null && (
                         <StatCell
-                            icon={<Swords className='size-4 text-chart-2' />}
+                            icon={(
+                                <StatIcon
+                                    bare
+                                    className='size-4'
+                                    stat='damage'
+                                />
+                            )}
                             label='Avg. enemy rating'
                             value={formatFull(avgEnemyRating)}
                         />

@@ -45,3 +45,6 @@
 - **What happened**: Several helpers edited one folder at once. They had to be told which files to leave alone, saw each other's half-finished changes as failures, and one build could trip another.
 - **Rule**: Give each parallel piece of work its own git worktree and branch, and merge when it passes its checks.
 - **Rule**: Agree the shared types first, in one commit, before the pieces that depend on them start.
+
+## Game Icons First
+- Prefer Oaken Tower's own extracted sprites via `<StatIcon stat='...' />` (e.g., `lives`, `day`, `damage`, `maxhp`, `trophies`, `gold`, `reroll`, `lucky`, `cooldown`) over generic Lucide icons wherever a matching game sprite exists.

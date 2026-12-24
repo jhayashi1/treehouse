@@ -167,10 +167,13 @@ export const Inspector = ({item, onChange, stats}: InspectorProps): JSX.Element 
                     openedFrom.current = document.activeElement;
                 }}
             >
-                <SheetHeader className='flex-row items-center gap-3 border-b p-5'>
+                <SheetHeader
+                    className='flex-row items-center gap-3.5 border-b border-primary/15 p-5 rarity-glow'
+                    data-rarity={stat?.rarity?.toLowerCase()}
+                >
                     {item !== undefined && (
                         <span
-                            className='flex size-14 shrink-0 items-center justify-center rounded-xl socket'
+                            className='flex size-14 shrink-0 items-center justify-center rounded-md socket'
                             data-rarity={stat?.rarity?.toLowerCase()}
                         >
                             <ItemIcon
@@ -179,10 +182,18 @@ export const Inspector = ({item, onChange, stats}: InspectorProps): JSX.Element 
                             />
                         </span>
                     )}
-                    <div>
-                        <SheetTitle className='text-lg font-semibold'>{stat?.name ?? 'Nothing on record'}</SheetTitle>
-                        <SheetDescription className='text-xs'>
-                            {stat ? [stat.rarity, `${plural(stat.runs, 'run')} in the final tower`].filter(Boolean).join(', ') : 'None of the runs these filters leave had this item.'}
+                    <div className='min-w-0'>
+                        {stat?.rarity && (
+                            <span
+                                className='mb-1 inline-block rounded-[3px] px-1.5 py-0.5 text-[0.625rem] leading-none font-semibold tracking-wider uppercase socket'
+                                data-rarity={stat.rarity.toLowerCase()}
+                            >
+                                {stat.rarity}
+                            </span>
+                        )}
+                        <SheetTitle className='font-display text-xl leading-tight font-bold text-[#f6ecd9]'>{stat?.name ?? 'Nothing on record'}</SheetTitle>
+                        <SheetDescription className='mt-0.5 text-xs'>
+                            {stat ? `${plural(stat.runs, 'run')} in the final tower` : 'None of the runs these filters leave had this item.'}
                         </SheetDescription>
                     </div>
                 </SheetHeader>

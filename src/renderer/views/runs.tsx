@@ -66,14 +66,14 @@ const SOURCES: {label: string; value: Choice<SourceFilter>}[] = [
 ];
 
 const RecentForm = ({form}: FormProps): JSX.Element => (
-    <div className='flex shrink-0 items-center gap-2 rounded-lg px-3 py-1.5 text-xs surface'>
+    <div className='flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-xs well'>
         <span className='text-muted-foreground'>{`Last ${String(form.length)}, newest first`}</span>
         <ol className='flex items-center gap-1'>
             {form.map((result, index) => (
                 <li
                     className={cn(
-                        'flex size-4 items-center justify-center rounded-sm text-[0.625rem] font-bold',
-                        result === 'win' ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive'
+                        'flex size-4.5 items-center justify-center rounded-[3px] border text-[0.625rem] font-bold',
+                        result === 'win' ? 'border-success/35 bg-success/16 text-success' : 'border-destructive/35 bg-destructive/16 text-destructive'
                     )}
                     key={`:${String(index)}`}
                 >
@@ -203,9 +203,10 @@ const RunRow = ({isLive, run}: RunRowProps): JSX.Element => {
             setConfirming(false);
         }
     };
+    const flawless = run.trophies === WIN_TROPHIES && run.lives === FULL_LIVES;
     return (
         <TableRow
-            className='group h-13 cursor-pointer has-[a:focus-visible]:bg-muted/50'
+            className={cn('group h-13 cursor-pointer has-[a:focus-visible]:bg-muted/50', flawless && 'flawless-row')}
             onClick={(event) => {
                 // The link and delete controls handle their own clicks, and the build is there to be looked at.
                 if (!(event.target as Element).closest('a, button, ul')) {
@@ -243,7 +244,16 @@ const RunRow = ({isLive, run}: RunRowProps): JSX.Element => {
                     : <ResultBadge result={runResult(run)} />}
             </TableCell>
             <TableCell className={cn('text-right font-semibold tabular-nums', run.trophies === WIN_TROPHIES && 'text-gold')}>
-                {`${String(run.trophies ?? '-')}/${String(WIN_TROPHIES)}`}
+                <span className='inline-flex items-center justify-end gap-1'>
+                    {run.trophies === WIN_TROPHIES && (
+                        <StatIcon
+                            bare
+                            className='size-3.5'
+                            stat='trophies'
+                        />
+                    )}
+                    {`${String(run.trophies ?? '-')}/${String(WIN_TROPHIES)}`}
+                </span>
             </TableCell>
             <TableCell className={cn('text-right tabular-nums', run.lives === FULL_LIVES && 'text-success', run.lives === 0 && 'text-destructive')}>
                 {run.lives ?? '-'}
@@ -313,7 +323,7 @@ const RunTable = ({runs}: RunsProps): JSX.Element => {
     const liveRunId = useLiveRunId();
     const visible = matchRuns(runs, filters);
     return (
-        <div className='overflow-hidden rounded-xl surface'>
+        <div className='overflow-hidden rounded-md surface'>
             <Table>
                 <TableHeader>
                     <TableRow className='hover:bg-transparent'>

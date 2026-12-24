@@ -20,7 +20,7 @@ import {insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} fr
 const createWindow = (): BrowserWindow => {
     const window = new BrowserWindow({
         autoHideMenuBar: true,
-        backgroundColor: '#0d0906',
+        backgroundColor: '#120d0a',
         height         : 860,
         icon           : join(app.getAppPath(), 'build/icon.png'),
         minHeight      : 640,
@@ -29,7 +29,7 @@ const createWindow = (): BrowserWindow => {
         title          : 'Oaken Tracker',
         titleBarOverlay: {
             color      : '#00000000',
-            height     : 36,
+            height     : 46,
             symbolColor: '#b7a999',
         },
         titleBarStyle : 'hidden',

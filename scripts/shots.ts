@@ -159,7 +159,7 @@ const base: Sample = {
 // One moment of a fight: how much each side has done so far.
 const fighting = (sample: Partial<Sample>, mine: LiveItem[], dealt: number, taken: number, opponent: string): Partial<Sample> => ({
     ...sample,
-    enemy    : {hp: 620 - dealt, maxHp: 620},
+    enemy    : {dots: {bleed: 0, burn: 0, poison: Math.round(dealt / 4), shock: 0}, hp: 620 - dealt, maxHp: 620},
     enemyName: opponent,
     items    : [
         ...mine.map((owned, index) => (owned.slot > 0
@@ -401,7 +401,6 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '08-insights-encounters', route: '/insights', steps: press('Encounters', 'tab')},
     {name: '09-settings', route: '/settings'},
     {height: 1100, name: '09-settings-diagnostics', route: '/settings', steps: press('Show the details')},
-    {name: '10-sidebar-collapsed', route: '/runs', steps: press('Toggle Sidebar')},
 ] : [
     {name: 'real-runs', route: '/runs'},
     {height: 2700, name: 'real-run', route: `${runRoute}?day=2`},
