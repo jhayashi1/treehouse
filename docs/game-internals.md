@@ -1,0 +1,64 @@
+# Oaken Tower Internals Reference
+
+Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMaker YYC x64 on Windows).
+
+## Game Files on Disk
+
+- **Executable**: `<SteamLibrary>\steamapps\common\Oaken Tower\oakenTower.exe`
+  - Compiled with GameMaker YYC, so variable names live as NUL-terminated C strings inside the executable image (not in a `VARI` chunk of `data.win`).
+- **Asset bundle**: `<SteamLibrary>\steamapps\common\Oaken Tower\data.win`
+  - IFF `FORM` container with `OBJT` (object names, parent indices, sprite indices), `SPRT`, `TPAG`, `STRG`, `TXTR` (QOI texture pages, usually bzip2-compressed).
+- **Localization & item text**: `<SteamLibrary>\steamapps\common\Oaken Tower\locales\en.json`
+  - Contains `item`, `potions`, and `encounters` maps keyed by snake_case display names (e.g., `hunter_s_tome`, `diamond_axe`).
+  - Note: some internal object names differ from display names (e.g., `obj_twinfangs` is displayed as **Cutlass**).
+- **Save file**: `%LOCALAPPDATA%\autoWeapons\otSave.ini`
+  - Rewritten wholesale by the game; contains encoded match history entries (`match1`, etc.).
+
+## Instance Memory Layout (`src/reader/session.ts`)
+
+| Offset | Field | Notes |
+| --- | --- | --- |
+| `0x08` | Var map pointer | GameMaker instance variable map |
+| `0xB0` | Flags (`uint32`) | `FLAG_LIVE = 0x400` distinguishes live instances from destroyed/spare copies |
+| `0xB4` | Instance ID (`uint32`) | Monotonic `100_000`..`100_000_000` |
+| `0xB8` | Object index (`uint32`) | Index into `data.win` `OBJT` table |
+| `0xEC` / `0xF0` | `x`, `y` (`float32`) | Screen draw position (used to distinguish shelf offers from chest rewards and map special slots) |
+
+## Object Hierarchies
+
+| Parent Object | What it represents |
+| --- | --- |
+| `obj_itemParent` (has `damageLog`) | Equipped tower items (slots `1..6` player, `7..12` opponent) and pouch items (negative slots) |
+| `obj_potionParent` | 81 potions & consumables (vials, elixirs, shards, candies, essences, tonics) |
+| `obj_shopItemParent` (`obj_<key>Shop`) | Shop shelf offers (near `obj_shelf` / `obj_shelfSmall` by Y position) and chest/reward picks (elsewhere) |
+| `obj_encounterParent` | Encounter characters offered |
+| `obj_encounterSkillParent` | Encounter skills offered after choosing a character |
+| `obj_slotParent` | Special tower slots (e.g., `obj_slotNight`, `obj_slotShield`) |
+| `obj_avatarGame` | Side avatar carrying real opponent name (`team === 2` → `name`) |
+| `obj_suddenDeath` | Fatigue controller (`start === 1`, `damage`, `dmgcounter`) |
+| `obj_reroll` | Shop reroll button (`price`, `rolls`) |
+| `obj_ctrlGame` / `obj_ctrlMenu` | Run vs menu presence (note `obj_ctrlGame` briefly unloads during battle prep) |
+
+## Key Globals
+
+- **XOR-masked (`_obf_<name>` + `_xor_key`)**:
+  `gold`, `trophies`, `lives`, `day`, `income`, `level`, `playerxp`, `playermaxxp`, `luck`, `playermaxhp`, `rating`
+- **Plain globals**:
+  - `incombat`, `shopOpen`, `endScreen`, `speedup` (`1` or `2`)
+  - `totalDamage`, `totalDamageEnemy`
+  - `totalEnemyRating` (cumulative sum of opponents' ratings faced so far in the run; average = `round(totalEnemyRating / day)`)
+  - `packs` (array of `obj_type*` object refs), `perkSelected` (numeric index → `perk<N>`)
+  - `match1` (newest encoded match record, populated on end screen / menu)
+- **Known decoys (do NOT use)**:
+  - `enemy_fake_name` — unused placeholder
+  - `enemyStatsJson` — actually the player's own record
+
+## Item Variables
+
+- **Stats (`ITEM_STATS`)**: `damage`, `crit`, `shield`, `heal`, `poison`, `burn`, `bleed`, `shock`, `multicast`, `cooldown`, `charges`, `lifesteal`, `haste`, `slow`
+  - `<stat>`: permanent value
+  - `<stat>Orig`: printed base value
+  - `<stat>Temp`: in-fight temporary bonus (`0` outside combat) for all stats **except** `cooldownTemp`, which holds the current cooldown itself (`=== cooldown` outside combat, and divided by `speedup` while `incombat === 1`).
+- **Combat-log counters (`ITEM_COUNTERS`)**:
+  `damageLog`, `triggersLog`, `critsLog`, `poisonLog`, `burnLog`, `bleedLog`, `bleedDamageLog`, `shockLog`, `shockDmgLog`, `shieldLog`, `healLog`, `goldLog`, `incomeLog`, `generatedLog`, `maxhpLog`, `cleansedLog`.
+- **Neighbour arrows**: `buffTop`, `buffBot`, `buffLeft`, `buffRight` — indicate UI interaction arrows, NOT necessarily that the item grants stats to that neighbour.

@@ -1,0 +1,54 @@
+# AGENTS.md
+
+Working guide and hard-won lessons for agents contributing to **Oaken Tracker** (`oaken-tower-stats`).
+
+See also:
+- [docs/architecture.md](docs/architecture.md) — process layout, data flow, and persistence
+- [docs/decisions.md](docs/decisions.md) — architectural and product decisions (and why)
+- [docs/game-internals.md](docs/game-internals.md) — verified Oaken Tower memory, save, and asset internals
+
+## Stack & Commands
+
+- **Package manager**: `bun` (`packageManager` in `package.json`). Use `bun run <script>`.
+- **Runtime**: Electron 45 (`electron-vite`), React 19, Tailwind CSS v4, shadcn/ui + Magic UI, TanStack Router & Query, Recharts, built-in `node:sqlite`, `koffi` (Win32 FFI).
+- **Checks** (run before considering any change done):
+  - `bun run types` — `tsc --noEmit`
+  - `bun run lint` — ESLint (includes `perfectionist` sorting and aligned `key-spacing`)
+  - `bun run test` — Vitest (`vitest run`)
+  - `bun run build` — production main/preload/renderer build into `out/`
+  - `bun run shots` (or `bun run shots --only=<prefix>`) — headless Chromium screenshots in `out/shots` and `out/shots/narrow`
+
+## Non-Negotiable Rules & Lessons Learned
+
+### 1. Never launch the Electron app window unasked
+- Do **not** run `bun run start` or `bun run preview` or open any window on the user's machine unless explicitly asked (the user may be mid-run in Oaken Tower).
+- Verify UI changes by running `bun run build` followed by `bun run shots` and reading the rendered PNGs in `out/shots` and `out/shots/narrow`. Check the overflow report printed by `shots.ts`.
+
+### 2. Never run `koffi` native scripts under Bun
+- Running scripts that load `koffi` (Win32 `ReadProcessMemory`) with `bun` crashes with a panic in `napi_reference_unref` during finalization.
+- Always run `koffi` scripts with Node via `./node_modules/.bin/tsx` (as `bun run probe` and `bun run capture` do).
+
+### 3. Windows AppData & MSIX virtualization
+- The app pins `userData` to `%APPDATA%\oaken-tracker` before `app.whenReady()` so dev and packaged builds share one database.
+- Processes launched as children of an MSIX/Microsoft Store app (such as Store Claude Desktop) have `%APPDATA%` transparently redirected by Windows VFS into `%LOCALAPPDATA%\Packages\<package>\LocalCache\Roaming\oaken-tracker`. Never launch the app from inside an MSIX sandbox if you want it to read/write the real database.
+
+### 4. Never guess game internals — verify empirically
+- Variable names can be misleading (e.g., `enemy_fake_name` is an unused placeholder; `enemyStatsJson` is the player's own record; `buffBot` arrows appear on items that merely *watch* a neighbour, not only items that buff it).
+- Verify against `oakenTower.exe` / `data.win` / `locales/en.json`, real captures (`bun run capture` + `bun run replay`), or a read-only `tsx` check before shipping assumptions.
+- Remember `cooldownTemp` is divided by `speedup` during combat (`incombat === 1`) but **not** outside combat.
+
+### 5. Hold combat state through the post-fight screen
+- When a fight ends, `incombat` flips to `0` (`phase` becomes `'between'`) while the opponent's tower and health bars are still on screen.
+- Anything derived from "currently fighting" (such as `fatigue` and pre-fight `before` stats in `src/renderer/lib/live.ts`) must stay held while `sample.items.some((item) => item.team !== 1)`, or values will vanish and dump into "Other damage" right after the fight ends.
+
+### 6. Database & Recorder discipline
+- **Real SQL tests**: Anything touching SQLite must have a test running `openDatabase(':memory:')`, not only pure reducer tests.
+- **Migrations are append-only**: Never edit an existing entry in `MIGRATIONS` (`src/main/db.ts`); always append a new migration.
+- **Delta persistence**: Report deltas (e.g., `goldGained`, `goldSpent`) and let SQLite accumulate them so restarting mid-run never overwrites earlier totals.
+- **Narrow `try/catch`**: Catch only the specific expected failure (e.g., decoding an incomplete match blob), never wrap DB transactions inside a parsing `try/catch`.
+- **Save-import tombstones**: Deleting a run from `runs` must mark `save_matches.deleted = 1` for its `save_hash` so `otSave.ini` does not re-import it.
+- **Merging readings**: When merging counters/stats over time, a field missing from a newer reading keeps its previous value.
+
+### 7. Electron ESM startup & parallel work
+- Never `await app.whenReady()` at the top level of an ESM main process (it deadlocks); use `void app.whenReady().then(...)`.
+- When running parallel helpers/agents, give each writer its own git worktree and branch, and agree on shared types first.
