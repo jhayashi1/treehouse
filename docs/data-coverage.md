@@ -85,9 +85,9 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Printed stats | Dropped | `LiveItem.base`. |
 | Item price, rarity in a combat | Dropped | `LiveItem.price`, `.rarity`. Final prices are in `final_build_items`. |
 | Types added to an item | Not read | `extraTypes`, `typeArray` (as sprite references). Essences, Fairy Orb and Rainbow Rod change them, and many items scale with them. |
-| Special slots, both towers | Dropped | `Sample.slots` drives the Live page and is stored nowhere. The save has the player's final ones (`slot2: obj_slotNight`). |
+| Special slots, both towers | Lossy | The opponent's are in `fights.opponent` since the commit that added it. The player's are dropped: `Sample.slots` drives the Live page and is stored nowhere. The save has the player's final ones (`slot2: obj_slotNight`). |
 | Neighbour effects | Dropped | `LiveItem.buffs`. Can be rebuilt from slots and `GIVEN_STATS`. |
-| Rotation (Packing Lesson) | Not read | Item `rotation`. In the save and in the opponent's record. |
+| Rotation (Packing Lesson) | Lossy | The opponent's is in `fights.opponent` (0 in every combat watched). The player's item `rotation` is not read; it is in the save. |
 | Items generated or copied | Lossy | `gain` with no source: about 120 on record. `generatedLog` counts how many an item made, not which. |
 | Transformed (Morph, Wild Slot, Wild Magic) | Lossy | Appears as `lose` and `gain`. |
 | Potions bought and used | Stored | `buy`, `use`. |
@@ -113,7 +113,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Course of the combat (health, damage and stacks over time) | Dropped | Read about three times a second, only the end is kept. |
 | Status stacks and shield at a moment | Not read | `poison`, `burn`, `bleed`, `shock`, `shield` on `obj_playerHp` and `obj_enemyHp`. |
 | The game's own damage per second | Not read | `obj_ctrlTimer.dps_3` to `.dps_12`, both sides. Derivable from a stored course. |
-| Shock damage per stack | Not read | `_obf_shockdmg`, `enemyShockDmg` (20 at the start; raised by Thunder Potion, Storm items and a perk). Player's final value in the save. |
+| Shock damage per stack | Lossy | `_obf_shockdmg`, `enemyShockDmg` (20 at the start; raised by Thunder Potion, Storm items and a perk) are not read. The opponent's record has `shockdmg`, kept in `fights.opponent`. Player's final value in the save. |
 
 ## Choices
 
@@ -131,12 +131,15 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Context | Status | Where, evidence |
 | --- | --- | --- |
 | Name, tower, stars, item stats | Stored | `fights`, `fight_items`. |
-| Stats before the combat | Lossy | `before` is the first reading in combat. The true ones are in `enemyString`. |
-| Rating | Lossy | Only the run's average. Per combat: `obj_avatarGame` with `team` 2, or the step in `totalEnemyRating`. |
-| Perk, encounters by day, slot buffs, level, income, luck, lives, trophies, gold, max health, damage per second | Not read | Global `enemyString`, JSON of about 2 KB. It holds the next opponent from the start of the day until their combat's result closes. |
+| Stats before the combat | Stored | Since the commit that added `fights.opponent` (2026-12-23): an opponent's item takes `before` from their record. Earlier combats have the first reading in combat. The record has no haste or slow; those stay as first read. |
+| Rating | Stored | Since that commit, in `fights.opponent`. Earlier runs have only the run's average. |
+| Perk, encounters by day, slot buffs, level, income, luck, lives, trophies, gold, max health, shock damage, damage per second | Stored | Since that commit, in `fights.opponent` (JSON, about 1.5 KB a combat), from the global `enemyString` (`docs/game-internals.md`, decision 32). Earlier combats: no. |
+| Item price and rotation as the record has them | Stored | In `fights.opponent`. The record's price is not the one read off the item. |
+| Avatar, title, tower skin, `rank`, `miriel` | Not read | In the record, left out on purpose: cosmetic, or of unverified meaning. |
+| The next opponent, during the shop | Not read, on purpose | The game has the record a shop early. The reader gives it out only while that opponent is on screen. |
 | Packs | Not in the game's record | The record has none. |
 
-`enemyString` also holds the opponent's `steamId`. Take fields from it by an allowlist, and never store or log that one.
+`enemyString` also holds the opponent's `steamId`. `src/reader/opponent.ts` takes fields from it one by one, by name, and that one is never stored, logged or sent anywhere; `opponent.test.ts` and `db-opponent.test.ts` hold it to that.
 
 ## Timing and sampling
 
@@ -157,6 +160,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | A new `*Log` counter | Ignored | No |
 | Struct offsets move | `attach` throws, status `unsupported` | Yes |
 | `obj_shelf` renamed | Every offer, chest choices included, is taken for the shop's | No |
+| The opponent's record renamed or reshaped | A missing field is stored as null and an unknown one is ignored; with no record at all, combats are stored without an opponent | No |
 
 A cheap guard: at attach, compare the wanted names with `calibration.slots`, report the missing ones in `ReaderStatus`, and store them with the run.
 
@@ -171,7 +175,7 @@ Nothing keeps the readings themselves. Measured on two captures of the reader's 
 By what is lost for good and by how much depends on it.
 
 1. **Raw readings are not kept.** Everything marked Dropped, and every rule in `reduce.ts` that later proves wrong, is lost for good. Store each run's changed readings, compressed, in a table `run_readings (run_id, seq, data BLOB)` written every few hundred readings, without opponents' names beyond what `fights` has. 100-300 KB a run. Past runs: no.
-2. **Opponent's record.** Perk, encounters, slot buffs, rating, level, max health and pre-combat stats of 10 to 16 opponents a run, a field guide to what beats what. Read `enemyString` when it changes, parse, allowlist (no `steamId`), store as `fights.opponent TEXT`. About 1.5 KB a combat. Past runs: no.
+2. **Opponent's record.** Captured from the commit that added `fights.opponent` on (2026-12-23, decision 32): perk, encounters, slot buffs, rating, level, max health and pre-combat stats of each opponent, in `fights.opponent`, without the `steamId`. About 1.5 KB a combat. Past runs: no.
 3. **Combat endings** (defects 1, 2, 3, 7). Read `obj_ctrlFight` (`win`, `lose`, `rememberHp*`) and `obj_ctrlTimer.steps`; merge `dots` after combat; take fatigue's last hits from health lost or the last reading of `damage`. Past runs: partly, as above.
 4. **Special slots of both towers.** Already read. `fights.slots TEXT`, about 100 bytes a combat. Past runs: the player's final ones from the save.
 5. **Lucky rolls and luck.** Read `obj_reroll.text` when it changes; put it, and `reroll.free` and `.lucky` before and after, on the `reroll` event. Without it, offers from a rigged shop count as normal ones in pick rates. Past runs: no.
@@ -188,7 +192,6 @@ By what is lost for good and by how much depends on it.
 
 ## Where the documents disagree
 
-- Decision 15 says what an opponent's item gained as combat started cannot be shown. `enemyString` has its stats from before the combat.
 - Decision 20 takes real time by `speed` as the combat's own clock. It runs 7 to 33% long (defect 7).
 - Decision 23 says the game keeps no record of a potion's target. `lastItemPotion` is one.
 - Decision 30 and `game-internals.md` say presents are held like any item, and `game-internals.md` that a reward's choices cost 0. Presents are not (defect 10), and the choices seen carried their usual prices (35, 50, 25).

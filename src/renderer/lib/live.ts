@@ -96,7 +96,7 @@ const publish = (next: LiveState): void => {
         const fighting = sample.phase === 'combat' || sample.items.some((item) => item.team !== 1);
         // What an item gains as combat starts is counted from the stats it had before. Only
         // a rematch with the Oak, which has no shop before it, starts from its first reading.
-        before = statsBefore(startingCombat && isOak ? new Map() : before, sample.items, fighting);
+        before = statsBefore(startingCombat && isOak ? new Map() : before, sample.items, fighting, sample.opponent);
     }
     // The average holds once the fight is over, for as long as the fight stays on screen.
     if (sample?.phase === 'combat') {

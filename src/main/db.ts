@@ -4,6 +4,7 @@ import type {DotDamage, EncounterChoice, FightItem, FightRecord, FightResult, Ru
 import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch} from '../shared/types';
 import type {RunEnd, RunProgress, RunSnapshot, RunStart} from './recorder/reduce';
 
+import {toOpponent} from '../reader/opponent';
 import {WIN_TROPHIES} from '../shared/types';
 
 export interface BuildStatRow {
@@ -142,6 +143,9 @@ interface FightRow {
     // Null for fights recorded before the fight's own clock was kept.
     fight_ms          : null | number;
     id                : number;
+    // The opponent as the game's record had them, as JSON. Null for fights recorded before
+    // it was read.
+    opponent          : null | string;
     player_hp_end     : null | number;
     player_max_hp     : null | number;
     result            : FightResult;
@@ -302,6 +306,9 @@ const MIGRATIONS = [
     // How long a fight ran on its own clock, which the game's speed setting stretches.
     'ALTER TABLE fights ADD COLUMN fight_ms INTEGER;',
     REPAIR_PURCHASES,
+    // The opponent of a fight as the game's own record had them: perk, skills taken, rating,
+    // level and their items' stats before the fight. Never their account id.
+    'ALTER TABLE fights ADD COLUMN opponent TEXT;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -583,6 +590,11 @@ export const openDatabase = (file: string): Database => {
             dots,
             fight.fightMs ?? null
         );
+        // Written field by field, so that nothing else an opponent was handed in with is kept.
+        const opponent = toOpponent(fight.opponent);
+        if (opponent) {
+            db.prepare('UPDATE fights SET opponent = ? WHERE id = ?').run(JSON.stringify(opponent), inserted.lastInsertRowid);
+        }
         const insertFightItem = db.prepare(
             'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters, stats) VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
@@ -649,6 +661,7 @@ export const openDatabase = (file: string): Database => {
         const itemsByFight = Map.groupBy(itemRows, (row) => row.fight_id);
         return fights.map((fight) => {
             const dots = fight.dots ? JSON.parse(fight.dots) as {enemy?: DotDamage; player?: DotDamage} : null;
+            const opponent = fight.opponent === null ? null : toOpponent(JSON.parse(fight.opponent));
             return {
                 day       : fight.day,
                 durationMs: fight.duration_ms,
@@ -668,6 +681,7 @@ export const openDatabase = (file: string): Database => {
                     stars   : row.stars,
                     team    : row.team,
                 })),
+                ...opponent ? {opponent} : {},
                 playerDots      : dots?.player,
                 playerHpEnd     : fight.player_hp_end,
                 playerMaxHp     : fight.player_max_hp,
