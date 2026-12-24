@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
 
-import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -166,5 +166,19 @@ describe('barSegments', () => {
             ['healLog', 50],
         ]);
         expect(barTotal(counters)).toBe(935);
+    });
+});
+
+describe('fightFatigue', () => {
+    it('holds the fight\'s peak fatigue while the opponent is still on screen after combat ends', () => {
+        const enemyItem = item(9, 'dagger');
+        const combat = reading(5, 1246, 0, {enemyName: 'SirLanzelot', fatigue: 2529, items: [item(1, 'spear'), {...enemyItem, team: 2}], phase: 'combat'});
+        const afterFight = {...combat, fatigue: 0, phase: 'between' as const};
+        const nextShop = reading(6, 1246, 0, {enemyName: null, fatigue: 0, items: [item(1, 'spear')], phase: 'shop'});
+
+        const peak = fightFatigue(0, null, combat);
+        expect(peak).toBe(2529);
+        expect(fightFatigue(peak, combat, afterFight)).toBe(2529);
+        expect(fightFatigue(peak, afterFight, nextShop)).toBe(0);
     });
 });

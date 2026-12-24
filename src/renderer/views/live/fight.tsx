@@ -96,8 +96,8 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     const given = gainsGiven(item, tower, before);
     const segments = barSegments(item.counters);
     return (
-        <TableRow className='relative h-11.5 border-0 hover:bg-foreground/4'>
-            <TableCell className='py-0 pr-1 pl-0'>
+        <TableRow className='relative h-13 border-0 hover:bg-foreground/4'>
+            <TableCell className='pt-0.5 pr-1 pb-2.5 pl-0'>
                 <span className='flex items-center gap-2.5'>
                     <span
                         className='relative flex size-8 shrink-0 items-center justify-center rounded-sm socket'
@@ -130,12 +130,12 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
                     </span>
                 </span>
             </TableCell>
-            <TableCell className='hidden p-0 text-right text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
+            <TableCell className='hidden pt-0.5 pr-0 pb-2.5 pl-0 text-right text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
                 {formatFull(item.counters.triggersLog ?? 0)}
             </TableCell>
-            <TableCell className={cn('p-0 text-right text-base tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
+            <TableCell className={cn('pt-0.5 pr-0 pb-2.5 pl-0 text-right text-base tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
                 {formatFull(damage)}
-                <span className='absolute right-0 bottom-0 left-10.5 flex h-1.5 overflow-hidden rounded-full bg-well'>
+                <span className='absolute right-0 bottom-0.5 left-10.5 flex h-1.5 overflow-hidden rounded-full bg-well'>
                     {segments.map((segment) => (
                         <span
                             className='block h-full first:rounded-l-full last:rounded-r-full'
@@ -161,8 +161,13 @@ export const DamagePanel = ({before, fatigue, items, title, total}: DamagePanelP
         setSort((current) => nextSort(current, key, key !== 'name'));
     };
     // A counter stays on offer while the table is sorted by it, even once a new fight has cleared it.
+    // Bleed and bleed damage share a single bleed sort icon.
     const others = ITEM_COUNTERS
-        .filter((name) => isOtherCounter(name) && (sort.key === name || items.some((item) => (item.counters[name] ?? 0) > 0)))
+        .filter((name) => isOtherCounter(name)
+            && name !== 'bleedDamageLog'
+            && (sort.key === name
+                || items.some((item) => (item.counters[name] ?? 0) > 0
+                    || (name === 'bleedLog' && (item.counters.bleedDamageLog ?? 0) > 0))))
         .map(describeCounter);
     const most = Math.max(1, ...items.map((item) => barTotal(item.counters)));
     const uncredited = total - items.reduce((sum, item) => sum + (item.counters.damageLog ?? 0), 0);

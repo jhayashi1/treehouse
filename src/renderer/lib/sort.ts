@@ -27,7 +27,16 @@ const place = (item: LiveItem): number => (item.slot > 0 ? item.slot : 1000 - it
 // A live table's items by name, by place, or by one of the game's counters (any other key).
 // Items that tie stay in place order, so rows do not trade places while the numbers move.
 export const sortLiveItems = (items: LiveItem[], sort: Sort): LiveItem[] => {
-    const value = (item: LiveItem): number => (sort.key === 'place' ? place(item) : item.counters[sort.key] ?? 0);
+    const value = (item: LiveItem): number => {
+        if (sort.key === 'place') {
+            return place(item);
+        }
+        // Bleed sorts by bleed damage when present, falling back to bleed stacks.
+        if (sort.key === 'bleedLog') {
+            return (item.counters.bleedDamageLog ?? 0) || (item.counters.bleedLog ?? 0);
+        }
+        return item.counters[sort.key] ?? 0;
+    };
     const direction = sort.descending ? -1 : 1;
     return items
         .toSorted((a, b) => place(a) - place(b))

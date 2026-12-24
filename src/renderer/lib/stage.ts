@@ -124,6 +124,18 @@ export const barSegments = (counters: Record<string, number>): BarSegment[] => B
 export const barTotal = (counters: Record<string, number>): number => barSegments(counters)
     .reduce((sum, segment) => sum + segment.value, 0);
 
+// Holds the fight's peak fatigue while the opponent's tower is still on screen after
+// incombat flips off, so fatigue does not vanish and get dumped into "Other damage".
+export const fightFatigue = (held: number, previous: null | Sample, next: null | Sample): number => {
+    if (!next?.inRun || (next.phase !== 'combat' && !next.items.some((item) => item.team !== 1))) {
+        return 0;
+    }
+    if (previous && (previous.day !== next.day || previous.enemyName !== next.enemyName)) {
+        return next.fatigue;
+    }
+    return Math.max(held, next.fatigue);
+};
+
 // What is on record for the run, followed by what has happened since it was last read.
 export const joinEvents = (stored: RunEvent[], live: RunEvent[]): RunEvent[] => {
     const last = stored.at(-1)?.t ?? 0;

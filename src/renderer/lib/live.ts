@@ -5,7 +5,7 @@ import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
 import {statsBefore} from './gains';
-import {damagePace, isOutOfSight, recentReadings} from './stage';
+import {damagePace, fightFatigue, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
@@ -20,6 +20,7 @@ export interface LiveView extends LiveState {
 let state: LiveView | null = null;
 let readings: Sample[] = [];
 let before: ReadonlyMap<number, Record<string, number>> = new Map();
+let fatigue = 0;
 const listeners = new Set<() => void>();
 
 const publish = (next: LiveState): void => {
@@ -27,16 +28,20 @@ const publish = (next: LiveState): void => {
     const seen = state?.runId === next.runId ? state.sample : null;
     readings = recentReadings(readings, sample);
     const outOfSight = isOutOfSight(seen, sample);
+    fatigue = fightFatigue(fatigue, seen, sample);
     // A run that is out of sight has no items to read, so what was known stands.
     if (sample && !outOfSight) {
         before = statsBefore(before, sample.items, sample.phase === 'combat');
     }
+    const resolved = sample && outOfSight
+        ? {...sample, fatigue, items: seen.items, slots: seen.slots}
+        : sample && {...sample, fatigue};
     state = {
         ...next,
         before,
         outOfSight,
         pace  : damagePace(readings),
-        sample: sample && outOfSight ? {...sample, items: seen.items, slots: seen.slots} : sample,
+        sample: resolved,
     };
     for (const listener of listeners) {
         listener();
