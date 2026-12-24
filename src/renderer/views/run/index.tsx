@@ -143,11 +143,11 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
             <span className='flex flex-col gap-0.5'>
                 {fights.length > 0 && (
                     <>
-                        <span>{plural(won, 'win')}</span>
-                        <span>{plural(lost, 'loss', 'losses')}</span>
+                        <span className='text-success'>{plural(won, 'win')}</span>
+                        <span className='text-destructive'>{plural(lost, 'loss', 'losses')}</span>
                     </>
                 )}
-                {run.avgEnemyRating !== null && <span>{`Avg opp ${formatNumber(run.avgEnemyRating)}`}</span>}
+                {run.avgEnemyRating !== null && <span>{`Average opponent rating ${formatNumber(run.avgEnemyRating)}`}</span>}
             </span>
         )
         : undefined;

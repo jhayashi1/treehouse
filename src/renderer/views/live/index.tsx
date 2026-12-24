@@ -179,7 +179,7 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                                         stat='damage'
                                     />
                                 )}
-                                label='Avg. enemy rating'
+                                label='Average opponent rating'
                                 value={formatFull(avgEnemyRating)}
                             />
                         )}
@@ -196,7 +196,13 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                                 note={detail?.run.goldSpent !== null && detail?.run.goldSpent !== undefined
                                     ? `${formatFull(detail.run.goldSpent)} gold spent`
                                     : undefined}
-                                value={`${plural(wins, 'win')}, ${plural(losses, 'loss', 'losses')}`}
+                                value={(
+                                    <>
+                                        <span className='text-success'>{plural(wins, 'win')}</span>
+                                        {', '}
+                                        <span className='text-destructive'>{plural(losses, 'loss', 'losses')}</span>
+                                    </>
+                                )}
                             />
                         )}
                     </div>
@@ -249,7 +255,7 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                                     stat='damage'
                                 />
                             )}
-                            label='Avg. enemy rating'
+                            label='Average opponent rating'
                             value={formatFull(avgEnemyRating)}
                         />
                     )}
