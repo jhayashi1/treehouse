@@ -1,5 +1,12 @@
 import type {RunMode} from './types';
 
+export interface DotDamage {
+    bleed : number;
+    burn  : number;
+    poison: number;
+    shock : number;
+}
+
 // What an encounter puts on screen. First some characters to choose between, each with two
 // skills; then, once a character is chosen, those two skills to pick one from.
 export interface Encounter {
@@ -69,6 +76,8 @@ export interface FightRecord {
 export type FightResult = 'loss' | 'unknown' | 'win';
 
 export interface HpBar {
+    // Status damage dealt to this tower during the current fight (from totalBurnDmg, etc.).
+    dots?: DotDamage;
     hp   : number;
     maxHp: number;
 }
@@ -122,8 +131,10 @@ export interface ReaderStatus {
 }
 
 export interface RerollState {
-    price: number;
-    rolls: number;
+    free? : number;
+    lucky?: number;
+    price : number;
+    rolls : number;
 }
 
 export interface RunEvent {

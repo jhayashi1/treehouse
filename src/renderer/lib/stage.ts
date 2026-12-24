@@ -1,4 +1,4 @@
-import type {FightRecord, HpBar, LiveItem, RunEvent, Sample} from '../../shared/live';
+import type {DotDamage, FightRecord, HpBar, LiveItem, RunEvent, Sample} from '../../shared/live';
 import type {GoldPoint} from '../../shared/types';
 
 import {percent, plural} from './format';
@@ -123,6 +123,34 @@ export const barSegments = (counters: Record<string, number>): BarSegment[] => B
 
 export const barTotal = (counters: Record<string, number>): number => barSegments(counters)
     .reduce((sum, segment) => sum + segment.value, 0);
+
+export const dotTotal = (dots?: DotDamage): number => (dots ? dots.bleed + dots.burn + dots.poison + dots.shock : 0);
+
+const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
+
+export const mergeDots = (held: DotDamage, next?: DotDamage): DotDamage => ({
+    bleed : Math.max(held.bleed, next?.bleed ?? 0),
+    burn  : Math.max(held.burn, next?.burn ?? 0),
+    poison: Math.max(held.poison, next?.poison ?? 0),
+    shock : Math.max(held.shock, next?.shock ?? 0),
+});
+
+export const fightDots = (
+    held: {enemy: DotDamage; player: DotDamage},
+    previous: null | Sample,
+    next: null | Sample
+): {enemy: DotDamage; player: DotDamage} => {
+    if (!next?.inRun || (next.phase !== 'combat' && !next.items.some((item) => item.team !== 1))) {
+        return {enemy: ZERO_DOTS, player: ZERO_DOTS};
+    }
+    if (previous && (previous.day !== next.day || previous.enemyName !== next.enemyName)) {
+        return {enemy: mergeDots(ZERO_DOTS, next.enemy?.dots), player: mergeDots(ZERO_DOTS, next.player?.dots)};
+    }
+    return {
+        enemy : mergeDots(held.enemy, next.enemy?.dots),
+        player: mergeDots(held.player, next.player?.dots),
+    };
+};
 
 // Holds the fight's peak fatigue while the opponent's tower is still on screen after
 // incombat flips off, so fatigue does not vanish and get dumped into "Other damage".

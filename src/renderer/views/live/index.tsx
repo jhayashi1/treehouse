@@ -293,6 +293,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                         ? (
                             <DamagePanel
                                 before={before}
+                                dots={sample.enemy?.dots}
                                 fatigue={sample.fatigue}
                                 items={mine.filter((item) => item.slot > 0)}
                                 title='Your damage'
@@ -308,6 +309,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                         <>
                             <DamagePanel
                                 before={before}
+                                dots={sample.player?.dots}
                                 fatigue={sample.fatigue}
                                 items={theirs.filter((item) => item.slot > 0)}
                                 title={`${opponent}'s damage`}

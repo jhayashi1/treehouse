@@ -3,6 +3,7 @@ import type {JSX} from 'react';
 import {useState} from 'react';
 
 import type {Sort} from '@/lib/sort';
+import type {Stat} from '@/lib/symbols';
 
 import {GainChips} from '@/components/item-gains';
 import {ItemIcon} from '@/components/item-icon';
@@ -13,10 +14,10 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/c
 import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
 import {gainsBetween, gainsGiven} from '@/lib/gains';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
-import {barSegments, barTotal} from '@/lib/stage';
+import {barSegments, barTotal, dotTotal} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
-import type {HpBar, LiveItem} from '../../../shared/live';
+import type {DotDamage, HpBar, LiveItem} from '../../../shared/live';
 
 import {ITEM_COUNTERS} from '../../../shared/live';
 import {Panel} from './scenery';
@@ -24,6 +25,8 @@ import {Panel} from './scenery';
 interface DamagePanelProps {
     // Each item's stats before this fight began, by instance id.
     before : ReadonlyMap<number, Record<string, number>>;
+    // Status damage (burn, poison, bleed, shock) dealt by this side.
+    dots?  : DotDamage;
     // What fatigue has dealt to each side, which is in neither side's total.
     fatigue: number;
     items  : LiveItem[];
@@ -153,8 +156,15 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     );
 };
 
+const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
+    {key: 'burn', label: 'Burn', stat: 'burn'},
+    {key: 'poison', label: 'Poison', stat: 'poison'},
+    {key: 'bleed', label: 'Bleed', stat: 'bleedDamage'},
+    {key: 'shock', label: 'Shock', stat: 'shock'},
+];
+
 // What each item in one tower has done so far, beside that tower.
-export const DamagePanel = ({before, fatigue, items, title, total}: DamagePanelProps): JSX.Element => {
+export const DamagePanel = ({before, dots, fatigue, items, title, total}: DamagePanelProps): JSX.Element => {
     const [sort, setSort] = useState<Sort>({descending: true, key: 'damageLog'});
     const onSort = (key: string): void => {
         // Names read best from the top; a counter is asked for its largest first.
@@ -170,7 +180,10 @@ export const DamagePanel = ({before, fatigue, items, title, total}: DamagePanelP
                     || (name === 'bleedLog' && (item.counters.bleedDamageLog ?? 0) > 0))))
         .map(describeCounter);
     const most = Math.max(1, ...items.map((item) => barTotal(item.counters)));
-    const uncredited = total - items.reduce((sum, item) => sum + (item.counters.damageLog ?? 0), 0);
+    const itemTotal = items.reduce((sum, item) => sum + (item.counters.damageLog ?? 0), 0);
+    const activeDots = dots ? DOT_ROWS.filter((row) => dots[row.key] > 0) : [];
+    const displayTotal = Math.max(total, itemTotal + dotTotal(dots));
+    const uncredited = Math.max(0, displayTotal - itemTotal - dotTotal(dots));
     return (
         <Panel
             end={(
@@ -179,7 +192,7 @@ export const DamagePanel = ({before, fatigue, items, title, total}: DamagePanelP
                         className='size-5.5'
                         stat='damage'
                     />
-                    {formatFull(total)}
+                    {formatFull(displayTotal)}
                 </span>
             )}
             title={title}
@@ -255,6 +268,25 @@ export const DamagePanel = ({before, fatigue, items, title, total}: DamagePanelP
                             most={most}
                             tower={items}
                         />
+                    ))}
+                    {activeDots.map((row) => (
+                        <TableRow
+                            className='h-9 border-0 hover:bg-transparent'
+                            key={row.key}
+                        >
+                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>
+                                <span className='inline-flex items-center gap-1.5'>
+                                    <StatIcon
+                                        bare
+                                        className='size-4'
+                                        stat={row.stat}
+                                    />
+                                    {row.label}
+                                </span>
+                            </TableCell>
+                            <TableCell className='hidden @min-[60rem]:table-cell' />
+                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(dots?.[row.key] ?? 0)}</TableCell>
+                        </TableRow>
                     ))}
                     {fatigue > 0 && (
                         <TableRow className='h-9 border-0 hover:bg-transparent'>

@@ -1,11 +1,11 @@
 import {useSyncExternalStore} from 'react';
 
-import type {Sample} from '../../shared/live';
+import type {DotDamage, Sample} from '../../shared/live';
 import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
 import {statsBefore} from './gains';
-import {damagePace, fightFatigue, isOutOfSight, recentReadings} from './stage';
+import {damagePace, fightDots, fightFatigue, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
@@ -17,10 +17,13 @@ export interface LiveView extends LiveState {
     pace      : DamagePace | null;
 }
 
+const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
+
 let state: LiveView | null = null;
 let readings: Sample[] = [];
 let before: ReadonlyMap<number, Record<string, number>> = new Map();
 let fatigue = 0;
+let dots: {enemy: DotDamage; player: DotDamage} = {enemy: ZERO_DOTS, player: ZERO_DOTS};
 const listeners = new Set<() => void>();
 
 const publish = (next: LiveState): void => {
@@ -29,15 +32,22 @@ const publish = (next: LiveState): void => {
     readings = recentReadings(readings, sample);
     const outOfSight = isOutOfSight(seen, sample);
     fatigue = fightFatigue(fatigue, seen, sample);
+    dots = fightDots(dots, seen, sample);
     // A run that is out of sight has no items to read, so what was known stands.
     // Hold pre-fight stats while the opponent's tower is still on screen after combat ends.
     if (sample && !outOfSight) {
         const fighting = sample.phase === 'combat' || sample.items.some((item) => item.team !== 1);
         before = statsBefore(before, sample.items, fighting);
     }
-    const resolved = sample && outOfSight
-        ? {...sample, fatigue, items: seen.items, slots: seen.slots}
-        : sample && {...sample, fatigue};
+    const withDots = sample && {
+        ...sample,
+        enemy : sample.enemy && {...sample.enemy, dots: dots.enemy},
+        fatigue,
+        player: sample.player && {...sample.player, dots: dots.player},
+    };
+    const resolved = withDots && outOfSight
+        ? {...withDots, items: seen.items, slots: seen.slots}
+        : withDots;
     state = {
         ...next,
         before,

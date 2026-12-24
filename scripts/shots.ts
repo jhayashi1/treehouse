@@ -306,7 +306,7 @@ const lateFight: LiveState = {
     sample: {
         ...lastSample,
         day      : 9,
-        enemy    : {hp: 3077, maxHp: 7910},
+        enemy    : {dots: {bleed: 0, burn: 1420, poison: 890, shock: 450}, hp: 3077, maxHp: 7910},
         enemyName: 'Maelle',
         fatigue  : 56,
         gold     : 28,
@@ -342,7 +342,7 @@ const withCopies: LiveState = {
         gold  : 32,
         items : [...lastSample.items, item(130, 'petalStaff', -3), item(131, 'petalStaff', -4), item(132, 'nobleSpear', -5)],
         offers: [...thirdShop, {...offer(13, 'poisonDagger', 30), frozen: true}, offer(14, 'petalStaff', 30), offer(15, 'huntersTome', 25), offer(16, 'nobleSpear', 25, 1)],
-        reroll: {price: 3, rolls: 2},
+        reroll: {free: 1, lucky: 1, price: 3, rolls: 2},
     },
 };
 

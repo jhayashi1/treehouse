@@ -255,7 +255,19 @@ export const attach = (): null | Session => {
         const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
         const hp = numberIn(vars, 'hitpoints');
         const maxHp = numberIn(vars, 'maxhp');
-        return hp === null || maxHp === null ? null : {hp, maxHp};
+        if (hp === null || maxHp === null) {
+            return null;
+        }
+        return {
+            dots: {
+                bleed : numberIn(vars, 'totalBleedDmg') ?? 0,
+                burn  : numberIn(vars, 'totalBurnDmg') ?? 0,
+                poison: numberIn(vars, 'totalPoisonDmg') ?? 0,
+                shock : numberIn(vars, 'totalShockDmg') ?? 0,
+            },
+            hp,
+            maxHp,
+        };
     };
 
     // Each side has an avatar object that carries the name shown above its tower. The
@@ -285,10 +297,17 @@ export const attach = (): null | Session => {
     const tempStats = (vars: Vars): Record<string, number> => Object
         .fromEntries(ITEM_STATS.map((stat) => [stat, numberIn(vars, `${stat}Temp`) ?? 0]));
 
-    const rerollOf = (instance: Instance | undefined): null | RerollState => {
+    const rerollOf = (instance: Instance | undefined, globals: undefined | Vars): null | RerollState => {
         const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
         const price = numberIn(vars, 'price');
-        return price === null ? null : {price, rolls: numberIn(vars, 'rolls') ?? 0};
+        return price === null
+            ? null
+            : {
+                free : numberIn(globals, 'freeRerolls') ?? 0,
+                lucky: numberIn(globals, 'luckyRerolls') ?? 0,
+                price,
+                rolls: numberIn(vars, 'rolls') ?? 0,
+            };
     };
 
     const sample = (): Sample => {
@@ -424,7 +443,7 @@ export const attach = (): null | Session => {
             player          : inRun ? hpBar(named('obj_playerHp')) : null,
             potions,
             rating          : masked('rating'),
-            reroll          : phase === 'shop' ? rerollOf(named('obj_reroll')) : null,
+            reroll          : phase === 'shop' ? rerollOf(named('obj_reroll'), globals) : null,
             rewards,
             slots           : slots.sort((a, b) => a.slot - b.slot),
             speed,

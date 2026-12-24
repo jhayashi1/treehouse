@@ -148,15 +148,19 @@ export const Shop = ({items, sample}: ShopProps): JSX.Element => {
     return (
         <Panel
             end={reroll && (
-                <span className='flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground tabular-nums'>
-                    <StatIcon
-                        bare
-                        label=''
-                        stat='reroll'
-                    />
-                    {reroll.price > 0 ? `Reroll costs ${formatFull(reroll.price)}` : 'Free reroll'}
-                    {reroll.price > 0 && <StatIcon stat='gold' />}
-                    {reroll.rolls > 0 && <span className='hidden @min-[60rem]:inline'>{`(${plural(reroll.rolls, 'reroll')} so far)`}</span>}
+                <span className='flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums'>
+                    {(reroll.lucky ?? 0) > 0 && <Pill tone='amber'>{plural(reroll.lucky ?? 0, 'lucky reroll')}</Pill>}
+                    {(reroll.free ?? 0) > 0 && <Pill tone='emerald'>{`${formatFull(reroll.free ?? 0)} free`}</Pill>}
+                    <span className='inline-flex items-center gap-1.5'>
+                        <StatIcon
+                            bare
+                            label=''
+                            stat='reroll'
+                        />
+                        {reroll.price > 0 ? `Reroll costs ${formatFull(reroll.price)}` : 'Free reroll'}
+                        {reroll.price > 0 && <StatIcon stat='gold' />}
+                        {reroll.rolls > 0 && <span className='hidden @min-[60rem]:inline'>{`(${plural(reroll.rolls, 'reroll')} so far)`}</span>}
+                    </span>
                 </span>
             )}
             title='In the shop'
