@@ -69,7 +69,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 ## 15. Gains are counted from the stats an item had before the fight
 - **Context**: The baseline for gains was reset to the first reading of each fight, which already held anything gained as combat started ("Start of Combat: Permanently gain ...").
 - **Decision**: In `live.ts` the `before` stats carry over from the last reading outside a fight; only a rematch with the Oak, which has no shop before it, starts from its first reading. In `reduce.ts` the run keeps the player's items as last read outside a fight (`rested`) and a new fight's items take their `before` from them.
-- **Consequence**: An opponent's item is first seen in the fight, so what it gained as combat started cannot be shown.
+- **Consequence**: An opponent's item is first seen in the fight, so what it gained as combat started is not shown. The game does hold the opponent's stats from before the combat, in the global `enemyString`, which is not read.
 
 ## 16. A restarted app carries the run on
 - **Context**: `db.startRun` already rejoins an unfinished run, but a restarted recorder began with an empty feed and logged the shop's shelf again, counting those offers twice.
@@ -93,7 +93,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 ## 20. Whole-fight DPS runs on the fight's own clock
 - **Context**: The Live page showed damage a second over the last few seconds only, and recorded fights kept just their length in real time, which the game's speed setting halves.
 - **Decision**: The recorder adds up each fight's own time (`FightRecord.fightMs`, real time between readings times `speed`) and stores it in `fights.fight_ms`. `fightDps` divides a fight's damage each way by it; the Live page keeps the same clock for the fight on screen and shows the average beside the recent figure.
-- **Consequence**: Fights recorded before this have no clock and show no average.
+- **Consequence**: Fights recorded before this have no clock and show no average. Real time by the speed setting is not quite the fight's own clock: the game drops frames, and against its own count (`obj_ctrlTimer.steps`, 120 a second) this ran 7 to 33% long over the same readings (18.7 s for 16.7, 14.0 for 13.1, 5.9 for 4.4, 7.8 for 6.7). Damage a second is understated by the same share until that count is read.
 
 ## 21. Offers are the shop's unless a shelf says otherwise, and the purchases lost to that were repaired
 - **Context**: Shop offers and a chest's choices are the same kind of object, told apart by whether they stand on a shelf (`obj_shelf`, `obj_shelfSmall`). The reader never saw a shelf, so from the day the two were split every offer was filed as a chest's choice. With no offers, a purchase was recorded as an item gained plus gold lost, no offer was logged, and the gold breakdown put item spending under "Other".
@@ -106,9 +106,9 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Consequence**: A chest's choices are told apart from the shop's offers again.
 
 ## 23. A potion's target is the one item that changed as it was used
-- **Context**: A used potion was recorded only as leaving the inventory. Some potions are poured on an item, and the game keeps no record of which.
+- **Context**: A used potion was recorded only as leaving the inventory. Some potions are poured on an item. The game does keep which: the global `lastItemPotion` is the instance id of the last item a potion was used on. It is not read.
 - **Decision**: When exactly one potion leaves the inventory in a reading and exactly one of the player's items has different stats from the reading before, `reduce.ts` records that item on the `use` event (`RunEvent.on`), and the event reads "Used X on Y".
-- **Consequence**: Unverified against a potion in play: if the game changes the item a reading after the potion goes, no target is recorded. Two potions or two changed items in one reading record none.
+- **Consequence**: If the game changes the item a reading after the potion goes, no target is recorded. Two potions or two changed items in one reading record none, and a potion that changes no stat (Morph, Mirror Elixir, an essence) has none. Checked once against `lastItemPotion`, Jungleblood on a Hook, where the two agreed.
 
 ## 24. The main menu ends a run at once
 - **Context**: The run is held as going for `RUN_HOLD_MS` after its controller unloads, unless the menu's controller is loaded. That controller has no variables, so the reader never saw it (see decision 22), and for 30 seconds after quitting to the menu the Live page showed a run at day 1 with the last run's tower and day cards.
@@ -142,7 +142,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 
 ## 30. A chest's or present's choices are recorded as they come down
 - **Context**: Presents and the treasure chest are ordinary items (`obj_itemParent`) with shop offers, so buying one was already a purchase on record. What they offer when opened was shown on the Live page and never stored, along with every other set of reward choices.
-- **Decision**: While offers stand anywhere but on a shelf, `reduce.ts` holds them as a choice. When they go, it emits one `choice` event whose options are what was offered, with the one taken marked: the offered item the player now has and did not before, as a new item, a potion, or more stars on a copy. A present or chest that left the player's items as the choices appeared is the event's item.
+- **Decision**: While offers stand anywhere but on a shelf, `reduce.ts` holds them as a choice. When they go, it emits one `choice` event whose options are what was offered, with the one taken marked: the offered item the player now has and did not before, as a new item, a potion, or more stars on a copy. The event's item is the present or chest the choices came from, told as set out under Since.
 - **Consequence**: If nothing new turns up the choice is recorded with none taken. The item taken is still recorded as gained.
 - **Since**: Watched with five presents in play. A held present cannot be seen, so the recorder keeps the presents bought that day in order and names each set of choices for the oldest one not yet opened; a set with no present left is unnamed. A treasure chest that leaves as items arrive is recorded as opened, with what was in it and the gold it gave, where it used to read as a sale.
 

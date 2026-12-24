@@ -188,11 +188,13 @@ By what is lost for good and by how much depends on it.
 
 ## Where the documents disagree
 
-- Decision 15 says what an opponent's item gained as combat started cannot be shown. `enemyString` has its stats from before the combat.
-- Decision 20 takes real time by `speed` as the combat's own clock. It runs 7 to 33% long (defect 7).
-- Decision 23 says the game keeps no record of a potion's target. `lastItemPotion` is one.
-- Decision 30 and `game-internals.md` say presents are held like any item, and `game-internals.md` that a reward's choices cost 0. Presents are not (defect 10), and the choices seen carried their usual prices (35, 50, 25).
-- A comment in `reduce.ts` takes a carried-over offer to arrive frozen the next day. It arrives unfrozen, with a new id.
+All five have since been corrected in the documents named; the code behind decisions 15, 20 and 23 is unchanged.
+
+- Decision 15 said what an opponent's item gained as combat started cannot be shown. `enemyString` has its stats from before the combat.
+- Decision 20 took real time by `speed` as the combat's own clock. It runs 7 to 33% long (defect 7).
+- Decision 23 said the game keeps no record of a potion's target. `lastItemPotion` is one.
+- Decision 30 and `game-internals.md` said presents are held like any item, and `game-internals.md` that a reward's choices cost 0. Presents are not (defect 10), and the choices seen carried their usual prices (35, 50, 25).
+- A comment in `reduce.ts` took a carried-over offer to arrive frozen the next day. It arrives unfrozen, with a new id.
 
 ## Not verified
 

@@ -531,8 +531,9 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         emit('offer', offer, 0);
     }
 
-    // Freezing is recorded when it is done. An offer that arrives frozen was carried over
-    // from the day before, which is not a new choice.
+    // Freezing is recorded when it is done: an offer seen unfrozen is now frozen. What a
+    // frozen shelf carries over is made anew the next day, unfrozen and under new ids, so
+    // it is logged there as a fresh offer and never as a freeze.
     const newlyFrozen = sample.offers.filter((offer) => offer.frozen && !run.frozen.includes(offer.id)
         && previous.offers.some((before) => before.id === offer.id && !before.frozen));
     for (const offer of newlyFrozen) {
