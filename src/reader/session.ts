@@ -343,9 +343,11 @@ export const attach = (): null | Session => {
         const rewards: ShopOffer[] = [];
         const yOf = (instance: Instance): number => read(instance.address + INSTANCE_Y, 4)?.readFloatLE(0) ?? Number.NaN;
         const shelves = instances.filter((instance) => SHELVES.includes(instance.name)).map(yOf);
+        // With no shelf in sight there is nothing to tell a chest's choices by, and what is
+        // offered is taken for the shop's: a purchase must never go unrecorded for it.
         const onShelf = (instance: Instance): boolean => {
             const y = yOf(instance);
-            return shelves.some((shelf) => shelf - y > 0 && shelf - y < SHELF_REACH);
+            return shelves.length === 0 || shelves.some((shelf) => shelf - y > 0 && shelf - y < SHELF_REACH);
         };
         const characters: EncounterCharacter[] = [];
         const skills: EncounterSkill[] = [];
