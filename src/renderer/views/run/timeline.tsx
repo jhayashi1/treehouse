@@ -7,6 +7,7 @@ import type {DayRow} from '@/lib/run-detail';
 import type {Stat} from '@/lib/symbols';
 
 import {EncounterChip} from '@/components/encounter-chip';
+import {ItemHint} from '@/components/item-details';
 import {GainChips} from '@/components/item-gains';
 import {ItemIcon} from '@/components/item-icon';
 import {ResultBadge} from '@/components/result-badge';
@@ -16,10 +17,12 @@ import {StatIcon} from '@/components/stat-icon';
 import {storyOfEvent} from '@/lib/encounters';
 import {describeEvent, formatDuration, formatFull, formatNumber, percent, plural, stars} from '@/lib/format';
 import {gainsInFight} from '@/lib/gains';
+import {statsInRun} from '@/lib/item-stats';
 import {dayRows, fightDamage, fightDps} from '@/lib/run-detail';
 import {cn} from '@/lib/utils';
 
 import type {DotDamage, FightItem, FightRecord, RunEvent} from '../../../shared/live';
+import type {BuildItem} from '../../../shared/types';
 
 interface ColumnProps {
     children: ReactNode;
@@ -28,6 +31,9 @@ interface ColumnProps {
 }
 
 interface DayProps {
+    // Every recorded fight of the run and its final build, for the stats of an item that is only named.
+    allFights: FightRecord[];
+    build   : BuildItem[];
     fights  : FightRecord[];
     onToggle: () => void;
     open    : boolean;
@@ -64,6 +70,7 @@ const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
 ];
 
 interface TimelineProps {
+    build : BuildItem[];
     events: RunEvent[];
     fights: FightRecord[];
 }
@@ -159,28 +166,37 @@ const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
                                 className='flex items-start justify-between gap-3 text-[0.8125rem]'
                                 key={item.id}
                             >
-                                <span className='flex min-w-0 items-start gap-2'>
-                                    <ItemIcon
-                                        className='size-6'
-                                        item={item.item}
-                                    />
-                                    <span className='min-w-0'>
-                                        <span className='block leading-6'>
+                                {/* The picture's column is there without the game's pictures too, so that the figures stay under the name. */}
+                                <span className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2'>
+                                    <ItemHint
+                                        before={item.before}
+                                        className='col-span-2 grid grid-cols-subgrid'
+                                        name={item.name}
+                                        stars={item.stars}
+                                        stats={item.stats}
+                                    >
+                                        <span className='flex'>
+                                            <ItemIcon
+                                                className='size-6'
+                                                item={item.item}
+                                            />
+                                        </span>
+                                        <span className='leading-6'>
                                             {item.name}
                                             {item.stars > 0 && <span className='ml-1 text-gold'>{stars(item.stars)}</span>}
                                         </span>
-                                        <span className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden'>
-                                            <CounterChips
-                                                className='empty:hidden'
-                                                counters={item.counters}
+                                    </ItemHint>
+                                    <span className='col-start-2 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden'>
+                                        <CounterChips
+                                            className='empty:hidden'
+                                            counters={item.counters}
+                                        />
+                                        {gainsInFight(item.before, item).length > 0 && (
+                                            <GainChips
+                                                given={[]}
+                                                own={gainsInFight(item.before, item)}
                                             />
-                                            {gainsInFight(item.before, item).length > 0 && (
-                                                <GainChips
-                                                    given={[]}
-                                                    own={gainsInFight(item.before, item)}
-                                                />
-                                            )}
-                                        </span>
+                                        )}
                                     </span>
                                 </span>
                                 <span className='flex shrink-0 items-baseline gap-3 tabular-nums'>
@@ -293,7 +309,7 @@ const Fight = ({fight}: FightProps): JSX.Element => {
     );
 };
 
-const Decisions = ({row}: Pick<DayProps, 'row'>): JSX.Element => {
+const Decisions = ({allFights, build, row}: Pick<DayProps, 'allFights' | 'build' | 'row'>): JSX.Element => {
     const encounters = row.other.filter((event) => event.type === 'encounter');
     const rest = [...row.bought, ...row.other.filter((event) => event.type !== 'encounter')].toSorted((a, b) => a.t - b.t);
     return (
@@ -312,35 +328,43 @@ const Decisions = ({row}: Pick<DayProps, 'row'>): JSX.Element => {
             <ul className='flex flex-col gap-1'>
                 {rest.map((event) => {
                     const {amount, label} = describeEvent(event);
+                    const what = (
+                        <>
+                            {event.item !== null && (
+                                <ItemIcon
+                                    className='size-5'
+                                    item={event.item}
+                                />
+                            )}
+                            {label}
+                        </>
+                    );
                     return (
                         <li
                             className='flex min-h-6 items-center justify-between gap-3 text-[0.8125rem]'
                             key={`${String(event.t)}:${event.type}:${event.item ?? ''}`}
                         >
-                            <span className='flex min-w-0 items-center gap-2'>
-                                {event.type === 'health'
-                                    ? (
-                                        <>
-                                            <StatIcon
-                                                className='size-5'
-                                                stat='maxhp'
-                                            />
-                                            <span className='tabular-nums'>{`+${formatFull(event.health ?? 0)}`}</span>
-                                            {event.name !== null && <span className='truncate text-muted-foreground'>{event.name}</span>}
-                                        </>
-                                    )
-                                    : (
-                                        <>
-                                            {event.item !== null && (
-                                                <ItemIcon
-                                                    className='size-5'
-                                                    item={event.item}
-                                                />
-                                            )}
-                                            {label}
-                                        </>
-                                    )}
-                            </span>
+                            {event.type === 'health' && (
+                                <span className='flex min-w-0 items-center gap-2'>
+                                    <StatIcon
+                                        className='size-5'
+                                        stat='maxhp'
+                                    />
+                                    <span className='tabular-nums'>{`+${formatFull(event.health ?? 0)}`}</span>
+                                    {event.name !== null && <span className='truncate text-muted-foreground'>{event.name}</span>}
+                                </span>
+                            )}
+                            {event.type !== 'health' && event.item === null && <span className='flex min-w-0 items-center gap-2'>{what}</span>}
+                            {event.type !== 'health' && event.item !== null && (
+                                <ItemHint
+                                    className='flex min-w-0 items-center gap-2'
+                                    name={event.name ?? event.item}
+                                    stars={event.stars}
+                                    stats={statsInRun(allFights, build, {day: event.day, item: event.item, stars: event.stars})}
+                                >
+                                    {what}
+                                </ItemHint>
+                            )}
                             {amount && <Gold className='text-xs text-muted-foreground'>{amount}</Gold>}
                         </li>
                     );
@@ -353,7 +377,7 @@ const Decisions = ({row}: Pick<DayProps, 'row'>): JSX.Element => {
     );
 };
 
-const Day = ({fights, onToggle, open, row}: DayProps): JSX.Element => {
+const Day = ({allFights, build, fights, onToggle, open, row}: DayProps): JSX.Element => {
     const panel = `day-${String(row.day)}`;
     const dealt = fights.reduce((sum, fight) => sum + fightDamage(fight).dealt, 0);
     const taken = fights.reduce((sum, fight) => sum + fightDamage(fight).taken, 0);
@@ -432,7 +456,11 @@ const Day = ({fights, onToggle, open, row}: DayProps): JSX.Element => {
                             />
                         ))}
                     </div>
-                    <Decisions row={row} />
+                    <Decisions
+                        allFights={allFights}
+                        build={build}
+                        row={row}
+                    />
                 </div>
             )}
         </li>
@@ -441,7 +469,7 @@ const Day = ({fights, onToggle, open, row}: DayProps): JSX.Element => {
 
 // Each day once: how its fight went, and what was bought and spent. One day at a time opens
 // out, and which one is in the address so that a link can point at it.
-export const Timeline = ({events, fights}: TimelineProps): JSX.Element => {
+export const Timeline = ({build, events, fights}: TimelineProps): JSX.Element => {
     const {day: open} = useSearch({from: '/runs/$runId'});
     const navigate = useNavigate();
     const rows = dayRows(events, fights).toReversed();
@@ -453,6 +481,8 @@ export const Timeline = ({events, fights}: TimelineProps): JSX.Element => {
                     <ol className='flex flex-col gap-1.5'>
                         {rows.map((row) => (
                             <Day
+                                allFights={fights}
+                                build={build}
                                 fights={fights.filter((fight) => fight.day === row.day)}
                                 key={row.day}
                                 onToggle={() => {

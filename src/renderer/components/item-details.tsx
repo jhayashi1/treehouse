@@ -1,21 +1,33 @@
-import type {JSX} from 'react';
+import type {JSX, ReactNode} from 'react';
 
 import {StatIcon} from '@/components/stat-icon';
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {formatStat, stars} from '@/lib/format';
+import {gainsBetween} from '@/lib/gains';
 import {isStat} from '@/lib/symbols';
+import {cn} from '@/lib/utils';
 
 interface ItemDetailsProps {
-    name  : string;
+    // The stats it began a combat with. A stat that changed in it is shown with where it started.
+    before?: Record<string, number>;
+    name   : string;
     // What was paid for it. Items that came free, and an opponent's, have none.
-    price?: number;
-    stars : number;
-    stats?: Record<string, number>;
+    price? : number;
+    stars  : number;
+    stats? : Record<string, number>;
+}
+
+interface ItemHintProps extends ItemDetailsProps {
+    // What stands for the item on the page: its picture, its name or both.
+    children  : ReactNode;
+    className?: string;
 }
 
 // What a tooltip says about one item: its name and stars, its price, and its stats above
 // zero, each led by the game's symbol for it.
-export const ItemDetails = ({name, price = 0, stars: tier, stats = {}}: ItemDetailsProps): JSX.Element => {
-    const shown = Object.entries(stats).filter(([, value]) => value !== 0);
+export const ItemDetails = ({before = {}, name, price = 0, stars: tier, stats = {}}: ItemDetailsProps): JSX.Element => {
+    const started = new Map(gainsBetween(before, stats).map((gain) => [gain.stat, gain.from]));
+    const shown = Object.entries(stats).filter(([stat, value]) => value !== 0 || started.has(stat));
     return (
         <div>
             <p className='font-medium'>
@@ -40,7 +52,10 @@ export const ItemDetails = ({name, price = 0, stars: tier, stats = {}}: ItemDeta
                                     )
                                     : <span className='text-muted-foreground capitalize'>{stat}</span>}
                             </dt>
-                            <dd className='text-right'>{formatStat(stat, value)}</dd>
+                            <dd className='text-right'>
+                                {started.has(stat) && <span className='text-muted-foreground'>{`${formatStat(stat, started.get(stat) ?? 0)} → `}</span>}
+                                {formatStat(stat, value)}
+                            </dd>
                         </div>
                     ))}
                 </dl>
@@ -48,3 +63,20 @@ export const ItemDetails = ({name, price = 0, stars: tier, stats = {}}: ItemDeta
         </div>
     );
 };
+
+// An item's picture or name with its details on hover and on keyboard focus.
+export const ItemHint = ({children, className, ...details}: ItemHintProps): JSX.Element => (
+    <Tooltip>
+        <TooltipTrigger asChild>
+            <span
+                className={cn('rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}
+                tabIndex={0}
+            >
+                {children}
+            </span>
+        </TooltipTrigger>
+        <TooltipContent>
+            <ItemDetails {...details} />
+        </TooltipContent>
+    </Tooltip>
+);

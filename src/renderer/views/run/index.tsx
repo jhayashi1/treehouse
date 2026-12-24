@@ -324,9 +324,20 @@ export const RunDetail = (): JSX.Element => {
                                 run={run}
                             />
                         </div>
-                        {fights.length > 0 && <Contribution fights={fights} />}
-                        {fights.length > 0 && <DamageChart fights={fights} />}
+                        {fights.length > 0 && (
+                            <Contribution
+                                build={run.items}
+                                fights={fights}
+                            />
+                        )}
+                        {fights.length > 0 && (
+                            <DamageChart
+                                build={run.items}
+                                fights={fights}
+                            />
+                        )}
                         <Timeline
+                            build={run.items}
                             events={events}
                             fights={fights}
                         />
