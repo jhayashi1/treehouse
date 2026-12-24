@@ -375,4 +375,85 @@ describe('recorder', () => {
         expect(recorder.recentEvents()).toEqual([]);
         expect(db.countRuns()).toBe(2);
     });
+
+    it('keeps the player\'s standing in each snapshot, and reads an older one without it', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        recorder.push({...base, items: [staff], t: 0}, null);
+        recorder.push({...base, gold: 55, income: 50, items: [staff], level: 2, luck: 3, maxHp: 560, t: 500, xp: 4, xpMax: 60}, null);
+        const runId = recorder.runId() ?? 0;
+
+        expect(db.runSnapshots(runId).map(({data, gold}) => ({...data, gold}))).toEqual([
+            {gold: 65, income: 45, items: [{id: 100, item: 'petalStaff', slot: 1, stars: 0}], level: 1, lives: 10, luck: 0, maxHp: 500, offers: [], rolls: 0, trophies: 0, xp: 0, xpMax: 52},
+            {gold: 55, income: 50, items: [{id: 100, item: 'petalStaff', slot: 1, stars: 0}], level: 2, lives: 10, luck: 3, maxHp: 560, offers: [], rolls: 0, trophies: 0, xp: 4, xpMax: 60},
+        ]);
+
+        // As stored before the standing was kept.
+        db.addSnapshot(runId, {data: {items: [], lives: 9, offers: [], rolls: 1}, day: 2, gold: 40, phase: 'shop', t: 900});
+        const older = db.runSnapshots(runId).at(-1);
+        expect(older).toEqual({data: {items: [], lives: 9, offers: [], rolls: 1}, day: 2, gold: 40, phase: 'shop', t: 900});
+        expect(older?.data.level).toBeUndefined();
+        expect(older?.data.trophies).toBeUndefined();
+    });
+
+    it('marks where its record of a run begins, breaks off and carries on', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const menu = (t: number): Sample => ({...base, inRun: false, phase: 'menu', t});
+
+        // Met on day 3, left for the menu on day 4, and found again on day 6.
+        recorder.push({...base, day: 3, items: [staff], t: 1000}, null);
+        const runId = recorder.runId() ?? 0;
+        recorder.push({...base, day: 4, gold: 110, items: [staff], t: 2000}, null);
+        recorder.push(menu(3000), null);
+        recorder.push(menu(7000), null);
+        recorder.push({...base, day: 6, gold: 200, items: [staff], t: 60_000}, null);
+        expect(recorder.runId()).toBe(runId);
+
+        // A restarted app leaves no mark as it goes, and says what was last on record as it returns.
+        const restarted = createRecorder(db, new Map());
+        restarted.push({...base, day: 8, gold: 300, items: [staff], t: 90_000}, null);
+        expect(restarted.runId()).toBe(runId);
+
+        expect(db.runMarks(runId)).toEqual([
+            {day: 3, kind: 'attached', sinceDay: null, sinceT: null, t: 1000},
+            {day: 4, kind: 'left', sinceDay: null, sinceT: null, t: 3000},
+            {day: 6, kind: 'rejoined', sinceDay: 4, sinceT: 2000, t: 60_000},
+            {day: 8, kind: 'rejoined', sinceDay: 6, sinceT: 60_000, t: 90_000},
+        ]);
+
+        // A run played to its end is not left: its end is on the run itself.
+        restarted.push({...base, day: 9, endScreen: true, items: [staff], phase: 'end', t: 95_000, trophies: 10}, null);
+        expect(db.getRun(runId)?.run.complete).toBe(1);
+        expect(db.runMarks(runId)).toHaveLength(4);
+
+        db.deleteRun(runId);
+        expect(db.runMarks(runId)).toEqual([]);
+    });
+
+    it('marks endless play picked up after a restart, and the leaving of it', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const on = (day: number, t: number, more: Partial<Sample>): Sample => ({...base, day, endScreen: true, items: [staff], phase: 'end', t, trophies: 10, ...more});
+        const now = Date.now();
+
+        recorder.push({...base, day: 13, items: [staff], t: now, trophies: 9}, null);
+        const runId = recorder.runId() ?? 0;
+        recorder.push(on(13, now + 1000, {}), null);
+        // Played on with the app open: one unbroken record.
+        recorder.push(on(14, now + 2000, {offers: [brewOffer], phase: 'shop'}), null);
+        expect(db.runMarks(runId).map((mark) => mark.kind)).toEqual(['attached']);
+
+        const restarted = createRecorder(db, new Map());
+        restarted.push(on(15, now + 5000, {}), null);
+        restarted.push(on(16, now + 6000, {offers: [brewOffer], phase: 'shop'}), null);
+        restarted.push({...base, inRun: false, phase: 'menu', t: now + 7000}, null);
+        restarted.push({...base, inRun: false, phase: 'menu', t: now + 11_000}, null);
+
+        expect(db.runMarks(runId).map(({day, kind, t}) => ({day, kind, t: t - now}))).toEqual([
+            {day: 13, kind: 'attached', t: 0},
+            {day: 16, kind: 'rejoined', t: 6000},
+            {day: 16, kind: 'left', t: 7000},
+        ]);
+    });
 });

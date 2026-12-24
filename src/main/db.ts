@@ -21,6 +21,8 @@ export interface BuildStatRow {
 export interface Database {
     addEvent        : (runId: number, event: RunEvent) => void;
     addFight        : (runId: number, fight: FightRecord) => void;
+    // Notes that the recorder picked a run up or lost sight of it, at a time and on a day.
+    addMark         : (runId: number, kind: RunMarkKind, t: number, day: number) => void;
     addReadings     : (runId: number, chunk: ReadingChunk) => void;
     addSnapshot     : (runId: number, snapshot: RunSnapshot) => void;
     buildStats      : (filter: RunFilter) => BuildStatRow[];
@@ -46,8 +48,11 @@ export interface Database {
     runEvents       : (runId: number) => RunEvent[];
     runFights       : (runId: number) => FightRecord[];
     runGold         : (runId: number) => GoldPoint[];
+    // Where the recorder's record of a run begins, breaks off and carries on, oldest first.
+    runMarks        : (runId: number) => RunMark[];
     // A run's readings in order, one list for each stretch the recorder followed it.
     runReadings     : (runId: number) => Sample[][];
+    runSnapshots    : (runId: number) => RunSnapshot[];
     saveProgress    : (runId: number, progress: RunProgress) => void;
     setFightResult  : (runId: number, startedAt: number, result: FightResult) => void;
     setStartRating  : (runId: number, rating: number) => void;
@@ -72,6 +77,20 @@ export interface GroupStatRow {
 }
 
 export type ImportOutcome = 'inserted' | 'known' | 'linked';
+
+// One end of a stretch the recorder followed a run for. A run it picked up again says
+// what was last on record before: whatever happened between the two was not seen.
+export interface RunMark {
+    day     : number;
+    kind    : RunMarkKind;
+    sinceDay: null | number;
+    sinceT  : null | number;
+    t       : number;
+}
+
+// 'attached' opens the record of a run, on its first day or later; 'left' is the game
+// leaving a run undecided; 'rejoined' is the same run found again.
+export type RunMarkKind = 'attached' | 'left' | 'rejoined';
 
 export interface RunRow {
     avg_enemy_rating: null | number;
@@ -185,6 +204,14 @@ interface SaveOnlyRun {
     id        : number;
     perk      : null | string;
     save_hash : string;
+}
+
+interface SnapshotRow {
+    data : string;
+    day  : number;
+    gold : number;
+    phase: string;
+    t    : number;
 }
 
 // Each entry upgrades the database by one version. Never edit an entry once it has
@@ -387,6 +414,20 @@ const MIGRATIONS = [
     // The opponent of a fight as the game's own record had them: perk, skills taken, rating,
     // level and their items' stats before the fight. Never their account id.
     'ALTER TABLE fights ADD COLUMN opponent TEXT;',
+    // Where the recorder's record of a run begins, breaks off and carries on (decision 44).
+    // A rejoining mark holds the last time and day on record before it.
+    `
+    CREATE TABLE run_marks (
+        id        INTEGER PRIMARY KEY,
+        run_id    INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        t         INTEGER NOT NULL,
+        day       INTEGER NOT NULL,
+        kind      TEXT NOT NULL,
+        since_t   INTEGER,
+        since_day INTEGER
+    );
+    CREATE INDEX run_marks_run ON run_marks(run_id);
+    `,
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -535,6 +576,24 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         return 'inserted';
     });
 
+    // A run picked up again was last seen at its newest snapshot or event, on the day it
+    // had got to.
+    const addMark = (runId: number, kind: RunMarkKind, t: number, day: number): void => {
+        const since = kind === 'rejoined'
+            ? db.prepare(`
+                SELECT (SELECT MAX(t) FROM (SELECT t FROM snapshots WHERE run_id = :id UNION ALL SELECT t FROM events WHERE run_id = :id)) AS t,
+                       (SELECT final_day FROM runs WHERE id = :id) AS day
+            `).get({id: runId}) as undefined | {day: null | number; t: null | number}
+            : undefined;
+        db.prepare('INSERT INTO run_marks (run_id, t, day, kind, since_t, since_day) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(runId, t, day, kind, since?.t ?? null, since?.day ?? null);
+    };
+
+    const runMarks = (runId: number): RunMark[] => db
+        .prepare('SELECT t, day, kind, since_t AS sinceT, since_day AS sinceDay FROM run_marks WHERE run_id = ? ORDER BY id')
+        .all(runId)
+        .map((row) => ({...row})) as unknown as RunMark[];
+
     const startRun = (start: RunStart, version: null | string): number => {
         // The same run seen again after a break: same mode, packs and starting rating, no
         // further back in days or trophies than it had got to. A run's packs do not change,
@@ -556,6 +615,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             trophies: start.trophies,
         }) as Id | undefined;
         if (resumable) {
+            addMark(resumable.id, 'rejoined', start.startedAt, start.day);
             return resumable.id;
         }
         const inserted = db.prepare(`
@@ -573,6 +633,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             start.day,
             start.rating
         );
+        addMark(Number(inserted.lastInsertRowid), 'attached', start.startedAt, start.day);
         return Number(inserted.lastInsertRowid);
     };
 
@@ -658,6 +719,9 @@ export const openDatabase = (file: string, readOnly = false): Database => {
     });
 
     const endRun = (runId: number, end: RunEnd): void => {
+        if (!end.complete) {
+            addMark(runId, 'left', end.endedAt, end.day);
+        }
         saveProgress(runId, end);
         db.prepare('UPDATE runs SET ended_at = ?, rating_after = ?, complete = ?, conceded = ? WHERE id = ?')
             .run(end.endedAt, end.rating, Number(end.complete), Number(end.conceded), runId);
@@ -913,6 +977,11 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             .run(item, name);
     };
 
+    const runSnapshots = (runId: number): RunSnapshot[] => {
+        const rows = db.prepare('SELECT t, day, phase, gold, data FROM snapshots WHERE run_id = ? ORDER BY id').all(runId) as unknown as SnapshotRow[];
+        return rows.map(({data, ...row}) => ({...row, data: JSON.parse(data) as RunSnapshot['data']}));
+    };
+
     // A chunk takes the next place in its run. One for a run that has since been deleted
     // is dropped: its readings went with it.
     const addReadings = (runId: number, chunk: ReadingChunk): void => {
@@ -936,6 +1005,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
     return {
         addEvent,
         addFight,
+        addMark,
         addReadings,
         addSnapshot,
         buildStats,
@@ -959,7 +1029,9 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         runEvents,
         runFights,
         runGold,
+        runMarks,
         runReadings,
+        runSnapshots,
         saveProgress,
         setFightResult,
         setStartRating,

@@ -46,7 +46,7 @@ flowchart LR
 ## Data Storage
 
 All persistent app data lives in `%APPDATA%\treehouse\`:
-- `tracker.db` (+ `-wal` / `-shm`): Runs, final builds, snapshots, events, fights, fight items, raw readings, item names, and save-match tombstones.
+- `tracker.db` (+ `-wal` / `-shm`): Runs, final builds, snapshots, events, fights, fight items, raw readings, coverage marks (`run_marks`, `docs/decisions.md` 44), item names, and save-match tombstones.
 - `settings.json`: User preferences (`liveCapture`).
 - `icons.json`: Cached sprites extracted from `data.win` (regenerated automatically on game update or `CACHE_VERSION` bump).
 
@@ -90,4 +90,5 @@ It would be done per run, after a dry run and with a copy of the database put as
 
 1. In one transaction, delete the run's `events`, `fights` (their `fight_items` go with them) and `snapshots`, and set `gold_gained` and `gold_spent` to 0, since those are sums of what the recorder reports as it goes.
 2. Replay each stretch and apply its actions to that run's id as `createRecorder` does: `event`, `fight`, `snapshot`, `progress`, `end` and `rating`. Skip `start` (the row exists, and `db.startRun` might join a different run) and `match` (the game's record is already imported).
-3. Leave alone what the game's record filled in for a run with `source = 'both'`: `encounters`, the final build, and the `level`, `max_hp` and `income` it replaced. `progress` and `end` write those three from the readings, so put the record's values back afterwards.
+3. Leave the run's `run_marks` alone: they say where the recorder was following, which a replay does not change. Skipping `start` and `left` keeps it from adding to them.
+4. Leave alone what the game's record filled in for a run with `source = 'both'`: `encounters`, the final build, and the `level`, `max_hp` and `income` it replaced. `progress` and `end` write those three from the readings, so put the record's values back afterwards.

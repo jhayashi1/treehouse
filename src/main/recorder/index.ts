@@ -80,6 +80,10 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
             const decided = endedRunId ?? db.decidedRun(action.day, action.packs, action.t) ?? null;
             if (decided !== null) {
                 db.markEndless(decided, action.day);
+                // Found again on record after a restart, not carried on from the end screen.
+                if (decided !== endedRunId) {
+                    db.addMark(decided, 'rejoined', action.t, action.day);
+                }
             }
             runId = decided;
             endedRunId = decided;
@@ -112,6 +116,7 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
                 }
                 return true;
             case 'left':
+                db.addMark(runId, 'left', action.t, action.day);
                 endedRunId = runId;
                 runId = null;
                 return true;

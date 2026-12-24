@@ -13,10 +13,10 @@ import {WIN_TROPHIES} from '../../shared/types';
 export type Action =
     | {blob: string; kind: 'match'}
     | {day: number; kind: 'endless'; packs: string[]; t: number}
+    | {day: number; kind: 'left'; t: number}
     | {end: RunEnd; kind: 'end'}
     | {event: RunEvent; kind: 'event'}
     | {fight: FightRecord; kind: 'fight'}
-    | {kind: 'left'}
     | {kind: 'progress'; progress: RunProgress}
     | {kind: 'rating'; rating: number}
     | {kind: 'result'; result: FightResult; startedAt: number}
@@ -90,11 +90,20 @@ export interface RunStart {
     trophies : number;
 }
 
+// The player's standing between combats is kept from decision 43 on; a snapshot stored
+// before that has none of the optional fields.
 export interface SnapshotData {
-    items : SnapshotItem[];
-    lives : number;
-    offers: ShopOffer[];
-    rolls : null | number;
+    income?  : null | number;
+    items    : SnapshotItem[];
+    level?   : null | number;
+    lives    : number;
+    luck?    : null | number;
+    maxHp?   : null | number;
+    offers   : ShopOffer[];
+    rolls    : null | number;
+    trophies?: number;
+    xp?      : null | number;
+    xpMax?   : null | number;
 }
 
 export interface SnapshotItem {
@@ -288,10 +297,17 @@ const signatureOf = (sample: InRun): string => {
 
 const snapshotOf = (sample: InRun): RunSnapshot => ({
     data: {
-        items : owned(sample).map(({id, item, slot, stars}) => ({id, item, slot, stars})),
-        lives : sample.lives,
-        offers: sample.offers,
-        rolls : sample.reroll?.rolls ?? null,
+        income  : sample.income,
+        items   : owned(sample).map(({id, item, slot, stars}) => ({id, item, slot, stars})),
+        level   : sample.level,
+        lives   : sample.lives,
+        luck    : sample.luck,
+        maxHp   : sample.maxHp,
+        offers  : sample.offers,
+        rolls   : sample.reroll?.rolls ?? null,
+        trophies: sample.trophies,
+        xp      : sample.xp,
+        xpMax   : sample.xpMax,
     },
     day  : sample.day,
     gold : sample.gold,
@@ -885,7 +901,7 @@ const unsettled = (fight: ActiveFight | null, t: number): Action[] => (fight
 // what happened on them: nothing that would move the day, score or gold it was decided on.
 const ofEndless = (actions: Action[]): Action[] => actions.filter((action) => !['progress', 'start', 'startRating'].includes(action.kind));
 
-const leaveEndless = (run: ActiveRun, t: number): Action[] => [...unsettled(run.fight, t), {kind: 'left'}];
+const leaveEndless = (run: ActiveRun, t: number): Action[] => [...unsettled(run.fight, t), {day: run.last.day, kind: 'left', t}];
 
 // A run that has really begun has a shop. The day, trophies and lives going back to where
 // a run starts is not enough: quitting to the menu does that a moment before the run drops
