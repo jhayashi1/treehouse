@@ -95,7 +95,7 @@ const Totals = ({runs}: RunsProps): JSX.Element => {
         <div className='grid grid-cols-4 gap-3'>
             <StatTile
                 glow
-                hint={open === 0 ? 'On record' : `+${String(open)} ${recording ? 'being recorded now' : 'left unfinished'}`}
+                hint={open === 0 ? undefined : `+${String(open)} ${recording ? 'being recorded now' : 'left unfinished'}`}
                 label='Finished runs'
                 value={<NumberTicker value={finished} />}
             />
@@ -117,7 +117,6 @@ const Totals = ({runs}: RunsProps): JSX.Element => {
             <StatTile
                 accent='var(--gold)'
                 glow
-                hint={`Out of ${String(WIN_TROPHIES)} per run`}
                 icon={<StatIcon stat='trophies' />}
                 label='Average trophies'
                 value={(
@@ -129,7 +128,6 @@ const Totals = ({runs}: RunsProps): JSX.Element => {
             />
             <StatTile
                 glow
-                hint='Won with all 10 lives left'
                 icon={<StatIcon stat='lives' />}
                 label='Flawless wins'
                 value={<NumberTicker value={flawless} />}

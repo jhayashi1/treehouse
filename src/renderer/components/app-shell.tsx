@@ -196,7 +196,6 @@ const Brand = (): JSX.Element => (
         />
         <div className='min-w-0 flex-1 leading-tight group-data-[collapsible=icon]:hidden'>
             <p className='truncate text-sm font-semibold'>Oaken Tracker</p>
-            <p className='text-xs text-muted-foreground'>Run stats</p>
         </div>
         <SidebarTrigger className='text-muted-foreground' />
     </div>
