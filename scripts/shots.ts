@@ -396,6 +396,7 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '07-items-build', route: '/items', steps: press('Build', 'radio')},
     {name: '07-items-combat', route: '/items', steps: press('Combat', 'radio')},
     {name: '07-items-drawer', route: '/items?item=dreamCatcher'},
+    {name: '07-items-min-custom', route: '/items?min=4'},
     {name: '08-insights-perks', route: '/insights'},
     {name: '08-insights-packs', route: '/insights', steps: press('Packs', 'tab')},
     {name: '08-insights-encounters', route: '/insights', steps: press('Encounters', 'tab')},

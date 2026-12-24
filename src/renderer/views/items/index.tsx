@@ -17,6 +17,7 @@ import {StatIcon} from '@/components/stat-icon';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Toolbar} from '@/components/toolbar';
 import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHeader, TableRow} from '@/components/ui/table';
 import {WinRate} from '@/components/win-rate';
@@ -69,7 +70,13 @@ interface ItemTableProps {
     stats : ItemStat[];
 }
 
-type MinRuns = '0' | '2' | '3' | '5';
+// The amounts on offer, and "custom" for one typed in, which lights none of them.
+type MinRuns = '0' | '2' | '3' | '5' | 'custom';
+
+interface MinRunsFilterProps {
+    min     : number;
+    onChange: (min: number | undefined) => void;
+}
 
 const MIN_RUNS: {label: string; value: MinRuns}[] = [
     {label: 'Any runs', value: '0'},
@@ -77,6 +84,51 @@ const MIN_RUNS: {label: string; value: MinRuns}[] = [
     {label: '3+', value: '3'},
     {label: '5+', value: '5'},
 ];
+
+const MOST_RUNS = 9999;
+
+// How many runs an item needs to be listed: one of the usual amounts, or any other typed in.
+const MinRunsFilter = ({min, onChange}: MinRunsFilterProps): JSX.Element => {
+    // What was last typed. It stays in the box while it is still the amount in force, so
+    // that typing 5 on the way to 50 does not hand the 5 to the button beside it.
+    const [typed, setTyped] = useState('');
+    const preset = MIN_RUNS.find((option) => Number(option.value) === min)?.value;
+    const shown = typed !== '' && Number(typed) === min ? typed : (preset === undefined ? String(min) : '');
+    return (
+        <div className='flex items-center gap-1.5'>
+            <Segmented
+                label='Fewest runs'
+                onChange={(next) => {
+                    setTyped('');
+                    onChange(Number(next) || undefined);
+                }}
+                options={MIN_RUNS}
+                value={preset ?? 'custom'}
+            />
+            <div className='relative'>
+                <Input
+                    aria-label='Fewest runs, another amount'
+                    className={cn(
+                        'h-[34px] w-20 bg-well pr-5 text-xs tabular-nums [appearance:textfield] md:text-xs dark:bg-well [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none',
+                        shown !== '' && 'border-[var(--border-strong)] text-right text-foreground'
+                    )}
+                    inputMode='numeric'
+                    max={MOST_RUNS}
+                    min={1}
+                    onChange={(event) => {
+                        const amount = Math.min(Math.floor(Number(event.target.value)), MOST_RUNS);
+                        setTyped(amount > 0 ? String(amount) : '');
+                        onChange(amount > 0 ? amount : undefined);
+                    }}
+                    placeholder='Custom'
+                    type='number'
+                    value={shown}
+                />
+                {shown !== '' && <span className='pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-xs text-muted-foreground'>+</span>}
+            </div>
+        </div>
+    );
+};
 
 const LENSES: {label: string; value: ItemLens}[] = [
     {label: 'All stats', value: 'all'},
@@ -301,13 +353,11 @@ const ItemTable = ({onOpen, stats}: ItemTableProps): JSX.Element => {
                     }}
                     value={name}
                 />
-                <Segmented
-                    label='Fewest runs'
+                <MinRunsFilter
+                    min={min}
                     onChange={(next) => {
-                        setView({min: Number(next) || undefined});
+                        setView({min: next});
                     }}
-                    options={MIN_RUNS}
-                    value={MIN_RUNS.find((option) => Number(option.value) === min)?.value ?? '0'}
                 />
             </Toolbar>
             <Toolbar end={<p className='text-xs text-muted-foreground tabular-nums'>{`Showing ${plural(visible.length, 'item')}`}</p>}>
