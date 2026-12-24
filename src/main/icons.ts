@@ -64,7 +64,7 @@ const SPRITE_PREFIX = /^spr_/;
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 12;
+const CACHE_VERSION = 13;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -73,7 +73,7 @@ const SLOT_FRAME_SIZE = 140;
 // The sprites of the counters along the top of the game's screen (obj_lifeCounter,
 // obj_trophyCounter, obj_dayCounter), of the coin beside the gold earned in a fight, and of
 // the symbols the game draws beside an item's figures (its spr_icon family, named after
-// what each one stands for). The game has none for triggers or max HP. The keys hold a
+// what each one stands for; triggers shares spr_iconMulticast). The keys hold a
 // colon, which no item key can; so do perk:perk24, pack:arcane and slot:night.
 export const SYMBOL_SPRITES: Record<string, string> = {
     'ui:bleed'      : 'spr_iconBleed',
@@ -104,6 +104,7 @@ export const SYMBOL_SPRITES: Record<string, string> = {
     'ui:shock'      : 'spr_iconShock',
     'ui:slow'       : 'spr_iconSlow',
     'ui:stars'      : 'spr_star',
+    'ui:triggers'   : 'spr_iconMulticast',
     'ui:trophies'   : 'spr_trophyNew',
 };
 
@@ -417,15 +418,17 @@ const readCuts = (file: number, lineage: GameObjects): Map<string, Cut> => {
     });
 
     // Each entry of the SPRT chunk starts with a pointer to its name.
-    const symbols = new Map(Object.entries(SYMBOL_SPRITES).map(([key, sprite]) => [sprite, key]));
+    const symbols = Map.groupBy(Object.entries(SYMBOL_SPRITES), ([, sprite]) => sprite);
     const scenery = new Map(Object.entries(STAGE_SPRITES).map(([key, sprite]) => [sprite, key]));
     for (const entry of spriteEntries) {
         const name = spriteName(entry);
-        const symbol = symbols.get(name);
+        const symbolKeys = symbols.get(name);
         const stage = scenery.get(name);
         const perk = PERK_SPRITE.exec(name)?.[1];
-        if (symbol !== undefined) {
-            keep(symbol, entry, ICON_SIZE);
+        if (symbolKeys !== undefined) {
+            for (const [key] of symbolKeys) {
+                keep(key, entry, ICON_SIZE);
+            }
         } else if (stage !== undefined) {
             // The cells are placed on the tower by its edges, so it is kept without empty ones.
             const frame = frameOf(entry);

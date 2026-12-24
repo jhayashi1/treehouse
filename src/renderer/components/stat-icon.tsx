@@ -27,8 +27,7 @@ import {BatteryCharging, ChevronsDown,
     Sun,
     Sword,
     TrendingUp,
-    Trophy,
-    Zap} from 'lucide-react';
+    Trophy} from 'lucide-react';
 
 import type {Stat} from '@/lib/symbols';
 
@@ -80,7 +79,7 @@ const FALLBACKS: Record<Stat, Fallback> = {
     shock      : {icon: CloudLightning, tint: 'text-gold'},
     slow       : {icon: ChevronsDown, tint: 'text-muted-foreground'},
     stars      : {icon: Star, tint: 'text-gold'},
-    triggers   : {icon: Zap, tint: 'text-violet'},
+    triggers   : {icon: Sword, tint: 'text-chart-1'},
     trophies   : {icon: Trophy, tint: 'text-gold'},
 };
 
