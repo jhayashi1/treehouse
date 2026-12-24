@@ -50,6 +50,15 @@ const PALETTE = [
 
 const TICK = {fill: 'var(--muted-foreground)'};
 
+const logTicks = (max: number): number[] => {
+    const top = Math.max(10, 10 ** Math.ceil(Math.log10(Math.max(max, 1))));
+    const ticks: number[] = [];
+    for (let value = 1; value <= top; value *= 10) {
+        ticks.push(value);
+    }
+    return ticks;
+};
+
 const colorOf = (slot: null | number): string => (slot === null ? 'var(--muted-foreground)' : PALETTE[slot % PALETTE.length]);
 
 const DayTooltip = ({active, history, label, view}: DayTooltipProps): JSX.Element | null => {
@@ -98,7 +107,13 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
     }
 
     const label = METRIC_LABELS[metric];
-    const points = chartPoints(history, view);
+    const rawPoints = chartPoints(history, view);
+    const maxVal = Math.max(1, ...history.series.flatMap((line) => line[view].filter((value): value is number => value !== null)));
+    const ticks = logTicks(maxVal);
+    // Log scale cannot plot 0; clamp to 1 while tooltips still read exact figures from dayFigures().
+    const points = rawPoints.map((row) => Object.fromEntries(
+        Object.entries(row).map(([key, value]) => [key, key === 'day' || value === null ? value : Math.max(1, value)])
+    ));
     const config: ChartConfig = Object.fromEntries(
         history.series.map((line) => [`done:${line.key}`, {color: colorOf(line.slot), label: line.name}])
     );
@@ -165,11 +180,15 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
                         tickLine={false}
                     />
                     <YAxis
+                        allowDataOverflow
                         axisLine={false}
+                        domain={[1, ticks[ticks.length - 1]]}
+                        scale='log'
                         tick={TICK}
                         tickFormatter={(value: number) => formatNumber(value)}
                         tickLine={false}
-                        width={44}
+                        ticks={ticks}
+                        width={48}
                     />
                     <ChartTooltip
                         content={({active, label}) => (

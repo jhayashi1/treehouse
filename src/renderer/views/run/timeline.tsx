@@ -6,6 +6,7 @@ import {ChevronRight} from 'lucide-react';
 import type {DayRow} from '@/lib/run-detail';
 
 import {EncounterChip} from '@/components/encounter-chip';
+import {GainChips} from '@/components/item-gains';
 import {ItemIcon} from '@/components/item-icon';
 import {ResultBadge} from '@/components/result-badge';
 import {Section} from '@/components/section';
@@ -13,6 +14,7 @@ import {CounterChips, Gold} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {storyOfEvent} from '@/lib/encounters';
 import {describeEvent, formatDuration, formatNumber, plural, stars} from '@/lib/format';
+import {gainsBetween} from '@/lib/gains';
 import {dayRows, fightDamage} from '@/lib/run-detail';
 import {describeFight} from '@/lib/stage';
 import {cn} from '@/lib/utils';
@@ -87,10 +89,18 @@ const Side = ({color, items, owner}: SideProps): JSX.Element => (
                                         {item.name}
                                         {item.stars > 0 && <span className='ml-1 text-gold'>{stars(item.stars)}</span>}
                                     </span>
-                                    <CounterChips
-                                        className='text-xs text-muted-foreground empty:hidden'
-                                        counters={item.counters}
-                                    />
+                                    <span className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground empty:hidden'>
+                                        <CounterChips
+                                            className='empty:hidden'
+                                            counters={item.counters}
+                                        />
+                                        {gainsBetween(item.before, item.stats).length > 0 && (
+                                            <GainChips
+                                                given={[]}
+                                                own={gainsBetween(item.before, item.stats)}
+                                            />
+                                        )}
+                                    </span>
                                 </span>
                             </span>
                             <span className='shrink-0 leading-6 font-semibold tabular-nums'>{formatNumber(item.counters.damageLog ?? 0)}</span>

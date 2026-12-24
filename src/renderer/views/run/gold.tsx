@@ -21,10 +21,19 @@ interface GoldProps {
     run   : Pick<RunSummary, 'firstDay' | 'goldGained' | 'goldSpent'>;
 }
 
-const CONFIG = {gold: {color: 'var(--chart-4)', label: 'Gold'}} satisfies ChartConfig;
+const CONFIG = {goldPlot: {color: 'var(--chart-4)', label: 'Gold'}} satisfies ChartConfig;
 
 // The library's own grey is too dark to read on a card.
 const TICK = {fill: 'var(--muted-foreground)'};
+
+const logTicks = (max: number): number[] => {
+    const top = Math.max(10, 10 ** Math.ceil(Math.log10(Math.max(max, 1))));
+    const ticks: number[] = [];
+    for (let value = 1; value <= top; value *= 10) {
+        ticks.push(value);
+    }
+    return ticks;
+};
 
 const SPEND_STYLE: Record<Spending, {color: string; label: string}> = {
     items  : {color: 'var(--chart-4)', label: 'Items'},
@@ -41,6 +50,8 @@ const EARN_LABELS: Record<Earning, string> = {
 
 export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
     const {dayStarts, peak, points} = goldSeries(gold);
+    const plotted = points.map((point) => ({...point, goldPlot: Math.max(1, point.gold)}));
+    const ticks = logTicks(peak?.gold ?? 10);
     const last = points.at(-1);
     const rerolls = countRerolls(events);
     const totalRerolls = rerolls.free + rerolls.paid;
@@ -98,7 +109,7 @@ export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
                     >
                         <AreaChart
                             accessibilityLayer
-                            data={points}
+                            data={plotted}
                             margin={{bottom: 0, left: 0, right: 16, top: 12}}
                         >
                             <CartesianGrid vertical={false} />
@@ -114,15 +125,23 @@ export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
                                 type='number'
                             />
                             <YAxis
+                                allowDataOverflow
                                 axisLine={false}
+                                domain={[1, ticks[ticks.length - 1]]}
+                                scale='log'
                                 tick={TICK}
                                 tickFormatter={(value: number) => formatNumber(value)}
                                 tickLine={false}
-                                width={40}
+                                ticks={ticks}
+                                width={44}
                             />
                             <ChartTooltip
                                 content={(
                                     <ChartTooltipContent
+                                        formatter={(_value, _name, item) => {
+                                            const point = item.payload as GoldSeriesPoint | undefined;
+                                            return point ? formatNumber(point.gold) : '';
+                                        }}
                                         indicator='line'
                                         labelFormatter={(_label, payload) => {
                                             const point = payload[0]?.payload as GoldSeriesPoint | undefined;
@@ -132,7 +151,7 @@ export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
                                 )}
                             />
                             <Area
-                                dataKey='gold'
+                                dataKey='goldPlot'
                                 fill='var(--chart-4)'
                                 fillOpacity={0.1}
                                 isAnimationActive={false}
@@ -147,7 +166,7 @@ export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
                                     stroke='var(--card)'
                                     strokeWidth={2}
                                     x={peak.index}
-                                    y={peak.gold}
+                                    y={Math.max(1, peak.gold)}
                                 />
                             )}
                         </AreaChart>

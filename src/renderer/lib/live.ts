@@ -30,8 +30,10 @@ const publish = (next: LiveState): void => {
     const outOfSight = isOutOfSight(seen, sample);
     fatigue = fightFatigue(fatigue, seen, sample);
     // A run that is out of sight has no items to read, so what was known stands.
+    // Hold pre-fight stats while the opponent's tower is still on screen after combat ends.
     if (sample && !outOfSight) {
-        before = statsBefore(before, sample.items, sample.phase === 'combat');
+        const fighting = sample.phase === 'combat' || sample.items.some((item) => item.team !== 1);
+        before = statsBefore(before, sample.items, fighting);
     }
     const resolved = sample && outOfSight
         ? {...sample, fatigue, items: seen.items, slots: seen.slots}
