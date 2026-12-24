@@ -58,7 +58,9 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - **Stats (`ITEM_STATS`)**: `damage`, `crit`, `shield`, `heal`, `poison`, `burn`, `bleed`, `shock`, `multicast`, `cooldown`, `charges`, `lifesteal`, `haste`, `slow`
   - `<stat>`: permanent value
   - `<stat>Orig`: printed base value
-  - `<stat>Temp`: in-fight temporary bonus (`0` outside combat) for all stats **except** `cooldownTemp`, which holds the current cooldown itself (`=== cooldown` outside combat, and divided by `speedup` while `incombat === 1`).
+  - `<stat>Temp`: in-fight temporary bonus (`0` outside combat) for additive stats. Two exceptions hold the live value itself rather than a delta:
+    - `cooldownTemp`: current cooldown (`=== cooldown` outside combat, divided by `speedup` while `incombat === 1`).
+    - `chargesTemp`: current remaining charges (`=== charges` outside combat, counting down toward `0` as the item fires in combat).
 - **Combat-log counters (`ITEM_COUNTERS`)**:
   `damageLog`, `triggersLog`, `critsLog`, `poisonLog`, `burnLog`, `bleedLog`, `bleedDamageLog`, `shockLog`, `shockDmgLog`, `shieldLog`, `healLog`, `goldLog`, `incomeLog`, `generatedLog`, `maxhpLog`, `cleansedLog`.
 - **Neighbour arrows**: `buffTop`, `buffBot`, `buffLeft`, `buffRight` — indicate UI interaction arrows, NOT necessarily that the item grants stats to that neighbour.

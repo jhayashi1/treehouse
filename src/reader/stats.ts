@@ -2,8 +2,8 @@ import {ITEM_STATS} from '../shared/live';
 
 // Combines each stat's permanent value with its in-fight temporary value (<stat>Temp).
 // Additive stats keep their in-fight bonus in <stat>Temp (0 outside combat), while
-// cooldownTemp holds the current cooldown itself (equal to cooldown outside combat, and
-// divided by the combat speed multiplier while a fight is running).
+// cooldownTemp holds the current cooldown (divided by speedup in combat) and chargesTemp
+// holds the current remaining charges (equal to charges outside combat, counting down in combat).
 export const currentStats = (
     permanent: Record<string, number>,
     temp: Record<string, number>,
@@ -14,6 +14,9 @@ export const currentStats = (
     const live = temp[stat] ?? 0;
     if (stat === 'cooldown') {
         return [stat, live > 0 ? live * (inCombat ? speed : 1) : base];
+    }
+    if (stat === 'charges') {
+        return [stat, inCombat ? live : base];
     }
     return [stat, base + live];
 }));
