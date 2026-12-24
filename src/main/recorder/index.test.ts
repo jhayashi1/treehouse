@@ -197,4 +197,27 @@ describe('recorder', () => {
 
         expect(db.getRun(id ?? 0)?.run).toMatchObject({complete: 1, conceded: 1, lives: 9, rating_after: 6440, rating_before: 6465, trophies: 0});
     });
+
+    it('switches to a fresh runId and clears recentEvents when starting a new run straight from the end screen', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        recorder.push({...base, day: 1, items: [staff], offers: [brewOffer], t: 0}, null);
+        const firstId = recorder.runId();
+        expect(firstId).not.toBeNull();
+        recorder.push({...base, day: 1, gold: 30, items: [staff, brew], t: 500}, null);
+        expect(recorder.recentEvents().map((event) => event.type)).toEqual(['buy']);
+
+        // Run finishes on day 10 with 10 trophies.
+        recorder.push({...base, day: 10, endScreen: true, lives: 4, phase: 'end', t: 1000, trophies: 10}, null);
+        expect(recorder.runId()).toBe(firstId);
+
+        // Next run begins directly on day 1 without a menu frame in between.
+        expect(recorder.push({...base, day: 1, endScreen: false, gold: 50, items: [], lives: 10, phase: 'shop', t: 2000, trophies: 0}, null)).toBe(true);
+        const secondId = recorder.runId();
+        expect(secondId).not.toBeNull();
+        expect(secondId).not.toBe(firstId);
+        expect(recorder.recentEvents()).toEqual([]);
+        expect(db.countRuns()).toBe(2);
+    });
 });

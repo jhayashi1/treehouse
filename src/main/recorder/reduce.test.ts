@@ -530,6 +530,21 @@ describe('run end', () => {
         expect(ends(actions)[0]).toMatchObject({complete: false, day: 6, lives: 5, trophies: 3});
     });
 
+    it('opens a new run straight from the end screen without seeing the menu, while still ignoring post-win Oak fights', () => {
+        const actions = play([
+            {day: 10, lives: 4, trophies: 9},
+            {day: 10, endScreen: true, lives: 4, phase: 'end', trophies: 10},
+            // Bonus Oak fight from the end screen keeps the finished day and trophies.
+            {day: 10, endScreen: false, lives: 4, phase: 'combat', trophies: 10},
+            {day: 10, endScreen: true, lives: 4, phase: 'end', trophies: 10},
+            // Starting a new run directly (no menu frame observed in between) resets to day 1.
+            {day: 1, endScreen: false, gold: 55, lives: 10, phase: 'shop', trophies: 0},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(2);
+        expect(ends(actions)).toHaveLength(1);
+    });
+
     it('leaves a run unfinished when the player goes back to the menu mid-run', () => {
         const actions = play([
             {day: 5, lives: 7, trophies: 3},

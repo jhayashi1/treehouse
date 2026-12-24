@@ -19,13 +19,16 @@ export type Action =
 export interface RecorderState {
     // True from the end screen until the game is back at the menu, so the finished run
     // is not picked up again as a new one.
-    ended      : boolean;
+    ended        : boolean;
+    endedDay     : null | number;
+    endedLives   : null | number;
     // Rating last recorded after the run ended; catches the async server update on the end screen.
-    endedRating: null | number;
-    lastMatch  : null | string;
+    endedRating  : null | number;
+    endedTrophies: null | number;
+    lastMatch    : null | string;
     // When the game was last seen to drop out of a run that is still being recorded.
-    outSince   : null | number;
-    run        : ActiveRun | null;
+    outSince     : null | number;
+    run          : ActiveRun | null;
 }
 
 export interface Reduced {
@@ -157,7 +160,16 @@ const CONCEDE_WINDOW_MS = 10_000;
 // A counted reroll and its new offers can show up one reading apart.
 const REROLL_SETTLE_MS = 1000;
 
-export const initialState: RecorderState = {ended: false, endedRating: null, lastMatch: null, outSince: null, run: null};
+export const initialState: RecorderState = {
+    ended        : false,
+    endedDay     : null,
+    endedLives   : null,
+    endedRating  : null,
+    endedTrophies: null,
+    lastMatch    : null,
+    outSince     : null,
+    run          : null,
+};
 
 const isInRun = (sample: Sample): sample is InRun => sample.inRun
     && sample.day !== null && sample.gold !== null && sample.lives !== null && sample.trophies !== null;
@@ -650,16 +662,22 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
             return {actions: matchActions, state: {...state, lastMatch, outSince}};
         }
         const endActions = state.run ? endRun(state.run, {...sample, t: outSince}, false) : [];
-        return {actions: [...endActions, ...matchActions], state: {ended: false, endedRating: null, lastMatch, outSince: null, run: null}};
+        return {actions: [...endActions, ...matchActions], state: {...initialState, lastMatch}};
     }
     if (state.ended) {
-        if (sample.endScreen && sample.rating !== null && sample.rating !== state.endedRating) {
-            return {
-                actions: [{kind: 'rating', rating: sample.rating}, ...matchActions],
-                state  : {...state, endedRating: sample.rating, lastMatch, outSince: null},
-            };
+        const restarted = !sample.endScreen && isInRun(sample)
+            && ((state.endedDay !== null && sample.day < state.endedDay)
+                || (state.endedTrophies !== null && sample.trophies < state.endedTrophies)
+                || (state.endedLives !== null && sample.lives > state.endedLives));
+        if (!restarted) {
+            if (sample.endScreen && sample.rating !== null && sample.rating !== state.endedRating) {
+                return {
+                    actions: [{kind: 'rating', rating: sample.rating}, ...matchActions],
+                    state  : {...state, endedRating: sample.rating, lastMatch, outSince: null},
+                };
+            }
+            return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
         }
-        return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
     }
     if (!isInRun(sample)) {
         return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
@@ -667,7 +685,19 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
     // Coming in on the end screen: that run is over and none of it was seen, so there is
     // nothing to record but the game's own record of it.
     if (!state.run && sample.endScreen) {
-        return {actions: matchActions, state: {ended: true, endedRating: sample.rating, lastMatch, outSince: null, run: null}};
+        return {
+            actions: matchActions,
+            state  : {
+                ended        : true,
+                endedDay     : sample.day,
+                endedLives   : sample.lives,
+                endedRating  : sample.rating,
+                endedTrophies: sample.trophies,
+                lastMatch,
+                outSince     : null,
+                run          : null,
+            },
+        };
     }
 
     // The day and the trophies never go down within a run. If they have, the old run was
@@ -676,7 +706,7 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
         const started = startRun(sample);
         return {
             actions: [...endRun(state.run, {...sample, inRun: false}, false), ...started.actions, ...matchActions],
-            state  : {ended: false, endedRating: null, lastMatch, outSince: null, run: started.run},
+            state  : {...initialState, lastMatch, run: started.run},
         };
     }
 
@@ -684,8 +714,17 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
     if (sample.endScreen) {
         return {
             actions: [...stepped.actions, ...endRun(stepped.run, sample, true), ...matchActions],
-            state  : {ended: true, endedRating: sample.rating, lastMatch, outSince: null, run: null},
+            state  : {
+                ended        : true,
+                endedDay     : sample.day,
+                endedLives   : sample.lives,
+                endedRating  : sample.rating,
+                endedTrophies: sample.trophies,
+                lastMatch,
+                outSince     : null,
+                run          : null,
+            },
         };
     }
-    return {actions: [...stepped.actions, ...matchActions], state: {ended: false, endedRating: null, lastMatch, outSince: null, run: stepped.run}};
+    return {actions: [...stepped.actions, ...matchActions], state: {...initialState, lastMatch, run: stepped.run}};
 };
