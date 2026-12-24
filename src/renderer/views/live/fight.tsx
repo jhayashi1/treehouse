@@ -181,9 +181,18 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
         .map(describeCounter);
     const most = Math.max(1, ...items.map((item) => barTotal(item.counters)));
     const itemTotal = items.reduce((sum, item) => sum + (item.counters.damageLog ?? 0), 0);
-    const activeDots = dots ? DOT_ROWS.filter((row) => dots[row.key] > 0) : [];
-    const displayTotal = Math.max(total, itemTotal + dotTotal(dots));
-    const uncredited = Math.max(0, displayTotal - itemTotal - dotTotal(dots));
+    const itemBleed = items.reduce((sum, item) => sum + (item.counters.bleedDamageLog ?? 0), 0);
+    const itemShock = items.reduce((sum, item) => sum + (item.counters.shockDmgLog ?? 0), 0);
+    // Fall back to item-level bleed/shock totals when the HP bar does not track them (e.g. Oak dummy).
+    const effectiveDots: DotDamage = {
+        bleed : Math.max(dots?.bleed ?? 0, itemBleed),
+        burn  : dots?.burn ?? 0,
+        poison: dots?.poison ?? 0,
+        shock : Math.max(dots?.shock ?? 0, itemShock),
+    };
+    const activeDots = DOT_ROWS.filter((row) => effectiveDots[row.key] > 0);
+    const displayTotal = Math.max(total, itemTotal + dotTotal(effectiveDots));
+    const uncredited = Math.max(0, displayTotal - itemTotal - dotTotal(effectiveDots));
     return (
         <Panel
             end={(
@@ -285,7 +294,7 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                                 </span>
                             </TableCell>
                             <TableCell className='hidden @min-[60rem]:table-cell' />
-                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(dots?.[row.key] ?? 0)}</TableCell>
+                            <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(effectiveDots[row.key])}</TableCell>
                         </TableRow>
                     ))}
                     {fatigue > 0 && (
