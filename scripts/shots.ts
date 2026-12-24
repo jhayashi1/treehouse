@@ -147,6 +147,7 @@ const base: Sample = {
     t               : start,
     totalDamage     : 0,
     totalDamageEnemy: 0,
+    totalEnemyRating: 21_400,
     trophies        : 0,
     xp              : 0,
     xpMax           : 52,
@@ -345,6 +346,22 @@ const withCopies: LiveState = {
 // The window before a fight covers the run, and a reading comes back with nothing in it.
 const covered: LiveState = {...withCopies, sample: {...lastSample, items: [], offers: [], phase: 'between', slots: []}};
 
+// The run has just ended on day 11, with an updated rating and average enemy rating.
+const ended: LiveState = {
+    ...live,
+    sample: {
+        ...lastSample,
+        day             : 11,
+        endScreen       : true,
+        lives           : 0,
+        offers          : [],
+        phase           : 'end',
+        rating          : 6499,
+        totalEnemyRating: 81_092,
+        trophies        : 5,
+    },
+};
+
 const runRoute = `/runs/${String(liveRunId)}`;
 
 const SHOTS: Shot[] = databaseFile === undefined ? [
@@ -354,6 +371,7 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {live: lateFight, name: '02-live-fight-late', route: '/live'},
     {live: midFight, name: '02-live-fight-by-shield', route: '/live', steps: press('Shield')},
     {live: withCopies, name: '02-live-preparing', route: '/live', steps: replay([covered])},
+    {live: ended, name: '03-live-end', route: '/live'},
     {live: liveAt((sample) => sample.encounter.characters.length > 0), name: '03-live-visitors', route: '/live'},
     {live: liveAt((sample) => sample.encounter.skills.length > 0), name: '03-live-encounter', route: '/live'},
     {live: liveAt((sample) => sample.rewards.length > 0), name: '03-live-chest', route: '/live'},

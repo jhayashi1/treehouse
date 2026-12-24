@@ -314,6 +314,7 @@ export const attach = (): null | Session => {
         const inRun = runSeenAt === now || (now - runSeenAt < RUN_HOLD_MS && named('obj_ctrlMenu') === undefined);
         const endScreen = flag('endScreen');
         const phase = describePhase(inRun, endScreen, flag('incombat'), flag('shopOpen'));
+        const speed = Math.max(1, numberIn(globals, 'speedup') ?? 1);
 
         const items: LiveItem[] = [];
         const offers: ShopOffer[] = [];
@@ -362,7 +363,7 @@ export const attach = (): null | Session => {
                     price   : numberIn(vars, 'price') ?? 0,
                     slot    : numberIn(vars, 'slot') ?? 0,
                     stars   : numberIn(vars, 'triple') ?? 0,
-                    stats   : currentStats(fields(vars, ITEM_STATS), tempStats(vars)),
+                    stats   : currentStats(fields(vars, ITEM_STATS), tempStats(vars), speed, phase === 'combat'),
                     team    : numberIn(vars, 'team') ?? 0,
                 });
             }
@@ -413,10 +414,11 @@ export const attach = (): null | Session => {
             reroll          : phase === 'shop' ? rerollOf(named('obj_reroll')) : null,
             rewards,
             slots           : slots.sort((a, b) => a.slot - b.slot),
-            speed           : Math.max(1, numberIn(globals, 'speedup') ?? 1),
+            speed,
             t               : now,
             totalDamage     : numberIn(globals, 'totalDamage') ?? 0,
             totalDamageEnemy: numberIn(globals, 'totalDamageEnemy') ?? 0,
+            totalEnemyRating: numberIn(globals, 'totalEnemyRating'),
             trophies        : masked('trophies'),
             xp              : masked('playerxp'),
             xpMax           : masked('playermaxxp'),

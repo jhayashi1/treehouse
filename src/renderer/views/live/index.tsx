@@ -1,14 +1,23 @@
 import type {JSX, ReactNode} from 'react';
 
+import {Link} from '@tanstack/react-router';
+import {ArrowRight} from 'lucide-react';
+
 import type {LiveView} from '@/lib/live';
 
+import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
+import {keepFilters} from '@/lib/filters';
+import {formatFull, formatOptional, plural} from '@/lib/format';
 import {useLive} from '@/lib/live';
+import {useRun} from '@/lib/queries';
 import {damageDealt} from '@/lib/stage';
+import {cn} from '@/lib/utils';
 
 import type {Sample} from '../../../shared/live';
 import type {Scene} from './scenery';
 
+import {WIN_TROPHIES} from '../../../shared/types';
 import {Chest, Encounter} from './choices';
 import {Days, Strip} from './days';
 import {DamagePanel, Health} from './fight';
@@ -31,7 +40,14 @@ interface LayoutProps {
 
 interface PauseProps {
     outOfSight: boolean;
+    runId     : null | number;
     sample    : Sample;
+}
+
+interface StatCellProps {
+    label: string;
+    note?: ReactNode;
+    value: ReactNode;
 }
 
 const PLAYER = 1;
@@ -74,25 +90,125 @@ const Layout = ({children}: LayoutProps): JSX.Element => (
     </div>
 );
 
-const Pause = ({outOfSight, sample}: PauseProps): JSX.Element => {
+const StatCell = ({label, note, value}: StatCellProps): JSX.Element => (
+    <div className='rounded-lg px-3 py-2.5 well'>
+        <p className='text-xs text-muted-foreground'>{label}</p>
+        <p className='mt-0.5 text-lg leading-6 font-semibold tabular-nums'>{value}</p>
+        {note && <p className='mt-0.5 text-xs text-muted-foreground tabular-nums'>{note}</p>}
+    </div>
+);
+
+const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
+    const {data: detail} = useRun(runId);
+    const avgEnemyRating = sample.totalEnemyRating !== null && sample.totalEnemyRating > 0 && sample.day !== null && sample.day > 0
+        ? Math.round(sample.totalEnemyRating / sample.day)
+        : detail?.run.avgEnemyRating ?? null;
+
     if (sample.phase === 'end') {
+        const wonRun = (sample.trophies ?? 0) >= WIN_TROPHIES;
+        const ratingBefore = detail?.run.ratingBefore ?? null;
+        const ratingAfter = sample.rating ?? detail?.run.ratingAfter ?? null;
+        const delta = ratingBefore !== null && ratingAfter !== null ? ratingAfter - ratingBefore : null;
+        const fights = detail?.fights ?? [];
+        const wins = fights.filter((fight) => fight.result === 'win').length;
+        const losses = fights.filter((fight) => fight.result === 'loss').length;
         return (
-            <Panel title='The run is over'>
-                <p className='text-sm text-muted-foreground'>Its final build is added once the game has saved it.</p>
+            <Panel
+                end={runId !== null && (
+                    <Button
+                        asChild
+                        size='sm'
+                        variant='secondary'
+                    >
+                        <Link
+                            params={{runId: String(runId)}}
+                            search={keepFilters}
+                            to='/runs/$runId'
+                        >
+                            Full run report
+                            <ArrowRight />
+                        </Link>
+                    </Button>
+                )}
+                title={wonRun ? 'Victory!' : 'Run finished'}
+            >
+                <div className='flex flex-col gap-3'>
+                    <div className='grid grid-cols-2 gap-2.5'>
+                        <StatCell
+                            label='Result'
+                            note={`Day ${formatOptional(sample.day)}`}
+                            value={`${formatOptional(sample.trophies)} / ${String(WIN_TROPHIES)} trophies`}
+                        />
+                        {ratingAfter !== null && (
+                            <StatCell
+                                label='Rating'
+                                note={delta === null ? undefined : (
+                                    <span className={cn('font-semibold', delta > 0 && 'text-success', delta < 0 && 'text-destructive')}>
+                                        {`${delta > 0 ? '+' : ''}${formatFull(delta)}`}
+                                    </span>
+                                )}
+                                value={formatFull(ratingAfter)}
+                            />
+                        )}
+                        {avgEnemyRating !== null && (
+                            <StatCell
+                                label='Avg. enemy rating'
+                                value={formatFull(avgEnemyRating)}
+                            />
+                        )}
+                        {fights.length > 0 && (
+                            <StatCell
+                                label='Fights'
+                                note={detail?.run.goldSpent !== null && detail?.run.goldSpent !== undefined
+                                    ? `${formatFull(detail.run.goldSpent)} gold spent`
+                                    : undefined}
+                                value={`${plural(wins, 'win')}, ${plural(losses, 'loss', 'losses')}`}
+                            />
+                        )}
+                    </div>
+                    <p className='text-xs text-muted-foreground'>Its final build is saved automatically once the game writes it.</p>
+                </div>
             </Panel>
         );
     }
-    return outOfSight
-        ? (
-            <Panel title={`Preparing for day ${String(sample.day ?? '-')}`}>
-                <p className='text-sm text-muted-foreground'>Your tower is from a moment ago. It catches up when the fight starts.</p>
-            </Panel>
-        )
-        : (
-            <Panel title='Between rounds'>
-                <p className='text-sm text-muted-foreground'>The shop or your next opponent shows up here.</p>
-            </Panel>
-        );
+
+    const left = Math.max(0, WIN_TROPHIES - (sample.trophies ?? 0));
+    return (
+        <Panel title={outOfSight ? `Preparing for day ${String(sample.day ?? '-')}` : 'Between rounds'}>
+            <div className='flex flex-col gap-3'>
+                <p className='text-sm text-muted-foreground'>
+                    {outOfSight
+                        ? 'Your tower is from a moment ago. It catches up when the fight starts.'
+                        : 'The shop or your next opponent shows up here.'}
+                </p>
+                <div className='grid grid-cols-2 gap-2.5'>
+                    <StatCell
+                        label='Trophies'
+                        note={left === 0 ? 'Run won' : `${plural(left, 'win')} to go`}
+                        value={`${formatOptional(sample.trophies)} / ${String(WIN_TROPHIES)}`}
+                    />
+                    <StatCell
+                        label='Income tomorrow'
+                        note={sample.gold !== null ? `${formatFull(sample.gold)} gold on hand` : undefined}
+                        value={sample.income !== null ? `+${formatFull(sample.income)}` : '-'}
+                    />
+                    {avgEnemyRating !== null && (
+                        <StatCell
+                            label='Avg. enemy rating'
+                            value={formatFull(avgEnemyRating)}
+                        />
+                    )}
+                    {sample.maxHp !== null && (
+                        <StatCell
+                            label='Max health'
+                            note={sample.luck !== null && sample.luck > 0 ? `Luck ${formatFull(sample.luck)}` : undefined}
+                            value={formatFull(sample.maxHp)}
+                        />
+                    )}
+                </div>
+            </div>
+        </Panel>
+    );
 };
 
 // Your tower keeps the left half in every phase. Only what faces it changes.
@@ -185,6 +301,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                     {facing === 'nothing' && (
                         <Pause
                             outOfSight={outOfSight}
+                            runId={runId}
                             sample={sample}
                         />
                     )}

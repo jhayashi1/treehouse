@@ -23,16 +23,17 @@ const stat = (item: string, overrides: Partial<ItemStat>): ItemStat => ({
 });
 
 const run = (id: number, tower: string[], pouch: string[] = []): RunSummary => ({
-    complete  : true,
-    encounters: [],
-    favourite : false,
-    finalDay  : 10,
-    firstDay  : null,
-    goldGained: null,
-    goldSpent : null,
+    avgEnemyRating: null,
+    complete      : true,
+    encounters    : [],
+    favourite     : false,
+    finalDay      : 10,
+    firstDay      : null,
+    goldGained    : null,
+    goldSpent     : null,
     id,
-    income    : null,
-    items     : [...tower.map((item, index) => ({item, slot: index + 1})), ...pouch.map((item, index) => ({item, slot: -index - 1}))]
+    income        : null,
+    items         : [...tower.map((item, index) => ({item, slot: index + 1})), ...pouch.map((item, index) => ({item, slot: -index - 1}))]
         .map(({item, slot}) => ({item, name: item, price: 0, rarity: null, slot, stars: 0, stats: {}})),
     level       : null,
     lives       : null,

@@ -38,6 +38,7 @@ export interface Database {
     shopStats       : (filter: RunFilter) => ShopStatRow[];
     startRun        : (start: RunStart, version: null | string) => number;
     transaction     : <T>(work: () => T) => T;
+    updateRating    : (runId: number, rating: number) => void;
 }
 
 export interface FightStatRow {
@@ -57,7 +58,8 @@ export interface GroupStatRow {
 export type ImportOutcome = 'inserted' | 'known' | 'linked';
 
 export interface RunRow {
-    complete     : number;
+    avg_enemy_rating: null | number;
+    complete        : number;
     encounters   : null | string;
     ended_at     : null | number;
     favourite    : number;
@@ -254,6 +256,8 @@ const MIGRATIONS = [
     'ALTER TABLE runs ADD COLUMN first_day INTEGER;',
     // What fatigue dealt in a fight, and each item's stats as the fight began and ended.
     'ALTER TABLE fights ADD COLUMN fatigue INTEGER; ALTER TABLE fight_items ADD COLUMN stats TEXT;',
+    // Average opponent rating faced across a ranked run.
+    'ALTER TABLE runs ADD COLUMN avg_enemy_rating INTEGER;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -426,6 +430,7 @@ export const openDatabase = (file: string): Database => {
         db.prepare(`
             UPDATE runs
             SET final_day = ?, trophies = ?, lives = ?, level = ?, max_hp = ?, income = ?, perk = COALESCE(?, perk),
+                avg_enemy_rating = COALESCE(?, avg_enemy_rating),
                 gold_gained = COALESCE(gold_gained, 0) + ?, gold_spent = COALESCE(gold_spent, 0) + ?
             WHERE id = ?
         `).run(
@@ -436,10 +441,15 @@ export const openDatabase = (file: string): Database => {
             progress.maxHp,
             progress.income,
             progress.perk,
+            progress.avgEnemyRating,
             progress.goldGained,
             progress.goldSpent,
             runId
         );
+    };
+
+    const updateRating = (runId: number, rating: number): void => {
+        db.prepare('UPDATE runs SET rating_after = ? WHERE id = ?').run(rating, runId);
     };
 
     // The save file can record a finished run before the live recording has closed it. That
@@ -709,5 +719,6 @@ export const openDatabase = (file: string): Database => {
         shopStats,
         startRun,
         transaction,
+        updateRating,
     };
 };

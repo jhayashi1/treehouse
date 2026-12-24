@@ -12,17 +12,20 @@ export type Action =
     | {event: RunEvent; kind: 'event'}
     | {fight: FightRecord; kind: 'fight'}
     | {kind: 'progress'; progress: RunProgress}
+    | {kind: 'rating'; rating: number}
     | {kind: 'snapshot'; snapshot: RunSnapshot}
     | {kind: 'start'; start: RunStart};
 
 export interface RecorderState {
     // True from the end screen until the game is back at the menu, so the finished run
     // is not picked up again as a new one.
-    ended    : boolean;
-    lastMatch: null | string;
+    ended      : boolean;
+    // Rating last recorded after the run ended; catches the async server update on the end screen.
+    endedRating: null | number;
+    lastMatch  : null | string;
     // When the game was last seen to drop out of a run that is still being recorded.
-    outSince : null | number;
-    run      : ActiveRun | null;
+    outSince   : null | number;
+    run        : ActiveRun | null;
 }
 
 export interface Reduced {
@@ -37,7 +40,8 @@ export interface RunEnd extends RunProgress {
 }
 
 export interface RunProgress {
-    day       : number;
+    avgEnemyRating: null | number;
+    day           : number;
     // Gold moved since the last report, not since the run began. Whoever stores it adds it
     // up, so the totals survive the recorder being restarted part-way through a run.
     goldGained: number;
@@ -146,23 +150,28 @@ const LEFT_RUN_MS = 3000;
 // A counted reroll and its new offers can show up one reading apart.
 const REROLL_SETTLE_MS = 1000;
 
-export const initialState: RecorderState = {ended: false, lastMatch: null, outSince: null, run: null};
+export const initialState: RecorderState = {ended: false, endedRating: null, lastMatch: null, outSince: null, run: null};
 
 const isInRun = (sample: Sample): sample is InRun => sample.inRun
     && sample.day !== null && sample.gold !== null && sample.lives !== null && sample.trophies !== null;
 
 const owned = (sample: Sample): LiveItem[] => sample.items.filter((item) => item.team === PLAYER);
 
+const avgEnemyRatingOf = (total: null | number, day: number): null | number => (total !== null && total > 0 && day > 0
+    ? Math.round(total / day)
+    : null);
+
 const progressOf = (run: ActiveRun, sample: InRun): RunProgress => ({
-    day       : sample.day,
-    goldGained: run.goldGained,
-    goldSpent : run.goldSpent,
-    income    : sample.income,
-    level     : sample.level,
-    lives     : sample.lives,
-    maxHp     : sample.maxHp,
-    perk      : sample.perk,
-    trophies  : sample.trophies,
+    avgEnemyRating: avgEnemyRatingOf(sample.totalEnemyRating, sample.day),
+    day           : sample.day,
+    goldGained    : run.goldGained,
+    goldSpent     : run.goldSpent,
+    income        : sample.income,
+    level         : sample.level,
+    lives         : sample.lives,
+    maxHp         : sample.maxHp,
+    perk          : sample.perk,
+    trophies      : sample.trophies,
 });
 
 // What makes one moment of a run different from the last, outside of a fight. A fight is
@@ -587,15 +596,24 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
             return {actions: matchActions, state: {...state, lastMatch, outSince}};
         }
         const endActions = state.run ? endRun(state.run, {...sample, t: outSince}, false) : [];
-        return {actions: [...endActions, ...matchActions], state: {ended: false, lastMatch, outSince: null, run: null}};
+        return {actions: [...endActions, ...matchActions], state: {ended: false, endedRating: null, lastMatch, outSince: null, run: null}};
     }
-    if (state.ended || !isInRun(sample)) {
+    if (state.ended) {
+        if (sample.endScreen && sample.rating !== null && sample.rating !== state.endedRating) {
+            return {
+                actions: [{kind: 'rating', rating: sample.rating}, ...matchActions],
+                state  : {...state, endedRating: sample.rating, lastMatch, outSince: null},
+            };
+        }
+        return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
+    }
+    if (!isInRun(sample)) {
         return {actions: matchActions, state: {...state, lastMatch, outSince: null}};
     }
     // Coming in on the end screen: that run is over and none of it was seen, so there is
     // nothing to record but the game's own record of it.
     if (!state.run && sample.endScreen) {
-        return {actions: matchActions, state: {ended: true, lastMatch, outSince: null, run: null}};
+        return {actions: matchActions, state: {ended: true, endedRating: sample.rating, lastMatch, outSince: null, run: null}};
     }
 
     // The day and the trophies never go down within a run. If they have, the old run was
@@ -604,7 +622,7 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
         const started = startRun(sample);
         return {
             actions: [...endRun(state.run, {...sample, inRun: false}, false), ...started.actions, ...matchActions],
-            state  : {ended: false, lastMatch, outSince: null, run: started.run},
+            state  : {ended: false, endedRating: null, lastMatch, outSince: null, run: started.run},
         };
     }
 
@@ -612,8 +630,8 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
     if (sample.endScreen) {
         return {
             actions: [...stepped.actions, ...endRun(stepped.run, sample, true), ...matchActions],
-            state  : {ended: true, lastMatch, outSince: null, run: null},
+            state  : {ended: true, endedRating: sample.rating, lastMatch, outSince: null, run: null},
         };
     }
-    return {actions: [...stepped.actions, ...matchActions], state: {ended: false, lastMatch, outSince: null, run: stepped.run}};
+    return {actions: [...stepped.actions, ...matchActions], state: {ended: false, endedRating: null, lastMatch, outSince: null, run: stepped.run}};
 };

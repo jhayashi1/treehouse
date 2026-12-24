@@ -176,6 +176,8 @@ export interface Sample {
     t               : number;
     totalDamage     : number;
     totalDamageEnemy: number;
+    // Sum of opponents' ratings faced so far in this run (0 or null outside ranked / before fights).
+    totalEnemyRating: null | number;
     trophies        : null | number;
     xp              : null | number;
     xpMax           : null | number;

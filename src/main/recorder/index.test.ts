@@ -39,6 +39,7 @@ const base: Sample = {
     t               : 0,
     totalDamage     : 0,
     totalDamageEnemy: 0,
+    totalEnemyRating: null,
     trophies        : 0,
     xp              : 0,
     xpMax           : 52,
@@ -105,7 +106,7 @@ describe('recorder', () => {
             phase    : 'end',
             trophies : win.trophies,
         });
-        expect(recorder.runId()).toBeNull();
+        expect(recorder.runId()).toBe(runId);
         expect(db.countRuns()).toBe(1);
 
         const stored = db.getRun(runId ?? 0);
@@ -125,9 +126,10 @@ describe('recorder', () => {
         expect(names.get('brewToday')).toBe('Brew Today');
         expect(db.itemNames().get('petalStaff')).toBe('Petal Staff');
 
-        // Staying on the end screen, then leaving it, adds nothing.
+        // Staying on the end screen, then leaving it, adds nothing and clears runId.
         push(21_000, {day: win.day, endScreen: true, lastMatch: fixtures.win, phase: 'end', trophies: win.trophies});
         push(22_000, {inRun: false, lastMatch: fixtures.win, phase: 'menu'});
+        expect(recorder.runId()).toBeNull();
         expect(db.countRuns()).toBe(1);
     });
 
@@ -160,5 +162,24 @@ describe('recorder', () => {
 
         expect(recorder.push({...base, inRun: false, lastMatch: 'not a record', phase: 'menu'}, null)).toBe(false);
         expect(db.countRuns()).toBe(0);
+    });
+
+    it('records average enemy rating and updates rating_after when the end screen finishes scoring', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        recorder.push({...base, day: 1, rating: 6545, t: 0, totalEnemyRating: 7000}, null);
+        const id = recorder.runId();
+        expect(id).not.toBeNull();
+
+        // First end-screen frame still has the old rating; a second later the server updates it.
+        recorder.push({...base, day: 11, endScreen: true, lives: 0, phase: 'end', rating: 6545, t: 1000, totalEnemyRating: 81_092, trophies: 5}, null);
+        expect(recorder.runId()).toBe(id);
+        expect(recorder.push({...base, day: 11, endScreen: true, lives: 0, phase: 'end', rating: 6523, t: 2000, totalEnemyRating: 81_092, trophies: 5}, null)).toBe(true);
+        expect(db.getRun(id ?? 0)?.run).toMatchObject({avg_enemy_rating: 7372, rating_after: 6523, rating_before: 6545});
+
+        // Leaving the end screen clears runId.
+        recorder.push({...base, inRun: false, phase: 'menu', t: 3000}, null);
+        expect(recorder.runId()).toBeNull();
     });
 });

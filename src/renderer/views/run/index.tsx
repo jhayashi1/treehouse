@@ -47,17 +47,28 @@ const BackLink = (): JSX.Element => (
     </Button>
 );
 
+const formatRatingHint = (before: null | number, after: null | number): string | undefined => {
+    if (before === null || after === null) {
+        return undefined;
+    }
+    const delta = after - before;
+    const signed = `${delta > 0 ? '+' : ''}${formatNumber(delta)}`;
+    return `${signed} rating (${formatNumber(before)} to ${formatNumber(after)})`;
+};
+
 const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
     const won = fights.filter((fight) => fight.result === 'win').length;
     const lost = fights.filter((fight) => fight.result === 'loss').length;
     const recorded = run.source !== 'save';
+    const dayHint = [
+        fights.length > 0 ? `${plural(won, 'fight')} won, ${String(lost)} lost` : null,
+        run.avgEnemyRating !== null ? `Avg opp ${formatNumber(run.avgEnemyRating)}` : null,
+    ].filter((part) => part !== null).join(' · ') || undefined;
     return (
         <div className='grid grid-cols-3 gap-3 xl:grid-cols-6'>
             <StatTile
                 accent='var(--gold)'
-                hint={run.ratingBefore !== null && run.ratingAfter !== null
-                    ? `Rating ${formatNumber(run.ratingBefore)} to ${formatNumber(run.ratingAfter)}`
-                    : undefined}
+                hint={formatRatingHint(run.ratingBefore, run.ratingAfter)}
                 icon={<StatIcon stat='trophies' />}
                 label='Trophies'
                 progress={percent(run.trophies ?? 0, WIN_TROPHIES)}
@@ -69,7 +80,7 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                 value={formatOptional(run.lives)}
             />
             <StatTile
-                hint={fights.length > 0 ? `${plural(won, 'fight')} won, ${String(lost)} lost` : undefined}
+                hint={dayHint}
                 icon={<StatIcon stat='day' />}
                 label='Last day'
                 value={formatOptional(run.finalDay)}

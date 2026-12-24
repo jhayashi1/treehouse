@@ -27,8 +27,9 @@ export const useRuns = (filter: RunFilter): UseQueryResult<RunSummary[]> => useQ
     queryKey       : ['runs', filter],
 });
 
-export const useRun = (runId: number): UseQueryResult<null | RunDetail> => useQuery({
-    queryFn : async () => await window.api.run(runId),
+export const useRun = (runId: null | number): UseQueryResult<null | RunDetail> => useQuery({
+    enabled : runId !== null,
+    queryFn : async () => (runId === null ? null : await window.api.run(runId)),
     queryKey: ['run', runId],
 });
 

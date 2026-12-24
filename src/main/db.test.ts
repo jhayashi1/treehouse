@@ -28,18 +28,19 @@ const startOf = (overrides: Partial<RunStart> = {}): RunStart => ({
 
 // An ending that agrees with the save file's record of the winning run.
 const endOf = (overrides: Partial<RunEnd> = {}): RunEnd => ({
-    complete  : true,
-    day       : win.day,
-    endedAt   : Date.now(),
-    goldGained: 400,
-    goldSpent : 380,
-    income    : win.income,
-    level     : win.level,
-    lives     : win.lives,
-    maxHp     : win.maxHp,
-    perk      : win.perk,
-    rating    : 6540,
-    trophies  : win.trophies,
+    avgEnemyRating: null,
+    complete      : true,
+    day           : win.day,
+    endedAt       : Date.now(),
+    goldGained    : 400,
+    goldSpent     : 380,
+    income        : win.income,
+    level         : win.level,
+    lives         : win.lives,
+    maxHp         : win.maxHp,
+    perk          : win.perk,
+    rating        : 6540,
+    trophies      : win.trophies,
     ...overrides,
 });
 

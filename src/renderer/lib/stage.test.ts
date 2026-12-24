@@ -36,6 +36,7 @@ const reading = (t: number, player: number, enemy: number, overrides: Partial<Sa
     t,
     totalDamage     : 0,
     totalDamageEnemy: 0,
+    totalEnemyRating: null,
     trophies        : 0,
     xp              : 0,
     xpMax           : 0,

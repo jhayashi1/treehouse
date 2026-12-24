@@ -38,6 +38,7 @@ const base: Sample = {
     t               : 0,
     totalDamage     : 0,
     totalDamageEnemy: 0,
+    totalEnemyRating: null,
     trophies        : 1,
     xp              : 12,
     xpMax           : 52,

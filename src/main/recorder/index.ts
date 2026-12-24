@@ -20,6 +20,9 @@ const RECENT_EVENTS = 40;
 export const createRecorder = (db: Database, observedNames: Map<string, string>): Recorder => {
     let state = initialState;
     let runId: null | number = null;
+    // Keeps the just-finished run id while the end screen is up, so Live still shows its
+    // day strip and can record an async rating update that arrives a moment after endScreen.
+    let endedRunId: null | number = null;
     let recent: RunEvent[] = [];
 
     const rememberName = (item: null | string, name: null | string): void => {
@@ -53,8 +56,16 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
         }
         if (action.kind === 'start') {
             runId = db.startRun(action.start, version);
+            endedRunId = null;
             recent = [];
             return true;
+        }
+        if (action.kind === 'rating') {
+            if (endedRunId !== null) {
+                db.updateRating(endedRunId, action.rating);
+                return true;
+            }
+            return false;
         }
         if (runId === null) {
             return false;
@@ -62,6 +73,7 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
         switch (action.kind) {
             case 'end':
                 db.endRun(runId, action.end);
+                endedRunId = runId;
                 runId = null;
                 return true;
             case 'event':
@@ -91,12 +103,15 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
         push: (sample, version): boolean => {
             const reduced = reduce(state, sample);
             state = reduced.state;
+            if (!state.ended && !state.run) {
+                endedRunId = null;
+            }
             if (reduced.actions.length === 0) {
                 return false;
             }
             return db.transaction(() => reduced.actions.map((action) => apply(action, version)).some(Boolean));
         },
         recentEvents: () => recent,
-        runId       : () => runId,
+        runId       : () => runId ?? endedRunId,
     };
 };

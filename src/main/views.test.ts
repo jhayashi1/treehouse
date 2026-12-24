@@ -31,18 +31,19 @@ const encounter = (name: string, keys: string[]): RunEvent => ({
 
 // An ending that agrees with the game's record of the winning run.
 const ending: RunEnd = {
-    complete  : true,
-    day       : win.day,
-    endedAt   : 0,
-    goldGained: 0,
-    goldSpent : 0,
-    income    : win.income,
-    level     : win.level,
-    lives     : win.lives,
-    maxHp     : win.maxHp,
-    perk      : win.perk,
-    rating    : null,
-    trophies  : win.trophies,
+    avgEnemyRating: null,
+    complete      : true,
+    day           : win.day,
+    endedAt       : 0,
+    goldGained    : 0,
+    goldSpent     : 0,
+    income        : win.income,
+    level         : win.level,
+    lives         : win.lives,
+    maxHp         : win.maxHp,
+    perk          : win.perk,
+    rating        : null,
+    trophies      : win.trophies,
 };
 
 const picks = (events: RunEvent[]): string[][] => events
