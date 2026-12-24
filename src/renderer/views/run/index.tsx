@@ -13,14 +13,16 @@ import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {keepFilters} from '@/lib/filters';
 import {formatDate, formatNumber, formatOptional, MODE_LABELS, percent, plural, runResult} from '@/lib/format';
+import {countRerolls} from '@/lib/gold';
 import {useRun} from '@/lib/queries';
 
-import type {FightRecord, RunEvent} from '../../../shared/live';
+import type {FightRecord} from '../../../shared/live';
 import type {RunSummary} from '../../../shared/types';
 
 import {WIN_TROPHIES} from '../../../shared/types';
 import {Build} from './build';
 import {Contribution} from './contribution';
+import {DamageChart} from './damage-chart';
 import {Gold} from './gold';
 import {Timeline} from './timeline';
 
@@ -29,8 +31,6 @@ interface FactsProps {
     rerolls: number;
     run    : RunSummary;
 }
-
-const countRerolls = (events: RunEvent[]): number => events.filter((event) => event.type === 'reroll').length;
 
 const BackLink = (): JSX.Element => (
     <Button
@@ -170,7 +170,8 @@ export const RunDetail = (): JSX.Element => {
 
     const {events, fights, gold, run} = detail.data;
     const recorded = run.source !== 'save';
-    const rerolls = countRerolls(events);
+    const rerollCounts = countRerolls(events);
+    const rerolls = rerollCounts.free + rerollCounts.paid;
     const build = (
         <Build
             events={events}
@@ -202,12 +203,13 @@ export const RunDetail = (): JSX.Element => {
                         <div className='grid grid-cols-[2fr_3fr] gap-4'>
                             {build}
                             <Gold
-                                firstDay={run.firstDay}
+                                events={events}
                                 gold={gold}
-                                rerolls={rerolls}
+                                run={run}
                             />
                         </div>
                         {fights.length > 0 && <Contribution fights={fights} />}
+                        {fights.length > 0 && <DamageChart fights={fights} />}
                         <Timeline
                             events={events}
                             fights={fights}

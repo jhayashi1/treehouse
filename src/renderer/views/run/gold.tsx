@@ -3,20 +3,22 @@ import type {JSX} from 'react';
 import {Area, AreaChart, CartesianGrid, ReferenceDot, XAxis, YAxis} from 'recharts';
 
 import type {ChartConfig} from '@/components/ui/chart';
+import type {Earning, Spending} from '@/lib/gold';
 import type {GoldSeriesPoint} from '@/lib/run-detail';
 
 import {Section} from '@/components/section';
 import {ChartContainer, ChartTooltip, ChartTooltipContent} from '@/components/ui/chart';
-import {formatNumber, plural} from '@/lib/format';
+import {formatNumber, percent, plural} from '@/lib/format';
+import {countRerolls, EARNING, goldBreakdown, SPENDING} from '@/lib/gold';
 import {goldSeries} from '@/lib/run-detail';
 
-import type {GoldPoint} from '../../../shared/types';
+import type {RunEvent} from '../../../shared/live';
+import type {GoldPoint, RunSummary} from '../../../shared/types';
 
 interface GoldProps {
-    // The day the recording began on, when that is known.
-    firstDay: null | number;
-    gold    : GoldPoint[];
-    rerolls : number;
+    events: RunEvent[];
+    gold  : GoldPoint[];
+    run   : Pick<RunSummary, 'firstDay' | 'goldGained' | 'goldSpent'>;
 }
 
 const CONFIG = {gold: {color: 'var(--chart-4)', label: 'Gold'}} satisfies ChartConfig;
@@ -24,9 +26,46 @@ const CONFIG = {gold: {color: 'var(--chart-4)', label: 'Gold'}} satisfies ChartC
 // The library's own grey is too dark to read on a card.
 const TICK = {fill: 'var(--muted-foreground)'};
 
-export const Gold = ({firstDay, gold, rerolls}: GoldProps): JSX.Element => {
+const SPEND_STYLE: Record<Spending, {color: string; label: string}> = {
+    items  : {color: 'var(--chart-4)', label: 'Items'},
+    levels : {color: 'var(--violet)', label: 'Levels'},
+    other  : {color: 'var(--chart-5)', label: 'Other'},
+    rerolls: {color: 'var(--chart-2)', label: 'Rerolls'},
+};
+
+const EARN_LABELS: Record<Earning, string> = {
+    income: 'income',
+    other : 'other',
+    sold  : 'sold',
+};
+
+export const Gold = ({events, gold, run}: GoldProps): JSX.Element => {
     const {dayStarts, peak, points} = goldSeries(gold);
     const last = points.at(-1);
+    const rerolls = countRerolls(events);
+    const totalRerolls = rerolls.free + rerolls.paid;
+    const breakdown = goldBreakdown(events, run);
+
+    const spendParts = [
+        ...SPENDING
+            .filter((kind) => breakdown.spent[kind] > 0)
+            .map((kind) => ({amount: breakdown.spent[kind], key: kind, ...SPEND_STYLE[kind]})),
+        ...(breakdown.unaccounted.spent > 0
+            ? [{amount: breakdown.unaccounted.spent, color: 'var(--muted-foreground)', key: 'unaccounted', label: 'Unaccounted'}]
+            : []),
+    ];
+
+    const earnParts = [
+        ...EARNING
+            .filter((kind) => breakdown.earned[kind] > 0)
+            .map((kind) => `${formatNumber(breakdown.earned[kind])} ${EARN_LABELS[kind]}`),
+        ...(breakdown.unaccounted.earned > 0 ? [`${formatNumber(breakdown.unaccounted.earned)} unaccounted`] : []),
+    ];
+
+    const rerollNote = rerolls.free > 0
+        ? `${plural(totalRerolls, 'reroll')} (${String(rerolls.free)} free)`
+        : plural(totalRerolls, 'reroll');
+
     return (
         <Section
             action={peak && last && (
@@ -44,17 +83,17 @@ export const Gold = ({firstDay, gold, rerolls}: GoldProps): JSX.Element => {
                     </div>
                 </dl>
             )}
-            className='flex flex-col [&>:last-child]:flex-1'
-            description={firstDay !== null && firstDay > 1
-                ? `Recording began on day ${String(firstDay)}, so earlier days are missing.`
-                : `Each step is a moment your gold changed. ${plural(rerolls, 'reroll')} in all.`}
+            className='flex flex-col [&>:last-child]:flex [&>:last-child]:flex-1 [&>:last-child]:flex-col [&>:last-child]:gap-4'
+            description={run.firstDay !== null && run.firstDay > 1
+                ? `Recording began on day ${String(run.firstDay)}, so earlier days are missing.`
+                : `Each step is a moment your gold changed. ${rerollNote} in all.`}
             title='Gold'
         >
             {points.length < 2
                 ? <p className='text-sm text-muted-foreground'>Not enough of this run was recorded to draw its gold.</p>
                 : (
                     <ChartContainer
-                        className='aspect-auto h-full min-h-56 w-full'
+                        className='aspect-auto min-h-52 w-full flex-1'
                         config={CONFIG}
                     >
                         <AreaChart
@@ -114,6 +153,51 @@ export const Gold = ({firstDay, gold, rerolls}: GoldProps): JSX.Element => {
                         </AreaChart>
                     </ChartContainer>
                 )}
+            {spendParts.length > 0 && (
+                <div className='flex flex-col gap-2 border-t border-border/50 pt-3'>
+                    <div className='flex items-baseline justify-between gap-2 text-xs'>
+                        <span className='font-medium text-muted-foreground'>Where gold went</span>
+                        <span className='font-semibold tabular-nums'>{`${formatNumber(breakdown.totalSpent)} spent`}</span>
+                    </div>
+                    <div
+                        aria-label='Gold spent breakdown'
+                        className='flex h-2.5 overflow-hidden rounded-full bg-secondary'
+                    >
+                        {spendParts.map((part) => (
+                            <span
+                                className='h-full first:rounded-l-full last:rounded-r-full'
+                                key={part.key}
+                                style={{
+                                    backgroundColor: part.color,
+                                    width          : `${String(percent(part.amount, breakdown.totalSpent))}%`,
+                                }}
+                                title={`${part.label}: ${formatNumber(part.amount)} (${String(Math.round(percent(part.amount, breakdown.totalSpent)))}%)`}
+                            />
+                        ))}
+                    </div>
+                    <ul className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
+                        {spendParts.map((part) => (
+                            <li
+                                className='flex items-center gap-1.5 tabular-nums'
+                                key={part.key}
+                            >
+                                <span
+                                    className='size-2 shrink-0 rounded-full'
+                                    style={{backgroundColor: part.color}}
+                                />
+                                <span>{part.label}</span>
+                                <span className='font-medium text-foreground'>{formatNumber(part.amount)}</span>
+                                <span>{`(${String(Math.round(percent(part.amount, breakdown.totalSpent)))}%)`}</span>
+                            </li>
+                        ))}
+                    </ul>
+                    {earnParts.length > 0 && (
+                        <p className='text-xs text-muted-foreground tabular-nums'>
+                            {`Earned ${formatNumber(breakdown.totalEarned)}: ${earnParts.join(' · ')}`}
+                        </p>
+                    )}
+                </div>
+            )}
         </Section>
     );
 };
