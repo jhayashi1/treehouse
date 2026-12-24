@@ -34,6 +34,8 @@ export interface AppStatus {
     databasePath: string;
     gameDir     : null | string;
     lastImport  : null | number;
+    // The size on disk of the raw readings kept for every run.
+    readingBytes: number;
     runs        : number;
     saveFound   : boolean;
     savePath    : string;
