@@ -5,11 +5,13 @@ import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
 import {statsBefore} from './gains';
-import {damagePace, fightDots, fightFatigue, isOutOfSight, recentReadings} from './stage';
+import {damageDealt, damagePace, fightDots, fightFatigue, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
 export interface LiveView extends LiveState {
+    // The damage each side has dealt a second over the whole of the fight on screen.
+    average   : DamagePace | null;
     // Each item's stats before the fight under way, by instance id.
     before    : ReadonlyMap<number, Record<string, number>>;
     // The game has the run covered, so the items shown are the ones last seen.
@@ -30,6 +32,9 @@ let state: LiveView | null = null;
 let readings: Sample[] = [];
 let before: ReadonlyMap<number, Record<string, number>> = new Map();
 let fatigue = 0;
+// The fight's own clock, which runs with the game's speed, and the averages it gives.
+let fightMs = 0;
+let average: DamagePace | null = null;
 let dots: {enemy: DotDamage; player: DotDamage} = {enemy: ZERO_DOTS, player: ZERO_DOTS};
 let oakBaseline: null | OakBaseline = null;
 const listeners = new Set<() => void>();
@@ -93,6 +98,14 @@ const publish = (next: LiveState): void => {
         // a rematch with the Oak, which has no shop before it, starts from its first reading.
         before = statsBefore(startingCombat && isOak ? new Map() : before, sample.items, fighting);
     }
+    // The average holds once the fight is over, for as long as the fight stays on screen.
+    if (sample?.phase === 'combat') {
+        fightMs = startingCombat || seen?.phase !== 'combat' ? 0 : fightMs + (sample.t - seen.t) * sample.speed;
+        const dealt = damageDealt({...sample, fatigue});
+        average = fightMs < 1000 ? null : {enemy: dealt.enemy / (fightMs / 1000), player: dealt.player / (fightMs / 1000)};
+    } else if (!sample?.items.some((item) => item.team !== 1)) {
+        average = null;
+    }
     const withDots = sample && {
         ...sample,
         enemy : sample.enemy && {...sample.enemy, dots: dots.enemy},
@@ -104,6 +117,7 @@ const publish = (next: LiveState): void => {
         : withDots;
     state = {
         ...next,
+        average,
         before,
         outOfSight,
         pace  : damagePace(readings),

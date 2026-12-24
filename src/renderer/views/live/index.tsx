@@ -275,7 +275,7 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
 
 // Your tower keeps the left half in every phase. Only what faces it changes.
 const Stand = ({live, sample}: FacingProps): JSX.Element => {
-    const {before, events, outOfSight, pace, runId} = live;
+    const {average, before, events, outOfSight, pace, runId} = live;
     const facing = whatFaces(sample);
     const mine = sample.items.filter((item) => item.team === PLAYER);
     const theirs = sample.items.filter((item) => item.team !== PLAYER);
@@ -289,11 +289,13 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
             {fighting && (
                 <div className='flex gap-4'>
                     <Health
+                        average={average?.player ?? null}
                         bar={sample.player}
                         name='You'
                         pace={pace?.player ?? null}
                     />
                     <Health
+                        average={average?.enemy ?? null}
                         bar={sample.enemy}
                         name={opponent}
                         pace={pace?.enemy ?? null}

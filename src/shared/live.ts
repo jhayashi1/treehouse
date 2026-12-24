@@ -69,6 +69,9 @@ export interface FightRecord {
     enemyName       : null | string;
     // What fatigue dealt to each side. The damage totals leave it out.
     fatigue         : number;
+    // How long the fight ran on its own clock: at double speed, twice the time that passed.
+    // Missing for fights recorded before it was kept.
+    fightMs?        : number;
     items           : FightItem[];
     // Status damage dealt by the enemy to the player tower.
     playerDots?     : DotDamage;

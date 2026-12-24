@@ -16,7 +16,7 @@ import {StatIcon} from '@/components/stat-icon';
 import {storyOfEvent} from '@/lib/encounters';
 import {describeEvent, formatDuration, formatFull, formatNumber, percent, plural, stars} from '@/lib/format';
 import {gainsInFight} from '@/lib/gains';
-import {dayRows, fightDamage} from '@/lib/run-detail';
+import {dayRows, fightDamage, fightDps} from '@/lib/run-detail';
 import {cn} from '@/lib/utils';
 
 import type {DotDamage, FightItem, FightRecord, RunEvent} from '../../../shared/live';
@@ -39,6 +39,8 @@ interface FightProps {
 }
 
 interface HealthBarProps {
+    // The damage this side dealt each second over the whole fight, when that is on record.
+    dps    : null | number;
     hp     : number;
     maxHp  : number;
     name   : string;
@@ -78,13 +80,23 @@ const Column = ({children, end, title}: ColumnProps): JSX.Element => (
     </div>
 );
 
-const HealthBar = ({hp, maxHp, name, theirs = false}: HealthBarProps): JSX.Element => {
+const HealthBar = ({dps, hp, maxHp, name, theirs = false}: HealthBarProps): JSX.Element => {
     const remaining = Math.max(0, hp);
     const fill = Math.min(Math.max(percent(remaining, maxHp), 0), 100);
     return (
         <div className='min-w-0 flex-1'>
             <div className={cn('mb-1 flex items-baseline justify-between gap-2 text-xs tabular-nums', theirs && 'flex-row-reverse')}>
-                <span className='truncate font-medium'>{name}</span>
+                <span className='flex min-w-0 items-baseline gap-2'>
+                    <span className='truncate font-medium'>{name}</span>
+                    {dps !== null && (
+                        <span
+                            className='shrink-0 text-muted-foreground'
+                            title='Damage dealt each second, over the whole fight'
+                        >
+                            {`${formatFull(dps)} DPS`}
+                        </span>
+                    )}
+                </span>
                 <span className='shrink-0 text-muted-foreground'>
                     <span className='font-semibold text-foreground'>{formatFull(remaining)}</span>
                     {` / ${formatFull(maxHp)}`}
@@ -224,11 +236,13 @@ const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
 const Fight = ({fight}: FightProps): JSX.Element => {
     const inTower = fight.items.filter((item) => item.slot > 0);
     const hasBars = fight.playerHpEnd !== null && fight.playerMaxHp !== null && fight.enemyHpEnd !== null && fight.enemyMaxHp !== null;
+    const dps = fightDps(fight);
     return (
         <div className='col-span-2'>
             <div className='mb-4 flex items-center gap-4'>
                 {hasBars && (
                     <HealthBar
+                        dps={dps?.dealt ?? null}
                         hp={fight.playerHpEnd ?? 0}
                         maxHp={fight.playerMaxHp ?? 1}
                         name='You'
@@ -247,6 +261,7 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                 </span>
                 {hasBars && (
                     <HealthBar
+                        dps={dps?.taken ?? null}
                         hp={fight.enemyHpEnd ?? 0}
                         maxHp={fight.enemyMaxHp ?? 1}
                         name={fight.enemyName ?? 'Opponent'}

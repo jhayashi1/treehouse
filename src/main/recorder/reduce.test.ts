@@ -483,6 +483,19 @@ describe('fights', () => {
         expect(fights(actions)[0].items.find((entry) => entry.item === 'petalStaff')).toMatchObject({before: {damage: 40}, lasting: {damage: 65}, stats: {damage: 185}});
     });
 
+    it('times a fight on its own clock, which runs twice as fast at double speed', () => {
+        const timed = (speed: number): FightRecord => fights(play([
+            {items: [staff], offers: shop},
+            {...fighting(1000, {poisonLog: 4}, 8, 489), speed},
+            {...fighting(11_000, {poisonLog: 33}, 64, 95), speed},
+            {...fighting(21_000, {poisonLog: 39}, 72, -8), speed},
+            {items: [staff], lives: 9, phase: 'between', t: 23_000},
+        ]))[0];
+
+        expect(timed(1).fightMs).toBe(20_000);
+        expect(timed(2).fightMs).toBe(40_000);
+    });
+
     it('keeps a fight\'s counters when a later reading no longer has them', () => {
         const actions = play([
             {items: [staff]},

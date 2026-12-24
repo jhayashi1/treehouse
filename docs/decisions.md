@@ -89,3 +89,8 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: A run started straight from the end screen is recognised by the day, trophies or lives going back (decision 7 keeps the finished run's id until then). Quitting to the menu puts those numbers back too, a moment before the run drops out of sight, and that opened an empty run that stayed "Live" in the list.
 - **Decision**: After a finished run, `reduce` starts a new one only once a shop is open or offers are on the shelf.
 - **Consequence**: A run's start is recorded from its first shop, a few seconds after perk selection. Nothing happens in a run before that.
+
+## 20. Whole-fight DPS runs on the fight's own clock
+- **Context**: The Live page showed damage a second over the last few seconds only, and recorded fights kept just their length in real time, which the game's speed setting halves.
+- **Decision**: The recorder adds up each fight's own time (`FightRecord.fightMs`, real time between readings times `speed`) and stores it in `fights.fight_ms`. `fightDps` divides a fight's damage each way by it; the Live page keeps the same clock for the fight on screen and shows the average beside the recent figure.
+- **Consequence**: Fights recorded before this have no clock and show no average.

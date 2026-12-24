@@ -139,6 +139,8 @@ interface FightRow {
     enemy_name        : null | string;
     // Null for fights recorded before fatigue was kept.
     fatigue           : null | number;
+    // Null for fights recorded before the fight's own clock was kept.
+    fight_ms          : null | number;
     id                : number;
     player_hp_end     : null | number;
     player_max_hp     : null | number;
@@ -271,6 +273,8 @@ const MIGRATIONS = [
     // Ranked runs were stored with the rating read after the game had taken its stake of
     // 100, which made every rating change read 100 too high.
     'UPDATE runs SET rating_before = rating_before + 100 WHERE mode = \'ranked\' AND source IN (\'live\', \'both\') AND rating_before IS NOT NULL;',
+    // How long a fight ran on its own clock, which the game's speed setting stretches.
+    'ALTER TABLE fights ADD COLUMN fight_ms INTEGER;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -533,8 +537,8 @@ export const openDatabase = (file: string): Database => {
             : null;
         const inserted = db.prepare(`
             INSERT INTO fights (run_id, day, started_at, duration_ms, result, player_hp_end, player_max_hp,
-                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name, fatigue, dots)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name, fatigue, dots, fight_ms)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
             runId,
             fight.day,
@@ -549,7 +553,8 @@ export const openDatabase = (file: string): Database => {
             fight.totalDamageEnemy,
             fight.enemyName,
             fight.fatigue,
-            dots
+            dots,
+            fight.fightMs ?? null
         );
         const insertFightItem = db.prepare(
             'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters, stats) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -624,6 +629,7 @@ export const openDatabase = (file: string): Database => {
                 enemyMaxHp: fight.enemy_max_hp,
                 enemyName : fight.enemy_name,
                 fatigue   : fight.fatigue ?? 0,
+                ...fight.fight_ms === null ? {} : {fightMs: fight.fight_ms},
                 items     : (itemsByFight.get(fight.id) ?? []).map((row, index): FightItem => ({
                     ...(row.stats === null ? {before: {}, stats: {}} : JSON.parse(row.stats) as Pick<FightItem, 'before' | 'lasting' | 'stats'>),
                     counters: JSON.parse(row.counters) as Record<string, number>,

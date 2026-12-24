@@ -45,4 +45,16 @@ describe('fight items', () => {
         expect(stored.items[1].lasting).toBeUndefined();
         db.close();
     });
+
+    it('keeps how long a fight ran on its own clock, when that was recorded', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'casual', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);
+        db.addFight(runId, {...fight([item()]), fightMs: 40_000});
+        db.addFight(runId, fight([item()]));
+
+        const [timed, untimed] = db.runFights(runId);
+        expect(timed.fightMs).toBe(40_000);
+        expect(untimed).not.toHaveProperty('fightMs');
+        db.close();
+    });
 });

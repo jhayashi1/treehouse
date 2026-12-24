@@ -98,6 +98,7 @@ interface ActiveFight {
     enemyDots       : DotDamage;
     enemyName       : null | string;
     fatigue         : number;
+    fightMs         : number;
     items           : FightItem[];
     livesBefore     : number;
     player          : HpBar | null;
@@ -294,6 +295,7 @@ const toRecord = (fight: ActiveFight, result: FightResult, endedAt: number): Fig
     enemyMaxHp      : fight.enemy?.maxHp ?? null,
     enemyName       : fight.enemyName,
     fatigue         : fight.fatigue,
+    fightMs         : fight.fightMs,
     items           : fight.items,
     playerDots      : fight.playerDots,
     playerHpEnd     : fight.player?.hp ?? null,
@@ -318,6 +320,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
             enemyDots       : ZERO_DOTS,
             enemyName       : null,
             fatigue         : 0,
+            fightMs         : 0,
             items           : [],
             livesBefore     : run.last.lives,
             player          : null,
@@ -335,6 +338,8 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
                 enemyDots       : mergeDots(fight.enemyDots, sample.enemy?.dots),
                 enemyName       : sample.enemyName ?? fight.enemyName,
                 fatigue         : Math.max(fight.fatigue, sample.fatigue),
+                // The fight's own clock runs with the game's speed.
+                fightMs         : fight.fightMs + (previous ? (sample.t - run.last.t) * sample.speed : 0),
                 items           : mergeCounters(fight.items, sample.items, true, run.rested),
                 player          : sample.player ?? fight.player,
                 playerDots      : mergeDots(fight.playerDots, sample.player?.dots),

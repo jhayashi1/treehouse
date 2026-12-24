@@ -80,6 +80,15 @@ export const dayRows = (events: RunEvent[], fights: FightRecord[]): DayRow[] => 
     });
 };
 
+// The damage each side dealt for each second of the fight, over the whole of it. The
+// seconds are the fight's own, so the game's speed setting does not change the figure.
+// Null for a fight recorded before its clock was kept, or too short to say.
+export const fightDps = (fight: FightRecord): FightDamage | null => {
+    const seconds = (fight.fightMs ?? 0) / 1000;
+    const {dealt, taken} = fightDamage(fight);
+    return seconds < 1 ? null : {dealt: dealt / seconds, taken: taken / seconds};
+};
+
 // Adds up what each of the player's tower items did across every recorded fight.
 export const itemTotals = (fights: FightRecord[]): ItemTotal[] => {
     const totals = new Map<string, ItemTotal>();

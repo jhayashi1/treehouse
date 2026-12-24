@@ -37,6 +37,8 @@ interface DamagePanelProps {
 }
 
 interface HealthProps {
+    // The damage this side has dealt each second over the whole fight so far.
+    average: null | number;
     // Null in the moments when the game is setting the fight up.
     bar  : HpBar | null;
     name : string;
@@ -54,7 +56,7 @@ interface ItemRowProps {
 
 // One side's health in the game's color for it. The bar is not animated: the reading
 // changes several times a second, and a bar that eases is always behind.
-export const Health = ({bar, name, pace, theirs = false}: HealthProps): JSX.Element => (
+export const Health = ({average, bar, name, pace, theirs = false}: HealthProps): JSX.Element => (
     <div className='min-w-0 flex-1'>
         <div className={cn('flex h-7 items-baseline gap-3', theirs && 'flex-row-reverse')}>
             <h2 className='truncate px-1 text-lg game-lettering'>{name}</h2>
@@ -64,6 +66,14 @@ export const Health = ({bar, name, pace, theirs = false}: HealthProps): JSX.Elem
                     title='Damage dealt each second of the fight, over the last few seconds'
                 >
                     {`${formatFull(Math.round(pace))} DPS`}
+                </span>
+            )}
+            {average !== null && (
+                <span
+                    className='shrink-0 px-1 text-xs tabular-nums game-lettering'
+                    title='Damage dealt each second, over the whole fight so far'
+                >
+                    {`${formatFull(Math.round(average))} avg`}
                 </span>
             )}
         </div>

@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
 import type {Lens} from './run-detail';
 
-import {dayRows, fightDamage, goldSeries, itemTotals, rankItems} from './run-detail';
+import {dayRows, fightDamage, fightDps, goldSeries, itemTotals, rankItems} from './run-detail';
 
 const event = (day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
     day,
@@ -43,6 +43,17 @@ const fight = (day: number, result: FightRecord['result'], items: FightItem[]): 
     startedAt       : 0,
     totalDamage     : 0,
     totalDamageEnemy: 0,
+});
+
+describe('fightDps', () => {
+    it('averages each side\'s damage over the fight\'s own seconds', () => {
+        expect(fightDps({...fight(2, 'win', []), fightMs: 40_000, totalDamage: 2000, totalDamageEnemy: 600})).toEqual({dealt: 50, taken: 15});
+    });
+
+    it('has nothing to say for a fight without its own clock, or one that barely began', () => {
+        expect(fightDps({...fight(2, 'win', []), totalDamage: 2000})).toBeNull();
+        expect(fightDps({...fight(2, 'win', []), fightMs: 400, totalDamage: 2000})).toBeNull();
+    });
 });
 
 describe('dayRows', () => {
