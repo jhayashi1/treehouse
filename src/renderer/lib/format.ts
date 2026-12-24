@@ -131,11 +131,22 @@ export const formatStat = (stat: string, value: number): string => {
 // A change in one of an item's stats, signed, e.g. -0.4 s or +3.
 export const formatChange = ({from, stat, to}: {from: number; stat: string; to: number}): string => `${to < from ? '-' : '+'}${formatStat(stat, Math.abs(to - from))}`;
 
-// The same change in words, with where the stat started and ended.
-export const describeGain = (gain: {from: number; kept?: boolean; stat: string; to: number}): string => {
-    const label = isStat(gain.stat) ? STAT_LABELS[gain.stat] : gain.stat;
-    const how = {false: 'for this fight only', true: 'kept after the fight', undefined: 'in this fight'}[String(gain.kept)];
-    return `${label} ${formatStat(gain.stat, gain.from)} to ${formatStat(gain.stat, gain.to)}, ${how ?? 'in this fight'}`;
+// Whether a change is one the item keeps or one for this combat only, as written after it.
+// Nothing for a record that cannot say.
+export const gainMarker = (kept?: boolean): string => {
+    if (kept === undefined) {
+        return '';
+    }
+    return kept ? '(permanent)' : '(this combat)';
+};
+
+// What one stat changed by in a combat, in a sentence: where it started and ended and, when
+// it changed both ways, how much of that the item keeps.
+export const describeGain = ({from, parts, stat, to}: {from: number; parts: {from: number; kept?: boolean; to: number}[]; stat: string; to: number}): string => {
+    const range = `${isStat(stat) ? STAT_LABELS[stat] : stat} ${formatStat(stat, from)} to ${formatStat(stat, to)}`;
+    return parts.length === 1
+        ? `${range} ${gainMarker(parts[0].kept)}`.trimEnd()
+        : `${range}: ${parts.map((part) => `${formatChange({...part, stat})} ${gainMarker(part.kept)}`).join(', ')}`;
 };
 
 // A day's max health gains in words, e.g. "+1,037 max health: level 4 +879, in the fight +158".
