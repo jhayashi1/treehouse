@@ -71,6 +71,15 @@ describe('describeHealth', () => {
     });
 });
 
+describe('describeEvent for a potion', () => {
+    it('names the item it was used on, when that is known', () => {
+        const used: RunEvent = {day: 3, gold: 0, item: 'lesserDamagePotion', name: 'Lesser Damage Potion', options: [], stars: 0, t: 0, type: 'use'};
+
+        expect(describeEvent(used).label).toBe('Used Lesser Damage Potion');
+        expect(describeEvent({...used, on: {item: 'hook', name: 'Hook'}}).label).toBe('Used Lesser Damage Potion on Hook');
+    });
+});
+
 describe('describeEvent', () => {
     it('says which skill was taken in an encounter when that is known', () => {
         expect(describeEvent(encounter('Count Vlado', 'Gain Amulet'))).toEqual({amount: null, label: 'Met Count Vlado and took Gain Amulet', suffix: '', verb: null});

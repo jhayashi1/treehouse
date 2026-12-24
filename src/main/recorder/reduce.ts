@@ -1,6 +1,7 @@
 import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
 import type {RunMode} from '../../shared/types';
 
+import {ITEM_STATS} from '../../shared/live';
 import {WIN_TROPHIES} from '../../shared/types';
 
 // Turns the stream of readings into the records worth keeping. It does no I/O and keeps
@@ -424,13 +425,13 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         subject: null | {item: null | string; name: string; stars?: number},
         gold: number,
         options: EncounterChoice[] = [],
-        health?: number
+        more: Pick<RunEvent, 'health' | 'on'> = {}
     ): void => {
         actions.push({
             event: {
                 day  : sample.day,
                 gold,
-                ...health === undefined ? {} : {health},
+                ...more,
                 item : subject?.item ?? null,
                 name : subject?.name ?? null,
                 options,
@@ -487,8 +488,16 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     // screens (where items are empty too) so we never record a false use.
     if (!inCombat && previous.phase !== 'combat' && (sample.phase === 'shop' || sample.items.length > 0)) {
         const currentPotionIds = new Set(sample.potions.map((potion) => potion.id));
-        for (const potion of previous.potions.filter((before) => !currentPotionIds.has(before.id))) {
-            emit('use', potion, 0);
+        const used = previous.potions.filter((before) => !currentPotionIds.has(before.id));
+        // A potion poured on an item changes that item's stats in the reading it is gone
+        // from. With one potion used and one item changed, that item is what it was used on.
+        const changed = owned(sample).filter((item) => {
+            const before = owned(previous).find((earlier) => earlier.id === item.id);
+            return before !== undefined && ITEM_STATS.some((stat) => (before.stats[stat] ?? 0) !== (item.stats[stat] ?? 0));
+        });
+        const on = used.length === 1 && changed.length === 1 ? {item: changed[0].item, name: changed[0].name} : undefined;
+        for (const potion of used) {
+            emit('use', potion, 0, [], on ? {on} : {});
             healthCause = {at: sample.t, item: potion.item, name: potion.name};
         }
     }
@@ -497,7 +506,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     // items add during a fight is in their own counters, and is left to those.
     const healthGained = inCombat || run.fight || sample.maxHp === null || previous.maxHp === null ? 0 : sample.maxHp - previous.maxHp;
     if (healthGained > 0) {
-        emit('health', healthCause && sample.t - healthCause.at <= HEALTH_CAUSE_MS ? healthCause : null, 0, [], healthGained);
+        emit('health', healthCause && sample.t - healthCause.at <= HEALTH_CAUSE_MS ? healthCause : null, 0, [], {health: healthGained});
     }
 
     const previousOwned = owned(previous);

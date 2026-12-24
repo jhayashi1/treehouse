@@ -159,6 +159,8 @@ export interface RunEvent {
     health?: number;
     item : null | string;
     name : null | string;
+    // For a potion that was used on one of the player's items, that item.
+    on?  : {item: string; name: string};
     // For an encounter, the skills that were offered. Empty for every other event.
     options: EncounterChoice[];
     stars: number;

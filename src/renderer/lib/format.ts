@@ -217,6 +217,6 @@ export const describeEvent = (event: RunEvent): EventText => {
         case 'upgrade':
             return about('Upgraded', `to ${stars(event.stars)}`);
         case 'use':
-            return about('Used');
+            return about('Used', event.on ? `on ${event.on.name}` : '');
     }
 };

@@ -248,6 +248,18 @@ describe('shop', () => {
         expect(events(toCombat)).toEqual([]);
     });
 
+    it('says which item a potion was used on, when one item changed as it went', () => {
+        const potion = {id: 503, item: 'lesserDamagePotion', name: 'Lesser Damage Potion', price: 15, rarity: 'Common'};
+        const strong = {...staff, stats: {damage: 30}};
+        const uses = (after: Partial<Sample>): RunEvent[] => play([{items: [{...staff, stats: {damage: 20}}, brew], potions: [potion]}, {...after, potions: []}])
+            .flatMap((action) => (action.kind === 'event' && action.event.type === 'use' ? [action.event] : []));
+
+        expect(uses({items: [strong, brew]})).toMatchObject([{item: 'lesserDamagePotion', on: {item: 'petalStaff', name: 'petalStaff'}}]);
+        // Nothing changed, or more than one item did: it cannot be told.
+        expect(uses({items: [{...staff, stats: {damage: 20}}, brew]})[0]).not.toHaveProperty('on');
+        expect(uses({items: [strong, {...brew, stats: {damage: 5}}]})[0]).not.toHaveProperty('on');
+    });
+
     it('records a potion purchased into inventory even outside a regular shop shelf', () => {
         const potion = {id: 501, item: 'lesserHealthPotion', name: 'Lesser Health Potion', price: 15, rarity: 'Common'};
         const actions = play([

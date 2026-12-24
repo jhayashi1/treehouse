@@ -104,3 +104,8 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: The reader skipped every instance without a variable map, which is right for telling real objects from stray matches but dropped the shop's two shelves (decision 21).
 - **Decision**: `listInstances` keeps a map-less instance when it is one of `SHELVES`. Offers are filed by whether they stand just above a shelf; the fallback of decision 21 stays for a shop whose shelves cannot be found.
 - **Consequence**: A chest's choices are told apart from the shop's offers again.
+
+## 23. A potion's target is the one item that changed as it was used
+- **Context**: A used potion was recorded only as leaving the inventory. Some potions are poured on an item, and the game keeps no record of which.
+- **Decision**: When exactly one potion leaves the inventory in a reading and exactly one of the player's items has different stats from the reading before, `reduce.ts` records that item on the `use` event (`RunEvent.on`), and the event reads "Used X on Y".
+- **Consequence**: Unverified against a potion in play: if the game changes the item a reading after the potion goes, no target is recorded. Two potions or two changed items in one reading record none.
