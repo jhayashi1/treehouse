@@ -4,13 +4,14 @@ import {useState} from 'react';
 import {CartesianGrid, Line, LineChart, XAxis, YAxis} from 'recharts';
 
 import type {ChartConfig} from '@/components/ui/chart';
-import type {DamageHistory, DamageView} from '@/lib/damage-history';
+import type {DamageHistory, DamageView, HistoryMetric} from '@/lib/damage-history';
 
 import {ItemIcon} from '@/components/item-icon';
 import {Section} from '@/components/section';
 import {Segmented} from '@/components/segmented';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
-import {chartPoints, damageHistory, dayFigures, isMarked} from '@/lib/damage-history';
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
+import {availableMetrics, chartPoints, damageHistory, dayFigures, isMarked, METRIC_LABELS} from '@/lib/damage-history';
 import {formatNumber} from '@/lib/format';
 import {cn} from '@/lib/utils';
 
@@ -86,13 +87,17 @@ const DayTooltip = ({active, history, label, view}: DayTooltipProps): JSX.Elemen
 };
 
 export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
+    const metrics = availableMetrics(fights, null);
+    const [selectedMetric, setSelectedMetric] = useState<HistoryMetric>('damage');
     const [view, setView] = useState<DamageView>('each');
     const [focused, setFocused] = useState<null | string>(null);
-    const history = damageHistory(fights, null);
+    const metric = metrics.includes(selectedMetric) ? selectedMetric : (metrics[0] ?? 'damage');
+    const history = damageHistory(fights, null, metric);
     if (history.series.length === 0) {
         return null;
     }
 
+    const label = METRIC_LABELS[metric];
     const points = chartPoints(history, view);
     const config: ChartConfig = Object.fromEntries(
         history.series.map((line) => [`done:${line.key}`, {color: colorOf(line.slot), label: line.name}])
@@ -101,18 +106,46 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
     return (
         <Section
             action={(
-                <Segmented
-                    label='Damage view'
-                    onChange={setView}
-                    options={VIEWS}
-                    tone='amber'
-                    value={view}
-                />
+                <div className='flex items-center gap-2'>
+                    {metrics.length > 1 && (
+                        <Select
+                            onValueChange={(value) => {
+                                setSelectedMetric(value as HistoryMetric);
+                                setFocused(null);
+                            }}
+                            value={metric}
+                        >
+                            <SelectTrigger
+                                aria-label='Chart stat'
+                                className='h-8 w-38 bg-well text-xs dark:bg-well'
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {metrics.map((option) => (
+                                    <SelectItem
+                                        key={option}
+                                        value={option}
+                                    >
+                                        {METRIC_LABELS[option]}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                    <Segmented
+                        label='Chart mode'
+                        onChange={setView}
+                        options={VIEWS}
+                        tone='amber'
+                        value={view}
+                    />
+                </div>
             )}
             description={view === 'each'
-                ? 'Damage each tower item dealt in every recorded fight.'
-                : 'Running total of each tower item\'s damage across the run.'}
-            title='Damage by day'
+                ? `${label} for each tower item in every recorded fight.${metric === 'damage' ? ' Includes bleed damage.' : ''}`
+                : `Running total of each tower item's ${label.toLowerCase()} across the run.`}
+            title={`${label} by day`}
         >
             <ChartContainer
                 className='aspect-auto h-64 w-full'

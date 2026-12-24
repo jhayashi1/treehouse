@@ -54,6 +54,38 @@ export interface DamageSeries {
 
 export type DamageView = 'each' | 'total';
 
+export const HISTORY_METRICS = [
+    'damage',
+    'shield',
+    'heal',
+    'triggers',
+    'crits',
+    'poison',
+    'burn',
+    'bleed',
+    'shock',
+    'gold',
+    'maxhp',
+    'cleansed',
+] as const;
+
+export type HistoryMetric = typeof HISTORY_METRICS[number];
+
+export const METRIC_LABELS: Record<HistoryMetric, string> = {
+    bleed   : 'Bleed inflicted',
+    burn    : 'Burn inflicted',
+    cleansed: 'Cleansed',
+    crits   : 'Crits',
+    damage  : 'Damage',
+    gold    : 'Gold generated',
+    heal    : 'Healing',
+    maxhp   : 'Max HP gained',
+    poison  : 'Poison inflicted',
+    shield  : 'Shield',
+    shock   : 'Shock inflicted',
+    triggers: 'Triggers',
+};
+
 interface Bout {
     day  : number;
     items: BoutItem[];
@@ -79,40 +111,54 @@ export const MOST_SERIES = 6;
 // A space cannot be in an item's key, so this is never mistaken for one.
 export const OTHER = 'other items';
 
-// What counts as damage by an item: the game's own figure for it, as everywhere else in the
-// app. The game tallies an item's bleed and shock damage apart from it, and those stay apart.
-const DAMAGE_COUNTERS = ['damageLog'];
+// Which item counters feed each chart metric. Damage includes both direct damage and
+// bleed damage credited to the item.
+const METRIC_COUNTERS: Record<HistoryMetric, readonly string[]> = {
+    bleed   : ['bleedLog'],
+    burn    : ['burnLog'],
+    cleansed: ['cleansedLog'],
+    crits   : ['critsLog'],
+    damage  : ['damageLog', 'bleedDamageLog'],
+    gold    : ['goldLog'],
+    heal    : ['healLog'],
+    maxhp   : ['maxhpLog'],
+    poison  : ['poisonLog'],
+    shield  : ['shieldLog'],
+    shock   : ['shockLog'],
+    triggers: ['triggersLog'],
+};
 
-const damageOf = (counters: Record<string, number>): number => DAMAGE_COUNTERS.reduce((sum, name) => sum + (counters[name] ?? 0), 0);
+const valueOf = (counters: Record<string, number>, metric: HistoryMetric): number => METRIC_COUNTERS[metric]
+    .reduce((sum, name) => sum + (counters[name] ?? 0), 0);
 
 const inTower = (items: BoutItem[]): BoutItem[] => items.filter((item) => item.team === PLAYER && item.slot > 0);
 
 // The fight that is not on record yet. A fight is written down a few seconds after it ends,
 // once its result is known, and until then the game still shows its counters. Counters that
 // linger after the day's fight is on record are that same fight, and are not counted twice.
-const fightUnderWay = (fights: FightRecord[], sample: null | Sample): Bout | null => {
+const fightUnderWay = (fights: FightRecord[], sample: null | Sample, metric: HistoryMetric): Bout | null => {
     if (!sample || sample.day === null) {
         return null;
     }
     const {day} = sample;
     const items = inTower(sample.items);
-    const settling = !fights.some((fight) => fight.day === day) && items.some((item) => damageOf(item.counters) > 0);
+    const settling = !fights.some((fight) => fight.day === day) && items.some((item) => valueOf(item.counters, metric) > 0);
     return sample.phase === 'combat' || settling ? {day, items, live: true} : null;
 };
 
 // Copies of an item count as one: they merge into an upgrade, which is a new copy again.
-const kindsOf = (bouts: Bout[]): Kind[] => {
+const kindsOf = (bouts: Bout[], metric: HistoryMetric): Kind[] => {
     const kinds = new Map<string, Kind>();
     for (const bout of bouts) {
         const seen = new Set<string>();
         for (const item of bout.items) {
             const kind = kinds.get(item.item) ?? {days: new Map<number, number>(), fights: 0, finished: 0, item: item.item, name: item.name, stars: 0};
-            const damage = damageOf(item.counters);
-            kind.days.set(bout.day, (kind.days.get(bout.day) ?? 0) + damage);
+            const value = valueOf(item.counters, metric);
+            kind.days.set(bout.day, (kind.days.get(bout.day) ?? 0) + value);
             kind.name = item.name;
             kind.stars = Math.max(kind.stars, item.stars);
             if (!bout.live) {
-                kind.finished += damage;
+                kind.finished += value;
                 // Two copies in one fight are still one fight for the item.
                 kind.fights += seen.has(item.item) ? 0 : 1;
             }
@@ -156,8 +202,17 @@ const colorSlots = (kinds: Kind[], days: number[]): Map<string, number> => {
     }, new Map<string, number>());
 };
 
-export const damageHistory = (fights: FightRecord[], sample: null | Sample): DamageHistory => {
-    const live = fightUnderWay(fights, sample);
+// Metrics that have at least one non-zero value on a player tower item in these fights.
+export const availableMetrics = (fights: FightRecord[], sample: null | Sample): HistoryMetric[] => {
+    const items = [
+        ...fights.flatMap((fight) => inTower(fight.items)),
+        ...(sample ? inTower(sample.items) : []),
+    ];
+    return HISTORY_METRICS.filter((metric) => items.some((item) => valueOf(item.counters, metric) > 0));
+};
+
+export const damageHistory = (fights: FightRecord[], sample: null | Sample, metric: HistoryMetric = 'damage'): DamageHistory => {
+    const live = fightUnderWay(fights, sample, metric);
     const bouts = [...fights.map((fight): Bout => ({day: fight.day, items: inTower(fight.items), live: false})), ...(live ? [live] : [])];
     if (bouts.length === 0) {
         return {days: [], liveDay: null, rows: [], series: []};
@@ -165,7 +220,7 @@ export const damageHistory = (fights: FightRecord[], sample: null | Sample): Dam
     const firstDay = Math.min(...bouts.map((bout) => bout.day));
     const lastDay = Math.max(...bouts.map((bout) => bout.day));
     const days = Array.from({length: lastDay - firstDay + 1}, (_day, index) => firstDay + index);
-    const kinds = kindsOf(bouts).filter((kind) => sumOf(kind) > 0);
+    const kinds = kindsOf(bouts, metric).filter((kind) => sumOf(kind) > 0);
     const slots = colorSlots(kinds, days);
     const all = kinds.reduce((sum, kind) => sum + sumOf(kind), 0);
     const eachOf = (kind: Kind): (null | number)[] => days.map((day) => kind.days.get(day) ?? null);

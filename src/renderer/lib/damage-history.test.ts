@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightItem, FightRecord, LiveItem, Sample} from '../../shared/live';
 
-import {chartPoints, damageHistory, dayFigures, isMarked, MOST_SERIES, OTHER} from './damage-history';
+import {availableMetrics, chartPoints, damageHistory, dayFigures, isMarked, MOST_SERIES, OTHER} from './damage-history';
 
 // [item, damage] or [item, damage, slot]. Each copy gets an id of its own.
 type Entry = [string, number, number?];
@@ -298,5 +298,35 @@ describe('dayFigures', () => {
         expect(dayFigures(history, 'each', 1)).toEqual([{key: 'spear', name: 'SPEAR', value: 400}, {key: 'staff', name: 'STAFF', value: 100}]);
         expect(dayFigures(history, 'each', 2)).toEqual([{key: 'staff', name: 'STAFF', value: 500}]);
         expect(dayFigures(history, 'total', 2)).toEqual([{key: 'staff', name: 'STAFF', value: 600}]);
+    });
+});
+
+describe('bleed damage and alternate metrics', () => {
+    it('includes bleedDamageLog in the damage metric', () => {
+        const bleedFight = fight(1, [], {
+            items: [
+                {before: {}, counters: {bleedDamageLog: 80, bleedLog: 12, damageLog: 120, triggersLog: 4}, id: 1, item: 'handOfBlood', name: 'Hand of Blood', slot: 1, stars: 0, stats: {}, team: 1},
+                {before: {}, counters: {bleedDamageLog: 45, bleedLog: 6, damageLog: 0, triggersLog: 3}, id: 2, item: 'bloodPact', name: 'Blood Pact', slot: 2, stars: 0, stats: {}, team: 1},
+            ],
+        });
+
+        const history = damageHistory([bleedFight], null, 'damage');
+
+        expect(line(history, 'handOfBlood')?.each).toEqual([200]);
+        expect(line(history, 'bloodPact')?.each).toEqual([45]);
+    });
+
+    it('tracks other stats such as shielding, healing, triggers and poison inflicted', () => {
+        const mixed = fight(1, [], {
+            items: [
+                {before: {}, counters: {damageLog: 100, healLog: 50, poisonLog: 18, shieldLog: 240, triggersLog: 7}, id: 1, item: 'petalStaff', name: 'Petal Staff', slot: 1, stars: 0, stats: {}, team: 1},
+            ],
+        });
+
+        expect(availableMetrics([mixed], null)).toEqual(['damage', 'shield', 'heal', 'triggers', 'poison']);
+        expect(line(damageHistory([mixed], null, 'shield'), 'petalStaff')?.each).toEqual([240]);
+        expect(line(damageHistory([mixed], null, 'heal'), 'petalStaff')?.each).toEqual([50]);
+        expect(line(damageHistory([mixed], null, 'triggers'), 'petalStaff')?.each).toEqual([7]);
+        expect(line(damageHistory([mixed], null, 'poison'), 'petalStaff')?.each).toEqual([18]);
     });
 });
