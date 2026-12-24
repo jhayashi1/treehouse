@@ -158,6 +158,25 @@ describe('recorder', () => {
         expect(db.runEvents(recorder.runId() ?? 0)).toMatchObject([expected]);
     });
 
+    it('stores an encounter whose skills were never read', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const priest = {id: 720, key: 'choosePriest', name: 'Priest', skills: ['Healing Touch', 'Blessing']};
+
+        recorder.push({...base, phase: 'between'}, null);
+        recorder.push({...base, encounter: {characters: [priest], skills: []}, phase: 'between', t: 1000}, null);
+        recorder.push({...base, phase: 'between', t: 3000}, null);
+        recorder.push({...base, phase: 'between', t: 5200}, null);
+
+        const expected = {
+            name   : 'Priest',
+            options: [{key: 'healingTouch', name: 'healingTouch', picked: false, text: null}, {key: 'restoration', name: 'restoration', picked: false, text: null}],
+            type   : 'encounter',
+        };
+        expect(db.runEvents(recorder.runId() ?? 0)).toMatchObject([expected]);
+        expect(recorder.recentEvents()).toMatchObject([expected]);
+    });
+
     it('ignores a match record that cannot be decoded', () => {
         const db = openDatabase(':memory:');
         const recorder = createRecorder(db, new Map());
@@ -209,6 +228,22 @@ describe('recorder', () => {
         expect(db.runEvents(recorder.runId() ?? 0).find((event) => event.type === 'level')).not.toHaveProperty('health');
     });
 
+    it('puts a stored result right when a life is lost after the bars had spoken for it', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+        const fighting = {enemy: {hp: -87, maxHp: 658}, enemyName: 'Bocary', items: [staff], phase: 'combat' as const, player: {hp: -20, maxHp: 500}};
+
+        recorder.push({...base, items: [staff], t: 0}, null);
+        recorder.push({...base, ...fighting, t: 1000}, null);
+        recorder.push({...base, items: [staff], phase: 'between', t: 2000}, null);
+        recorder.push({...base, items: [staff], phase: 'between', t: 18_000}, null);
+        const runId = recorder.runId() ?? 0;
+        expect(db.runFights(runId).map((fight) => fight.result)).toEqual(['win']);
+
+        expect(recorder.push({...base, items: [staff], lives: 9, phase: 'between', t: 25_000}, null)).toBe(true);
+        expect(db.runFights(runId).map((fight) => fight.result)).toEqual(['loss']);
+    });
+
     it('carries a run on when the app is restarted in the middle of it', () => {
         const db = openDatabase(':memory:');
         const first = createRecorder(db, new Map());
@@ -229,6 +264,26 @@ describe('recorder', () => {
         expect(offersLogged()).toBe(1);
         second.push({...base, day: 3, gold: 30, items: [staff, brew], offers: [brewOffer, {...brewOffer, id: 9, item: 'moonKnife', name: 'Moon Knife'}], t: 60_500}, null);
         expect(offersLogged()).toBe(2);
+    });
+
+    it('opens a run of its own for one begun after another was left on its first day', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        recorder.push({...base, items: [staff], t: 0}, null);
+        const left = recorder.runId();
+        // Back to the menu, and long enough for the run to count as left.
+        recorder.push({...base, inRun: false, phase: 'menu', t: 1000}, null);
+        recorder.push({...base, inRun: false, phase: 'menu', t: 5000}, null);
+        recorder.push({...base, inRun: false, phase: 'menu', t: 6000}, null);
+        expect(recorder.runId()).toBeNull();
+
+        recorder.push({...base, packs: ['storm', 'flame'], rating: 6421, t: 9000}, null);
+
+        expect(recorder.runId()).not.toBe(left);
+        expect(db.countRuns()).toBe(2);
+        expect(db.getRun(left ?? 0)?.run).toMatchObject({complete: 0, packs: '["moon","witch"]', rating_before: 6621});
+        expect(db.getRun(recorder.runId() ?? 0)?.run).toMatchObject({packs: '["storm","flame"]', rating_before: 6521});
     });
 
     it('switches to a fresh runId and clears recentEvents when starting a new run straight from the end screen', () => {

@@ -86,6 +86,26 @@ describe('runDetail', () => {
         expect(detail?.run.encounters).toEqual([{character: null, key: 'blessing', name: 'Blessing', text: null}]);
     });
 
+    it('marks and names the skills of an encounter that was recorded from its character alone', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'ranked', packs: [], perk: win.perk, rating: null, startedAt: Date.now() - 60_000, trophies: 0}, null);
+        // Skills that were never read are stored under their keys, with those for names.
+        db.addEvent(runId, encounter('Priest', ['healingTouch', 'restoration']));
+        // Nothing could be told of this one but who was offered.
+        db.addEvent(runId, encounter('Pirate or Katya', []));
+        db.endRun(runId, {...ending, endedAt: Date.now()});
+        expect(db.importMatch(win)).toBe('linked');
+
+        const events = runDetail(db, catalog, runId)?.events ?? [];
+        expect(events.map((event) => event.options)).toEqual([
+            [
+                {key: 'healingTouch', name: 'Healing Touch', picked: false, text: null},
+                {key: 'restoration', name: 'Restoration', picked: true, text: null},
+            ],
+            [],
+        ]);
+    });
+
     it('describes an offered skill from the game\'s text file when it was recorded without its description', () => {
         const db = openDatabase(':memory:');
         const runId = db.startRun({day: 1, mode: 'ranked', packs: [], perk: null, rating: null, startedAt: Date.now(), trophies: 0}, null);

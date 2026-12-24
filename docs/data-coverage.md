@@ -19,15 +19,15 @@ Defects at `891548d`, with evidence. None needs new game knowledge to fix.
 
 | # | What happens | Evidence | Past data |
 | --- | --- | --- | --- |
-| 1 | Fatigue is short by its last hit or two. `session.ts` reads it only while `phase === 'combat'`, and the game destroys `obj_suddenDeath` as the combat ends. | Fatigue can be worked out from health lost where one side healed and shielded nothing. Of 48 combats with fatigue that settles 37: 8 are exact, 26 are one hit short, 3 are two short. | Repairable for those 37. For the rest the stored figure is a floor. |
-| 2 | Status damage (`fights.dots`) misses the last ticks. `stepFight` merges item counters and totals from the readings after combat, but not `dots`. | In 7 of 14 combats with bleed, the stored bleed is below the items' own `bleedDamageLog` (33,369 against 38,047 in all). | Bleed and shock repairable from `fight_items.counters`. Player-dealt poison and burn roughly, from the total. Poison taken: no. |
-| 3 | A combat in which both sides fall can be stored as a loss when it was a win. The game can take over 5 s to move trophies (6.2 and 8.5 s seen), `RESULT_WAIT_MS` is 5 s, and `resultByHp` checks the player's health first. | Run 15 day 1 and run 29 day 3: both sides at or below 0, stored `loss`, no life lost, and each run has one more trophy than recorded wins. The other 8 double falls are stored as wins. | Repairable: a loss after which no life was lost and a trophy came. |
-| 4 | A run left early is merged with the next one. `startRun` rejoins any unfinished run of the same mode within 12 hours whose day and trophies are not ahead, and does not compare packs. | Reproduced with an in-memory database: leave a run on day 1, start another, and the second is written into the first's row with the first's packs and starting rating. Not seen in the real data yet. | Merged rows cannot be split reliably. |
-| 5 | A sale and a purchase in one reading are stored as `lose` + `gold` + `gain` when the bought offer leaves the shelf a reading after the gold. | Run 28 day 13: Ice Spear sold and Lost Fragment (60) bought became `lose iceSpear`, `gold -35`, `gain lostFragment`. | Repairable from `snapshots` (offers carry id and price). |
+| 1 | **Fixed** in `fix(recorder): count fatigue's last hits` (decision 33). Fatigue was short by its last hit or two. `session.ts` read it only while `phase === 'combat'`, and the game destroys `obj_suddenDeath` as the combat ends. | Fatigue can be worked out from health lost where one side healed and shielded nothing. Of 48 combats with fatigue that settles 37: 8 are exact, 26 are one hit short, 3 are two short. | Not repaired: repairable for those 37. For the rest the stored figure is a floor. |
+| 2 | **Fixed** in `fix(recorder): keep status damage's last ticks`. Status damage (`fights.dots`) missed the last ticks. `stepFight` merged item counters and totals from the readings after combat, but not `dots`. | In 7 of 14 combats with bleed, the stored bleed is below the items' own `bleedDamageLog` (33,369 against 38,047 in all). | Not repaired. Bleed and shock repairable from `fight_items.counters`. Player-dealt poison and burn roughly, from the total. Poison taken: no. |
+| 3 | **Fixed** in `fix(recorder): follow trophies for a double fall` (decision 34). A combat in which both sides fall could be stored as a loss when it was a win. The game can take over 5 s to move trophies (6.2 and 8.5 s seen), `RESULT_WAIT_MS` was 5 s, and `resultByHp` checked the player's health first. | Run 15 day 1 and run 29 day 3: both sides at or below 0, stored `loss`, no life lost, and each run has one more trophy than recorded wins. The other 8 double falls are stored as wins. | Repaired by the migration `REPAIR_DOUBLE_FALLS`: those two combats and no other. |
+| 4 | **Fixed** in `fix(db): keep a new run out of one left early` (decision 35), except for two runs with the same mode, packs and starting rating. A run left early was merged with the next one. `startRun` rejoined any unfinished run of the same mode within 12 hours whose day and trophies were not ahead, and did not compare packs. | Reproduced with an in-memory database: leave a run on day 1, start another, and the second is written into the first's row with the first's packs and starting rating. Not seen in the real data yet. | Merged rows cannot be split reliably. |
+| 5 | **Fixed** in `fix(recorder): pair a sale with a late purchase` (decision 38). A sale and a purchase in one reading were stored as `lose` + `gold` + `gain` when the bought offer left the shelf a reading after the gold. | Run 28 day 13: Ice Spear sold and Lost Fragment (60) bought became `lose iceSpear`, `gold -35`, `gain lostFragment`. | Not repaired: repairable from `snapshots` (offers carry id and price). |
 | 6 | `runs.game_version` is wrong or empty. The `version` global says 0.6.5.2 while the game draws v0.6.5.6, and it is read once, at attach, before it may be set. | 12 live runs say 0.6.5.2; 3 live runs (17, 20, 23) are NULL. `v0.6.5.6` is a literal in the draw code of `obj_ctrlGame` and `obj_ctrlMenu`. | Repairable by date: the installed build dates from 2026-11-16. |
 | 7 | `fights.fight_ms` runs long. It is wall time times the speed setting, but the game drops frames. | Against the game's own clock (`obj_ctrlTimer.steps`, 120 a second) over the same readings: 18.7 s for 16.7, 14.0 for 13.1, 5.9 for 4.4, 7.8 for 6.7. Damage a second is understated by the same share. | No. |
-| 8 | `fights.total_damage_enemy` leaves out poison. The game's `totalDamageEnemy` never counts it (`totalDamage` does count the player's). | In 16 of 21 combats where the player took poison the total is below the sum of its parts with poison, and in none without it. Run 25 day 11: total 0, poison 23,745. | Add `dots.player.poison`. |
-| 9 | An encounter picked quickly is not stored at all. The skills can stand for as little as 0.3 s and a reading is taken every 0.3 s. | Run 29 has no `encounter` for days 3 and 6. A second reader saw each pair in one reading only, and the three stored ones in two. Runs 16 to 28 miss none. That the app's reading fell between is inferred. | The skill taken comes with the save record. The character stands for two seconds or more before, with both skills' names, so `run.met` can fill the gap in future. |
+| 8 | **Fixed** in `fix(run): count poison in the damage taken` (decision 36), where it is shown; the column stays the game's figure. `fights.total_damage_enemy` leaves out poison. The game's `totalDamageEnemy` never counts it (`totalDamage` does count the player's). | In 16 of 21 combats where the player took poison the total is below the sum of its parts with poison, and in none without it. Run 25 day 11: total 0, poison 23,745. | Corrected as shown, with no migration, for every combat that has `dots`. |
+| 9 | **Fixed** in `fix(recorder): record an encounter picked fast` (decision 37). An encounter picked quickly was not stored at all. The skills can stand for as little as 0.3 s and a reading is taken every 0.3 s. | Run 29 has no `encounter` for days 3 and 6. A second reader saw each pair in one reading only, and the three stored ones in two. Runs 16 to 28 miss none. That the app's reading fell between is inferred. | Not repaired: the skill taken comes with the save record, the characters do not. |
 | 10 | A `choice` never names the present it came from. `reduce.ts` looks for a present leaving the player's items, but a bought present is never one of them: it becomes an `obj_tripleChest`. | Run 29 day 9: five presents bought and opened, none ever in `Sample.items`. A treasure chest is an item, but selling it gives goblets, not a choice. | From the `buy` events, roughly. |
 
 Builds before `891548d` also stored a chest's choices as shop offers (45 items in runs 13, 15, 16 and 28), which inflates "offered" in pick rates. They can be told apart in `snapshots`: offers that join a shelf which keeps two or more of its own, with no gold spent. Builds between `682969b` and `891548d` stored nothing: run 29 lost seven sets that way, because the app was started before the newer build.
@@ -61,7 +61,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Income | Lossy | `runs.income` is the last value. The daily payment is an `income` event, but any gain within 3 s of a new day is called income too (45 gold from Miriel in run 28). |
 | Purchases | Stored | `buy` events, checked against offers. 28 spends (818 of 18,811 gold) have no named cause. |
 | Price, sale | Stored | On the offers in `snapshots`; the `buy` event has the price paid. |
-| Sells | Stored | `sell` with the gold received. See defect 5. |
+| Sells | Stored | `sell` with the gold received. A swap whose purchase shows up to a second late is still told as a purchase and a sale (decision 38). |
 | Rerolls | Lossy | Paid ones with their cost. Free and lucky ones look alike: `reroll.free` and `reroll.lucky` are read and dropped. |
 | Which lucky roll it was | Not read | `obj_reroll.text` holds the result as the game words it ("Shop contains a random tailored build."), one of 36 in the text file. |
 | Luck | Dropped | `Sample.luck`. Final value in the save. |
@@ -100,12 +100,12 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 
 | Context | Status | Where, evidence |
 | --- | --- | --- |
-| Opponent name, result, lives after | Stored | `fights`, `snapshots.data.lives`. See defect 3. The game sets `obj_ctrlFight.win` or `.lose` in the reading the combat ends. |
+| Opponent name, result, lives after | Stored | `fights`, `snapshots.data.lives`. The result follows lives and trophies, and the health bars only when neither moves (decision 34). The game sets `obj_ctrlFight.win` or `.lose` in the reading the combat ends. |
 | Trophies after each | Lossy | In the snapshot signature, not in its data. Rebuilt from results. |
 | Item counters | Stored | All 16 `*Log` variables the game has are read. |
-| Damage and status totals | Lossy | Defects 2 and 8. |
+| Damage and status totals | Stored | Final figures from the readings just after combat. `total_damage_enemy` is the game's own and leaves out the poison the player took, which is in `dots` and is added where damage is shown (decision 36). |
 | Blocked and healed by each side | Not read | `totalDefense`, `totalDefenseEnemy`. Items' `shieldLog` and `healLog` cover most of it. |
-| Fatigue | Lossy | Defect 1. |
+| Fatigue | Stored | The game's count, plus the hits after the last reading in combat where the health both sides lost shows them (`fatigueAtEnd`); otherwise a floor. Combats stored before that fix are a hit or two short (defect 1). |
 | Health at the end | Stored | `player_hp_end`, `enemy_hp_end`. `obj_ctrlFight.rememberHpPlayer` and `.rememberHpEnemy` are the exact figures. |
 | Max health changes in combat | Lossy | Last value per side; items' `maxhpLog`. |
 | Length | Lossy | Defect 7. The first reading of a combat already has 1 to 1.8 s on the game's clock. |
@@ -120,7 +120,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Context | Status | Where, evidence |
 | --- | --- | --- |
 | Encounter characters offered | Dropped | Days 4, 6 and 9 offer two characters (three with the Gathering perk) and only the chosen one is stored, by name: in run 29 Katya lost to the Pirate on day 4 and Granny to the Chronomancer on day 6, and neither is on record. |
-| Skills offered | Lossy | `encounter` event options with key, name and text. See defect 9. |
+| Skills offered | Stored | `encounter` event options with key, name and text. Where the skills were not read, the chosen character's two from `encounters.ts`, or none when the chosen one could not be told (decision 37). |
 | Skill taken | Lossy | Only from the save record, matched by key after the run (`markPicked`). A run without one never learns it. The game has it live, by day, in `enemyEncounterJson` (the player's own, despite the name; brought up to date as the shop closes) and at once as `obj_buffIconParent` icons (`day`, `name`, `text`). Those are the player's only while the shop is open; in combat they are the opponent's. It uses picture names: `spr_restoration` is Blessing. |
 | Perk and pack selection | See Run | The game assigns the perk; there is nothing to pick between beyond the loadout. |
 | King Midas's blessings | Unverified | Objects `obj_midasBlessing*` are encounter skills, so the pair should be read as skills. None on record in 80 encounters. |
@@ -190,11 +190,13 @@ By what is lost for good and by how much depends on it.
 
 ## Where the documents disagree
 
-- Decision 15 says what an opponent's item gained as combat started cannot be shown. `enemyString` has its stats from before the combat.
-- Decision 20 takes real time by `speed` as the combat's own clock. It runs 7 to 33% long (defect 7).
-- Decision 23 says the game keeps no record of a potion's target. `lastItemPotion` is one.
-- Decision 30 and `game-internals.md` say presents are held like any item, and `game-internals.md` that a reward's choices cost 0. Presents are not (defect 10), and the choices seen carried their usual prices (35, 50, 25).
-- A comment in `reduce.ts` takes a carried-over offer to arrive frozen the next day. It arrives unfrozen, with a new id.
+All five have since been corrected in the documents named; the code behind decisions 15, 20 and 23 is unchanged.
+
+- Decision 15 said what an opponent's item gained as combat started cannot be shown. `enemyString` has its stats from before the combat.
+- Decision 20 took real time by `speed` as the combat's own clock. It runs 7 to 33% long (defect 7).
+- Decision 23 said the game keeps no record of a potion's target. `lastItemPotion` is one.
+- Decision 30 and `game-internals.md` said presents are held like any item, and `game-internals.md` that a reward's choices cost 0. Presents are not (defect 10), and the choices seen carried their usual prices (35, 50, 25).
+- A comment in `reduce.ts` took a carried-over offer to arrive frozen the next day. It arrives unfrozen, with a new id.
 
 ## Not verified
 

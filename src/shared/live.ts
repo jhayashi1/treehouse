@@ -79,6 +79,8 @@ export interface FightRecord {
     playerMaxHp     : null | number;
     result          : FightResult;
     startedAt       : number;
+    // The game's own totals. The opponent's leaves out the poison the player took, which
+    // is in playerDots.
     totalDamage     : number;
     totalDamageEnemy: number;
 }
@@ -191,7 +193,8 @@ export interface Sample {
     enemy           : HpBar | null;
     enemyName       : null | string;
     // What fatigue has dealt to each side in the fight under way. The damage totals leave
-    // it out. 0 outside a fight and until fatigue sets in.
+    // it out. 0 until fatigue sets in, and once the game has let go of its count, which it
+    // does as the fight ends or a reading later.
     fatigue         : number;
     gold            : null | number;
     income          : null | number;

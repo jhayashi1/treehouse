@@ -87,6 +87,14 @@ describe('damageDealt', () => {
     it('keeps the game\'s own total when healing hides the damage', () => {
         expect(damageDealt(reading(0, 1000, 950, {fatigue: 8, totalDamage: 300, totalDamageEnemy: 120}))).toEqual({enemy: 120, player: 300});
     });
+
+    it('adds the poison the player has taken, which the game\'s total for the opponent leaves out', () => {
+        const poisoned = {dots: {bleed: 0, burn: 30, poison: 200, shock: 0}, hp: 900, maxHp: 1000};
+
+        expect(damageDealt(reading(0, 0, 950, {player: poisoned, totalDamage: 300, totalDamageEnemy: 120}))).toEqual({enemy: 320, player: 300});
+        // The health lost shows the poison too, so it is not added to that.
+        expect(damageDealt(reading(0, 0, 950, {player: {...poisoned, hp: 600}, totalDamage: 300, totalDamageEnemy: 120}))).toEqual({enemy: 400, player: 300});
+    });
 });
 
 describe('damagePace with fatigue', () => {
@@ -182,5 +190,21 @@ describe('fightFatigue', () => {
         expect(peak).toBe(2529);
         expect(fightFatigue(peak, combat, afterFight)).toBe(2529);
         expect(fightFatigue(peak, afterFight, nextShop)).toBe(0);
+    });
+
+    it('adds the hit that ended the fight, which shows only in the health both sides lost', () => {
+        const towers = [item(1, 'spear'), {...item(9, 'dagger'), team: 2}];
+        const combat = reading(5, 28, 16, {fatigue: 120, items: towers, totalDamage: 364, totalDamageEnemy: 510});
+        const afterFight = reading(6, -4, -16, {items: towers, phase: 'between', totalDamage: 364, totalDamageEnemy: 510});
+
+        expect(fightFatigue(120, combat, afterFight)).toBe(152);
+        expect(fightFatigue(152, afterFight, {...afterFight, t: 7})).toBe(152);
+    });
+
+    it('takes the game\'s own count when it is still there after the fight', () => {
+        const towers = [item(1, 'spear'), {...item(9, 'dagger'), team: 2}];
+        const combat = reading(5, 237, 169, {fatigue: 1016, items: towers});
+
+        expect(fightFatigue(1016, combat, {...combat, fatigue: 1272, phase: 'between'})).toBe(1272);
     });
 });

@@ -1,6 +1,7 @@
 import type {DotDamage, FightRecord, HpBar, LiveItem, RunEvent, Sample} from '../../shared/live';
 import type {GoldPoint} from '../../shared/types';
 
+import {fatigueAtEnd} from '../../shared/fatigue';
 import {percent, plural} from './format';
 
 // Works out what the Live page says beyond the figures the game gives it.
@@ -31,15 +32,16 @@ export const recentReadings = (readings: Sample[], next: null | Sample): Sample[
     ? [...readings.filter((sample) => sample.day === next.day && sample.enemyName === next.enemyName && next.t - sample.t <= PACE_WINDOW_MS), next]
     : []);
 
-// How much of a health bar is gone. The game's running damage totals leave out poison,
-// burn and bleed, so in a fight this is the lower bound on what the other side has dealt.
+// How much of a health bar is gone: in a fight, a lower bound on what the other side has
+// dealt.
 const healthGone = (bar: HpBar | null): number => (bar ? bar.maxHp - bar.hp : 0);
 
-// The damage each side has dealt in the fight under way. The game's own totals leave out
-// poison, burn and bleed, which the other side's health shows; that health also shows
-// fatigue, which is neither side's doing and is taken back out.
+// The damage each side has dealt in the fight under way. The game's total for the opponent
+// leaves out the poison the player has taken, which the player's own bar counts, so that
+// is added. Neither figure goes below the health the other side has lost; that health
+// also shows fatigue, which is neither side's doing and is taken back out.
 export const damageDealt = (sample: Sample): DamagePace => ({
-    enemy : Math.max(sample.totalDamageEnemy, healthGone(sample.player) - sample.fatigue),
+    enemy : Math.max(sample.totalDamageEnemy + (sample.player?.dots?.poison ?? 0), healthGone(sample.player) - sample.fatigue),
     player: Math.max(sample.totalDamage, healthGone(sample.enemy) - sample.fatigue),
 });
 
@@ -159,7 +161,8 @@ export const fightDots = (
 };
 
 // Holds the fight's peak fatigue while the opponent's tower is still on screen after
-// incombat flips off, so fatigue does not vanish and get dumped into "Other damage".
+// incombat flips off, so fatigue does not vanish and get dumped into "Other damage". The
+// hits that landed after the last reading in combat are added as the fight ends.
 export const fightFatigue = (held: number, previous: null | Sample, next: null | Sample): number => {
     if (!next?.inRun || (next.phase !== 'combat' && !next.items.some((item) => item.team !== 1))) {
         return 0;
@@ -167,7 +170,8 @@ export const fightFatigue = (held: number, previous: null | Sample, next: null |
     if (isNewFight(previous, next)) {
         return next.fatigue;
     }
-    return Math.max(held, next.fatigue);
+    const ended = previous?.phase === 'combat' && next.phase !== 'combat';
+    return Math.max(held, next.fatigue, ended ? fatigueAtEnd(held, previous, next) : 0);
 };
 
 // What is on record for the run, followed by what has happened since it was last read.

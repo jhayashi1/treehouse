@@ -318,6 +318,57 @@ describe('shop', () => {
         expect(events(actions)).toEqual(['buy:dreamCatcher:-35', 'sell:regularBow:8']);
     });
 
+    // Run 28, day 13: an Ice Spear sold for 25 and a Lost Fragment bought for 60 in one move.
+    // The spear and the gold went in one reading; the offer left and the item came in the next.
+    const spear = item(300, 'iceSpear', {stars: 1});
+    const fragment = offer(9, 'lostFragment', 60);
+    const bought = item(301, 'lostFragment', {slot: -2});
+
+    it('records a swap whose new item shows a reading after the gold as a purchase and a sale', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff, bought], offers: shop},
+            {gold: 22, items: [staff, bought], offers: shop, t: 5000},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:lostFragment:-60', 'sell:iceSpear:25']);
+    });
+
+    it('waits two readings for the new item of a swap', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff, bought], offers: shop},
+        ]);
+
+        expect(events(actions)).toEqual(['buy:lostFragment:-60', 'sell:iceSpear:25']);
+    });
+
+    it('records an item lost and gold spent when nothing is bought within a second of them', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment], t: 1500},
+            // What is bought later is its own purchase.
+            {gold: 7, items: [staff, item(302, 'boneClub', {slot: 2})], offers: [shop[1], shop[2], fragment], t: 4000},
+        ]);
+
+        expect(events(actions)).toEqual(['lose:iceSpear:0', 'gold::-35', 'buy:boneClub:-15']);
+    });
+
+    it('does not wait for a purchase once the shop has closed', () => {
+        const actions = play([
+            {gold: 57, items: [staff, spear], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], offers: [...shop, fragment]},
+            {gold: 22, items: [staff], phase: 'between'},
+        ]);
+
+        expect(events(actions)).toEqual(['lose:iceSpear:0', 'gold::-35']);
+    });
+
     it('does not treat the shop closing as purchases', () => {
         const actions = play([
             {offers: shop},
@@ -574,6 +625,30 @@ describe('fights', () => {
         expect(fight.items.find((entry) => entry.item === 'petalStaff')).toMatchObject({before: {cooldown: 4}, stats: {cooldown: 3.2}});
     });
 
+    it('adds the hit of fatigue that ended the fight, which no reading in combat shows', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4}, 8, 489),
+            {...fighting(20_000, {poisonLog: 33}, 64, 28), enemy: {hp: 16, maxHp: 658}, fatigue: 120},
+            // The game's count is gone with the combat. Both bars are down by the next hit, of 32.
+            {enemy: {hp: -16, maxHp: 658}, items: [staff], phase: 'between', player: {hp: -4, maxHp: 500}, t: 20_300, totalDamage: 330, totalDamageEnemy: 64},
+            {items: [staff], phase: 'between', t: 22_000, trophies: 2},
+        ]);
+
+        expect(fights(actions)[0].fatigue).toBe(152);
+    });
+
+    it('takes the game\'s own count of fatigue when it outlasts the fight by a reading', () => {
+        const actions = play([
+            {items: [staff]},
+            {...fighting(1000, {poisonLog: 4}, 8, 489), fatigue: 1016},
+            {fatigue: 1272, items: [staff], phase: 'between', t: 1300},
+            {items: [staff], phase: 'between', t: 3000, trophies: 2},
+        ]);
+
+        expect(fights(actions)[0].fatigue).toBe(1272);
+    });
+
     it('counts what an item gains as combat starts, and tells what it keeps from what is for the fight', () => {
         const blade = (damage: number, lasting: number, counters: Record<string, number> = {}): LiveItem => ({...staff, counters, lasting: {damage: lasting}, stats: {damage}});
         const actions = play([
@@ -627,6 +702,20 @@ describe('fights', () => {
         expect(fights(actions)).toMatchObject([{playerHpEnd: -139, result: 'loss', totalDamage: 1843, totalDamageEnemy: 80}]);
     });
 
+    it('takes the last ticks of status damage from the readings just after combat', () => {
+        const dots = (burn: number, shock: number): {bleed: number; burn: number; poison: number; shock: number} => ({bleed: 0, burn, poison: 0, shock});
+        const actions = play([
+            {items: [staff]},
+            {...fighting(1000, {poisonLog: 4}, 64, 95), enemy: {dots: dots(40, 0), hp: 618, maxHp: 658}, player: {dots: dots(15, 280), hp: 95, maxHp: 500}},
+            // The bars still stand, with the ticks that landed as the combat ended.
+            {enemy: {dots: dots(44, 0), hp: -30, maxHp: 658}, items: [staff], phase: 'between', player: {dots: dots(15, 300), hp: 75, maxHp: 500}, t: 1300},
+            // Then the player's bar is made anew for the next day and reads nothing.
+            {items: [staff], phase: 'between', player: {dots: dots(0, 0), hp: 500, maxHp: 500}, t: 3000, trophies: 2},
+        ]);
+
+        expect(fights(actions)).toMatchObject([{enemyDots: dots(44, 0), playerDots: dots(15, 300)}]);
+    });
+
     it('reads a gained trophy as a win', () => {
         const actions = play([
             {items: [staff]},
@@ -642,10 +731,93 @@ describe('fights', () => {
             {items: [staff]},
             fighting(1000, {poisonLog: 4}, 8, -3),
             {items: [staff], phase: 'between', t: 2000},
-            {items: [staff], phase: 'between', t: 8000},
+            {items: [staff], phase: 'between', t: 18_000},
         ]);
 
         expect(fights(actions).map((fight) => fight.result)).toEqual(['loss']);
+    });
+
+    // Both sides at or below nothing, as fatigue leaves them. Every such combat on record
+    // was a win: a trophy came, 6.2 and 8.5 s later in the two that were stored as losses.
+    const bothFall = {...fighting(1000, {poisonLog: 4}, 8, -20), enemy: {hp: -87, maxHp: 658}};
+    const results = (actions: Action[]): string[] => actions.flatMap((action) => (action.kind === 'result' ? [`${action.result}@${String(action.startedAt)}`] : []));
+
+    it('waits for the trophy when both sides fall, however long the game takes over it', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 8000},
+            {items: [staff], phase: 'between', t: 10_500, trophies: 2},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+        expect(results(actions)).toEqual([]);
+    });
+
+    it('reads both sides falling as a win when lives and trophies never move', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {day: 3, items: [staff], phase: 'between', t: 4000},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+    });
+
+    it('corrects a result told from the health bars when a life is lost after all', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            // The game is slow to move on, and the bars have to speak for the result.
+            {items: [staff], phase: 'between', t: 18_000},
+            {items: [staff], lives: 9, phase: 'between', t: 25_000},
+            {day: 3, items: [staff], lives: 9, phase: 'between', t: 25_600},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+        expect(results(actions)).toEqual(['loss@1000']);
+    });
+
+    it('leaves a result told from the health bars alone when the trophy agrees with it', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 18_000},
+            {items: [staff], phase: 'between', t: 25_000, trophies: 2},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['win']);
+        expect(results(actions)).toEqual([]);
+    });
+
+    it('corrects a result by the trophy that arrives with the next day', () => {
+        const actions = play([
+            {items: [staff]},
+            fighting(1000, {poisonLog: 4}, 8, 489),
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 18_000},
+            {day: 3, items: [staff], phase: 'between', t: 25_000, trophies: 2},
+        ]);
+
+        expect(fights(actions).map((fight) => fight.result)).toEqual(['unknown']);
+        expect(results(actions)).toEqual(['win@1000']);
+    });
+
+    it('does not put a life lost on a later day down to a fight that is over', () => {
+        const actions = play([
+            {items: [staff]},
+            bothFall,
+            {items: [staff], phase: 'between', t: 2000},
+            {items: [staff], phase: 'between', t: 18_000},
+            {day: 3, items: [staff], phase: 'between', t: 25_000},
+            {day: 3, items: [staff], lives: 9, phase: 'shop', t: 30_000},
+        ]);
+
+        expect(results(actions)).toEqual([]);
     });
 
     it('does not log gold that moves during a fight as an event', () => {
@@ -844,15 +1016,102 @@ describe('encounters', () => {
         expect(encounters(actions)).toHaveLength(1);
     });
 
-    it('records nothing while the characters are only being looked at', () => {
+    it('records nothing while the characters stand, or have only just gone', () => {
         const actions = play([
             between([], []),
             between([vlado, lyra, celestia], []),
             between([vlado, lyra, celestia], []),
             between([], []),
+            between([], []),
         ]);
 
         expect(encounters(actions)).toEqual([]);
+    });
+
+    // A skill can be taken before a reading has seen the pair. The character chosen leaves at
+    // once and the others stand a moment longer, as was watched on days 4, 6 and 9 of a run.
+    it('records an encounter whose skills were never read, from the character that left first', () => {
+        const actions = play([
+            between([], []),
+            between([vlado, lyra, celestia], []),
+            between([lyra, celestia], []),
+            between([lyra, celestia], []),
+            between([], []),
+            {...between([], []), t: 3500},
+            {...between([], []), t: 9000},
+        ]);
+
+        expect(encounters(actions)).toEqual([{
+            day    : 2,
+            gold   : 0,
+            item   : null,
+            name   : 'Count Vlado',
+            // The skills this character offers, under the names the game's record uses.
+            options: [
+                {key: 'cursedArtifact', name: 'cursedArtifact', picked: false, text: null},
+                {key: 'gainHisAmulet', name: 'gainHisAmulet', picked: false, text: null},
+            ],
+            stars: 0,
+            t    : 3500,
+            type : 'encounter',
+        }]);
+    });
+
+    it('records an encounter with a single character whose skills were never read', () => {
+        const actions = play([
+            between([bishop], []),
+            between([], []),
+            {...between([], []), t: 2700},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Bishop', options: [{key: 'exaltation', picked: false}, {key: 'benediction', picked: false}]}]);
+    });
+
+    it('names every character offered, and no skills, when it cannot tell which was chosen', () => {
+        const actions = play([
+            between([vlado, lyra], []),
+            between([], []),
+            {...between([], []), t: 2700},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Count Vlado or Lyra', options: []}]);
+    });
+
+    it('records a character it has no skills on file for by name alone', () => {
+        const stranger: EncounterCharacter = {id: 740, key: 'chooseStranger', name: 'Stranger', skills: ['One', 'Other']};
+        const actions = play([
+            between([stranger], []),
+            between([], []),
+            {...between([], []), t: 2700},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Stranger', options: []}]);
+    });
+
+    it('does not take the characters passed over, who stand on after the skills are read, for another encounter', () => {
+        const actions = play([
+            between([vlado, lyra], []),
+            between([lyra], [amulet, cursed]),
+            between([lyra], []),
+            between([], []),
+            {...between([], []), t: 4000},
+            {...between([], []), t: 9000},
+        ]);
+
+        expect(encounters(actions).map((event) => event.name)).toEqual(['Count Vlado']);
+    });
+
+    it('still reads the skills when they show up after the characters have gone, and records them once', () => {
+        const actions = play([
+            between([vlado, lyra], []),
+            between([lyra], []),
+            between([], []),
+            {...between([], [amulet, cursed]), t: 1500},
+            {...between([], []), t: 1800},
+            {...between([], []), t: 9000},
+        ]);
+
+        expect(encounters(actions)).toMatchObject([{name: 'Count Vlado', options: [{name: 'Gain Amulet'}, {name: 'Cursed Item'}]}]);
     });
 
     it('remembers the chosen character when the skills show up a reading late', () => {

@@ -226,6 +226,30 @@ describe('live runs', () => {
         expect(resumes({day: 4, trophies: 3})).toBe(true);
     });
 
+    it('starts a new run when the packs or the starting rating are not the unfinished one\'s', () => {
+        const resumes = (start: Partial<RunStart>): boolean => {
+            const {db, first} = partWay();
+            return db.startRun(startOf({day: 4, trophies: 3, ...start}), null) === first;
+        };
+
+        expect(resumes({packs: ['moon', 'storm']})).toBe(false);
+        expect(resumes({packs: ['moon']})).toBe(false);
+        expect(resumes({rating: 6555})).toBe(false);
+        // A run's packs do not change, but nothing says the game always lists them alike.
+        expect(resumes({packs: ['witch', 'moon']})).toBe(true);
+    });
+
+    it('does not tell runs apart by packs or a rating that one of them was read without', () => {
+        const resumes = (stored: Partial<RunStart>, start: Partial<RunStart>): boolean => {
+            const db = open();
+            const first = db.startRun(startOf(stored), null);
+            return db.startRun(startOf(start), null) === first;
+        };
+
+        expect(resumes({}, {packs: [], rating: null})).toBe(true);
+        expect(resumes({packs: [], rating: null}, {})).toBe(true);
+    });
+
     it('keeps the perk up to date as it changes', () => {
         const {db, first} = partWay();
         db.saveProgress(first, endOf({day: 5, goldGained: 0, goldSpent: 0, perk: 'perk14', trophies: 3}));

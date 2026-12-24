@@ -140,6 +140,11 @@ describe('describeEvent', () => {
         expect(describeEvent(encounter(null, 'Cursed Item')).label).toBe('Encounter: took Cursed Item');
     });
 
+    it('says only who was met when the skills of an encounter were not read', () => {
+        expect(describeEvent({...encounter('Pirate or Katya', null), options: []}).label).toBe('Met Pirate or Katya');
+        expect(describeEvent({...encounter(null, null), options: []}).label).toBe('Encounter');
+    });
+
     it('lists what an encounter offered when the pick is not known', () => {
         expect(describeEvent(encounter('Count Vlado', null)).label).toBe('Met Count Vlado, offered Gain Amulet or Cursed Item');
         expect(describeEvent(encounter(null, null)).label).toBe('Encounter: offered Gain Amulet or Cursed Item');

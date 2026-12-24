@@ -72,12 +72,33 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 ## Fatigue (`obj_suddenDeath`)
 
 - `start` becomes `1` when fatigue is armed; `damage` is the size of the next hit and `dmgcounter` how many of that size have landed.
-- It hits both sides at once, about once a second of fight time: four hits of 2, then four of 4, and so on, doubling. What it has dealt to each side is `4 * (damage - 2) + dmgcounter * damage` (`src/reader/fatigue.ts`).
+- It hits both sides at once, every 60 steps of the game's clock (`obj_ctrlTimer.steps`, 120 a second): half a second of the fight, a quarter of a second of real time at double speed. It is armed at step 1800 and lands its first hit at step 3400. Four hits of 2, then four of 4, and so on, doubling. What it has dealt to each side is `4 * (damage - 2) + dmgcounter * damage` (`src/shared/fatigue.ts`).
 - Neither `totalDamage` nor `totalDamageEnemy` counts it.
+- The object is destroyed as the combat ends. Of eight combats watched, in seven it was gone in the first reading after the combat with its last hit in no counter, and in one it was still live in that reading with the hit counted. A reader taking a reading every 8 ms never saw the count of the hit that ended a combat. That hit shows as health both sides lose at once: 32 each (28 to -4 and 16 to -16) after a count of 120, with neither damage total moving.
+- `totalDamage` counts the poison the player deals (8 poison: the opponent's health down 8, the total up 8). `totalDamageEnemy` counts the burn and the shock the player takes (6 burn: health down 6, total up 6; 20 shock likewise) and the bleed (a total of 25,145 where the opponent's items logged 4,300 of damage and the bleed came to 17,682).
+- `totalDamageEnemy` does not count the poison the player takes. In stored combats with no healing the health the player lost is that total plus the poison (25,145 + 792 = 25,937; 23,239 + 2,512 = 25,751; 1,523 + 751 + 152 of fatigue = 2,426), and a combat lost to poison alone had a total of 0.
+
+## Encounters
+
+- The characters offered stand until one is chosen. The chosen one's object goes at once; the other stood on for about a second each of the three times this was watched (1.1, 1.2 and 1.2 s), through the time the skills were up. A single character goes in the reading its skills appear.
+- The two skills appear within 0.7 s of the choice and stay until one is taken. In the five encounters watched they were up for 0.3 to 0.5 s, which a reading every 0.3 s can miss.
+- A character's `skill1Name` and `skill2Name` are in the order its skill objects are made (Chronomancer: "Request Potion", "Request Artifact", then `obj_requestPotion` and `obj_requestArtifact`). That is not always the order of `CHARACTERS` in `src/shared/encounters.ts`, so a name read from a character cannot be put to a key by its place.
+
+## A combat's result
+
+- Lives and trophies move when the game shows the result, not when the combat ends: 1.7, 1.9, 2.1, 2.1, 2.7, 2.9, 3.0, 4.9, 5.6, 6.2, 9.5 and 13.6 s after it in the twelve watched. The health bars and the damage totals go in that reading or up to 1.6 s later, and the day moves on about half a second after that.
+- `obj_ctrlFight.win` or `.lose` is 1 from the reading the combat ends in. The app does not read it.
+- When both sides fall the player wins. All ten such combats on record (days 1 to 4) brought a trophy and cost no life, including one the player ended at -243 against the opponent's -30.
+
+## Status damage
+
+- `totalBleedDmg`, `totalBurnDmg`, `totalPoisonDmg` and `totalShockDmg` on `obj_playerHp` and `obj_enemyHp` are what each status has dealt to that tower in the combat. The bars stand for two seconds or more after the combat with the final figures, which can be above the last ones read in it (burn 186 then 188, shock 280 then 300). The player's bar is then made anew and reads 0.
 
 ## Shop
 
 - A frozen offer has `freezeShop = 1` on its `obj_<item>Shop` instance. The freeze button (`obj_freeze`) sets it on every offer on the shelf at once.
+- What a frozen shelf carries over is made anew the next day: in all 31 freezes on record the item was on the next day's first shelf under a new id and with `freezeShop` 0.
+- A shop item dropped onto an occupied slot sells the item there and buys the new one. In the one such move read with its offers, the item sold was gone and the gold had moved by the sale less the price (25 - 60) in one reading, and the offer left the shelf and the new item arrived in the next, 0.3 s later. In two more, read without offers, the new item arrived 0.3 and 0.7 s after the gold.
 
 ## Max health
 
@@ -95,7 +116,7 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 
 ## Presents and chests
 
-- `obj_bluePresent`, `obj_brownPresent`, `obj_goldPresent`, `obj_pinkPresent`, `obj_presentGreen`, `obj_purplePresent`, `obj_redPresent`, `obj_tealPresent` and `obj_treasureChest` descend from `obj_itemParent`, each with an `obj_<name>Shop` offer: they are bought and held like any item. Presents come to the shop after the encounter skill "Presents!" (`obj_presents`).
+- `obj_bluePresent`, `obj_brownPresent`, `obj_goldPresent`, `obj_pinkPresent`, `obj_presentGreen`, `obj_purplePresent`, `obj_redPresent`, `obj_tealPresent` and `obj_treasureChest` descend from `obj_itemParent`, each with an `obj_<name>Shop` offer: they are bought like any item. Presents come to the shop after the encounter skill "Presents!" (`obj_presents`).
 - A bought present is **not** among the player's items afterwards: no `obj_<colour>Present` instance is loaded between buying one and its choices coming up (watched for five presents). The treasure chest is different: it is held as an item in the pouch.
 - Opening a present puts up three `obj_<item>Shop` choices off the shelves, at their list prices; a single free reward has a price of 0. The choices go in the same reading the one taken arrives, as a new item, a potion, or a merged copy with more stars.
 - Presents opened in the order they were bought both times this was watched (purple, gold, gold; then brown, green), and the choices fit the present's colour. Unverified: whether the player can open them in another order. One extra set of choices followed three presents and is unexplained.
