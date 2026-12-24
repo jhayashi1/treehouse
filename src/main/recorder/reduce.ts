@@ -155,6 +155,9 @@ const RESULT_WAIT_MS = 5000;
 const SWAP_SIZE = 3;
 // How long the game has to be out of a run before the run counts as left.
 const LEFT_RUN_MS = 3000;
+// A ranked run takes this much rating as it starts and gives it back with the run's result.
+// A rating read once the run is under way is that much below what the player came in with.
+const RANKED_STAKE = 100;
 // If obj_concede was seen within this long before a run closes, the run was conceded.
 const CONCEDE_WINDOW_MS = 10_000;
 // A counted reroll and its new offers can show up one reading apart.
@@ -607,7 +610,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
                     mode     : sample.mode,
                     packs    : sample.packs,
                     perk     : sample.perk,
-                    rating   : sample.rating,
+                    rating   : sample.rating === null ? null : sample.rating + (sample.mode === 'ranked' ? RANKED_STAKE : 0),
                     startedAt: sample.t,
                     trophies : sample.trophies,
                 },

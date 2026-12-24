@@ -268,6 +268,9 @@ const MIGRATIONS = [
     'ALTER TABLE runs ADD COLUMN conceded INTEGER NOT NULL DEFAULT 0;',
     // Status damage totals (burn, poison, bleed, shock) dealt by each side in a fight.
     'ALTER TABLE fights ADD COLUMN dots TEXT;',
+    // Ranked runs were stored with the rating read after the game had taken its stake of
+    // 100, which made every rating change read 100 too high.
+    'UPDATE runs SET rating_before = rating_before + 100 WHERE mode = \'ranked\' AND source IN (\'live\', \'both\') AND rating_before IS NOT NULL;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.

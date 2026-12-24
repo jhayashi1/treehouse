@@ -117,7 +117,7 @@ describe('recorder', () => {
             game_version : '0.6.5.2',
             gold_spent   : 35,
             mode         : 'ranked',
-            rating_before: 6521,
+            rating_before: 6621,
             save_hash    : win.hash,
             source       : 'both',
             trophies     : win.trophies,
@@ -178,7 +178,7 @@ describe('recorder', () => {
         recorder.push({...base, day: 11, endScreen: true, lives: 0, phase: 'end', rating: 6545, t: 1000, totalEnemyRating: 81_092, trophies: 5}, null);
         expect(recorder.runId()).toBe(id);
         expect(recorder.push({...base, day: 11, endScreen: true, lives: 0, phase: 'end', rating: 6523, t: 2000, totalEnemyRating: 81_092, trophies: 5}, null)).toBe(true);
-        expect(db.getRun(id ?? 0)?.run).toMatchObject({avg_enemy_rating: 7372, rating_after: 6523, rating_before: 6545});
+        expect(db.getRun(id ?? 0)?.run).toMatchObject({avg_enemy_rating: 7372, rating_after: 6523, rating_before: 6645});
 
         // Leaving the end screen clears runId.
         recorder.push({...base, inRun: false, phase: 'menu', t: 3000}, null);
@@ -195,7 +195,7 @@ describe('recorder', () => {
         recorder.push({...base, inRun: false, phase: 'menu', rating: 6440, t: 2000}, null);
         recorder.push({...base, inRun: false, phase: 'menu', rating: 6440, t: 6000}, null);
 
-        expect(db.getRun(id ?? 0)?.run).toMatchObject({complete: 1, conceded: 1, lives: 9, rating_after: 6440, rating_before: 6465, trophies: 0});
+        expect(db.getRun(id ?? 0)?.run).toMatchObject({complete: 1, conceded: 1, lives: 9, rating_after: 6440, rating_before: 6565, trophies: 0});
     });
 
     it('switches to a fresh runId and clears recentEvents when starting a new run straight from the end screen', () => {

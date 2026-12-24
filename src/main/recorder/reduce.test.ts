@@ -106,6 +106,20 @@ describe('run start', () => {
     });
 });
 
+describe('ranked rating', () => {
+    it('adds back the stake a ranked run takes as it starts', () => {
+        const [start] = play([{mode: 'ranked', rating: 6527}]);
+
+        expect(start).toMatchObject({kind: 'start', start: {mode: 'ranked', rating: 6627}});
+    });
+
+    it('has no rating to correct when none was read', () => {
+        const [start] = play([{mode: 'ranked', rating: null}]);
+
+        expect(start).toMatchObject({kind: 'start', start: {rating: null}});
+    });
+});
+
 describe('shop', () => {
     it('records a purchase when an offer leaves and gold drops', () => {
         const actions = play([
