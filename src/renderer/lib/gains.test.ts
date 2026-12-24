@@ -54,13 +54,17 @@ describe('neighbourSlot', () => {
 });
 
 describe('gainsGiven', () => {
-    const catcher = item(1, 5, {cooldown: 5.4}, {buffs: ['above']});
-    const launcher = item(2, 3, {cooldown: 3.6, damage: 30});
+    const catcher = item(1, 5, {cooldown: 5.4}, {buffs: ['above'], item: 'dreamCatcher'});
+    const launcher = item(2, 3, {cooldown: 3.6, damage: 30, multicast: 3});
 
-    it('reads what an item has done off the neighbour it acts on', () => {
-        const earlier = new Map([[2, {cooldown: 4, damage: 30}]]);
+    it('reads what an item has done off the neighbour it acts on, limited to the stats it gives', () => {
+        const earlier = new Map([[2, {cooldown: 4, damage: 30, multicast: 0}]]);
+        const axe = item(3, 1, {damage: 20}, {buffs: ['below'], item: 'diamondAxe'});
+        const fragment = item(4, 5, {cooldown: 8}, {buffs: ['above'], item: 'lostFragment'});
 
         expect(gainsGiven(catcher, [catcher, launcher], earlier)).toEqual([{gains: [{from: 4, stat: 'cooldown', to: 3.6}], neighbour: launcher, where: 'above'}]);
+        expect(gainsGiven(fragment, [fragment, launcher], earlier)).toEqual([{gains: [{from: 0, stat: 'multicast', to: 3}], neighbour: launcher, where: 'above'}]);
+        expect(gainsGiven(axe, [axe, launcher], earlier)).toEqual([]);
     });
 
     it('says nothing when the neighbour has not changed, is missing, or is the other side\'s', () => {

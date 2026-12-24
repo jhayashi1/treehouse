@@ -25,6 +25,29 @@ const TOWER_SLOTS = 6;
 // A stat is stored as a fraction, and cooldowns shrink by a twentieth at a time.
 const NOTICEABLE = 0.005;
 
+// Which stats each neighbour-buffing item actually grants. Items that only watch or
+// trigger a neighbour (such as Diamond Axe) also carry a buff arrow in the game, so
+// only stats listed here are credited to the item.
+const GIVEN_STATS: Partial<Record<string, readonly string[]>> = {
+    arcaneOrb      : ['poison', 'burn', 'bleed', 'shock'],
+    draconicSpear  : ['crit'],
+    dreamCatcher   : ['cooldown'],
+    elvishOrb      : ['multicast'],
+    fairyOrb       : ['cooldown'],
+    fireOrb        : ['burn'],
+    howToGrow      : ['damage'],
+    lostFragment   : ['multicast'],
+    maceStudy      : ['multicast'],
+    modernArchery  : ['multicast'],
+    naturesCall    : ['multicast'],
+    rechargeRod    : ['charges'],
+    spyglass       : ['crit'],
+    swordTechniques: ['damage', 'crit'],
+    thePyramid     : ['poison', 'burn', 'bleed', 'shock'],
+    warhorn        : ['damage'],
+    wrench         : ['multicast'],
+};
+
 // The stats that differ between two readings of an item, in the game's usual order.
 export const gainsBetween = (from: Stats, to: Stats): Gain[] => ITEM_STATS
     .filter((stat) => stat in from && stat in to && Math.abs(to[stat] - from[stat]) >= NOTICEABLE)
@@ -42,12 +65,21 @@ export const neighbourSlot = (slot: number, where: Neighbour): null | number => 
 };
 
 // What has changed, since the given earlier stats, on the neighbours an item acts on.
-export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyMap<number, Stats>): NeighbourGain[] => item.buffs.flatMap((where) => {
-    const slot = neighbourSlot(item.slot, where);
-    const neighbour = tower.find((other) => other.team === item.team && other.slot === slot);
-    const gains = neighbour ? gainsBetween(earlier.get(neighbour.id) ?? neighbour.stats, neighbour.stats) : [];
-    return neighbour && gains.length > 0 ? [{gains, neighbour, where}] : [];
-});
+export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyMap<number, Stats>): NeighbourGain[] => {
+    const allowed = GIVEN_STATS[item.item];
+    if (!allowed) {
+        return [];
+    }
+    return item.buffs.flatMap((where) => {
+        const slot = neighbourSlot(item.slot, where);
+        const neighbour = tower.find((other) => other.team === item.team && other.slot === slot);
+        const gains = neighbour
+            ? gainsBetween(earlier.get(neighbour.id) ?? neighbour.stats, neighbour.stats)
+                .filter((gain) => allowed.includes(gain.stat))
+            : [];
+        return neighbour && gains.length > 0 ? [{gains, neighbour, where}] : [];
+    });
+};
 
 // Each item's stats as they stood before the fight under way: the last reading outside a
 // fight, or the first one in it for an item not seen until then.
