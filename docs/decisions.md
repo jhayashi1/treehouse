@@ -124,3 +124,13 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: A day's combat listed items by damage only; where they stood and what their stats were could not be seen.
 - **Decision**: In an opened day each side's tower is drawn as a 2 by 3 grid in the health-bar row (`Inventory`, compact), and a cell and its row in the damage list highlight each other. An item's picture and name show `ItemDetails` on hover or focus wherever items appear on the run's pages; a stat that changed in the combat reads "18 → 163". Places that know only the item take its stats from the recorded combat nearest that day with the same stars, then the final build (`statsInRun` in `lib/item-stats.ts`).
 - **Consequence**: Combats recorded before stats were kept show the name and stars alone.
+
+## 27. Gold made in combat is named from the items' own counters
+- **Context**: The recorder logs no events for gold that moves during combat, so it landed in "unaccounted" (one run: 1,296, plus 72 that arrived just after a combat as "other"). Each recorded combat keeps every item's `goldLog`.
+- **Decision**: The Gold section sums the player's tower items' `goldLog` and shows it as "in combat" with the items that made it. It is taken from unaccounted first, then from other gains, and never counts for more than those two hold. The run's recorded total is unchanged and what is left stays unaccounted.
+- **Consequence**: If items logged more than the total has room for, the per-item amounts can add up to more than the "in combat" figure, which its tooltip says. Per-day figures do not carry it.
+
+## 28. The gold chart stays a step with rounded corners, and shows income as bars
+- **Context**: The owner asked for smoother edges and for income on the chart. Gold changes in jumps and the x axis is reading order, not time; a spline drew gold gliding between readings and hid some.
+- **Decision**: A rounded step (`lib/rounded-step.ts`: corners rounded by up to 5px and never leaving the square step). Each day's income is a thin bar at the day's start on the gold line's own axis, with the part the player's items added in the combat of the day before as its top segment. The Live day cards show the income items added that day beside the game's income symbol.
+- **Consequence**: Dense runs look only slightly softer. The item segment is what was newly added before that payment, not all the income items have ever added; whether an item's added income lasts for the rest of the run is unverified.
