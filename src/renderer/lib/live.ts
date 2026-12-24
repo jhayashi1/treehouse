@@ -5,7 +5,7 @@ import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
 import {statsBefore} from './gains';
-import {damageDealt, damagePace, fightDots, fightFatigue, isOak, isOutOfSight, recentReadings} from './stage';
+import {damageDealt, damagePace, fightDots, fightFatigue, healthPace, isOak, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
@@ -14,6 +14,8 @@ export interface LiveView extends LiveState {
     average   : DamagePace | null;
     // Each item's stats before the fight under way, by instance id.
     before    : ReadonlyMap<number, Record<string, number>>;
+    // Net health change each second for each side over the last few seconds of combat.
+    healthPace: DamagePace | null;
     // The game has the run covered, so the items shown are the ones last seen.
     outOfSight: boolean;
     pace      : DamagePace | null;
@@ -119,9 +121,10 @@ const publish = (next: LiveState): void => {
         ...next,
         average,
         before,
+        healthPace: healthPace(readings),
         outOfSight,
-        pace  : damagePace(readings),
-        sample: resolved,
+        pace      : damagePace(readings),
+        sample    : resolved,
     };
     for (const listener of listeners) {
         listener();

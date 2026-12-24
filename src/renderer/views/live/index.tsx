@@ -285,7 +285,7 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
 
 // Your tower keeps the left half in every phase. Only what faces it changes.
 const Stand = ({live, sample}: FacingProps): JSX.Element => {
-    const {average, before, events, outOfSight, pace, runId} = live;
+    const {average, before, events, healthPace, outOfSight, pace, runId} = live;
     const facing = whatFaces(sample);
     const mine = sample.items.filter((item) => item.team === PLAYER);
     const theirs = sample.items.filter((item) => item.team !== PLAYER);
@@ -305,6 +305,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                         average={average?.player ?? null}
                         bar={sample.player}
                         name='You'
+                        netHealth={healthPace?.player ?? null}
                         pace={pace?.player ?? null}
                     />
                     <Health
@@ -319,6 +320,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                             />
                         )}
                         name={opponent}
+                        netHealth={oak ? null : healthPace?.enemy ?? null}
                         pace={oak ? null : pace?.enemy ?? null}
                         theirs
                     />

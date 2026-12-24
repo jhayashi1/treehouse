@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample, SpecialSlot} from '../../shared/live';
 
-import {artilleryItems, barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {artilleryItems, barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, healthPace, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -87,6 +87,26 @@ describe('damagePace', () => {
     it('says nothing until there is a second to measure, or outside a fight', () => {
         expect(damagePace(collect([reading(0, 1000, 1000), reading(400, 900, 1000)]))).toBeNull();
         expect(collect([reading(0, 1000, 1000), reading(2000, 900, 900, {phase: 'shop'})])).toEqual([]);
+    });
+});
+
+describe('healthPace', () => {
+    it('measures signed net health change a second for each side, including healing gains', () => {
+        expect(healthPace(collect([reading(0, 800, 1000), reading(2000, 900, 840)]))).toEqual({enemy: -80, player: 50});
+    });
+
+    it('reads zero when shields or healing hold health steady despite incoming damage', () => {
+        const samples = [reading(0, 1000, 1000), reading(2000, 1000, 1000, {totalDamage: 300, totalDamageEnemy: 200})];
+
+        expect(healthPace(collect(samples))).toEqual({enemy: 0, player: 0});
+    });
+
+    it('scales by combat speed', () => {
+        expect(healthPace(collect([reading(0, 1000, 1000, {speed: 2}), reading(2000, 800, 900, {speed: 2})]))).toEqual({enemy: -25, player: -50});
+    });
+
+    it('says nothing until there is a second to measure', () => {
+        expect(healthPace(collect([reading(0, 1000, 1000), reading(400, 900, 1000)]))).toBeNull();
     });
 });
 

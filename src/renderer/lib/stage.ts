@@ -48,19 +48,40 @@ export const damageDealt = (sample: Sample): DamagePace => ({
     player: Math.max(sample.totalDamage, healthGone(sample.enemy) - sample.fatigue),
 });
 
-// The damage each side is dealing a second across those readings, or null while they span
-// too little time to say. The seconds are the fight's own: at double speed a second of the
-// fight passes in half a second, so the time between two readings counts twice.
-export const damagePace = (readings: Sample[]): DamagePace | null => {
+const windowSeconds = (readings: Sample[]): null | {first: Sample & {enemy: HpBar; player: HpBar}; last: Sample & {enemy: HpBar; player: HpBar}; seconds: number} => {
     const first = readings.at(0) ?? null;
     const last = readings.at(-1) ?? null;
     if (!isFighting(first) || !isFighting(last) || last.t - first.t < PACE_MIN_MS) {
         return null;
     }
     const seconds = readings.slice(1).reduce((sum, sample, index) => sum + (sample.t - readings[index].t) * sample.speed, 0) / 1000;
-    const perSecond = (before: number, after: number): number => Math.max(0, after - before) / seconds;
-    const [before, after] = [damageDealt(first), damageDealt(last)];
+    return seconds > 0 ? {first, last, seconds} : null;
+};
+
+// The damage each side is dealing a second across those readings, or null while they span
+// too little time to say. The seconds are the fight's own: at double speed a second of the
+// fight passes in half a second, so the time between two readings counts twice.
+export const damagePace = (readings: Sample[]): DamagePace | null => {
+    const span = windowSeconds(readings);
+    if (!span) {
+        return null;
+    }
+    const perSecond = (before: number, after: number): number => Math.max(0, after - before) / span.seconds;
+    const [before, after] = [damageDealt(span.first), damageDealt(span.last)];
     return {enemy: perSecond(before.enemy, after.enemy), player: perSecond(before.player, after.player)};
+};
+
+// How fast each side's health is actually moving a second across those readings (signed),
+// accounting for shielding, healing, max health gains, status damage and fatigue.
+export const healthPace = (readings: Sample[]): DamagePace | null => {
+    const span = windowSeconds(readings);
+    if (!span) {
+        return null;
+    }
+    return {
+        enemy : (span.last.enemy.hp - span.first.enemy.hp) / span.seconds,
+        player: (span.last.player.hp - span.first.player.hp) / span.seconds,
+    };
 };
 
 // While the game's own windows cover a run, such as the one before a fight, a reading comes

@@ -39,15 +39,17 @@ interface DamagePanelProps {
 
 interface HealthProps {
     // The damage this side has dealt each second over the whole fight so far.
-    average: null | number;
+    average   : null | number;
     // Null in the moments when the game is setting the fight up.
-    bar  : HpBar | null;
+    bar       : HpBar | null;
     // What is known of this side beyond its name, to stand right beside it.
-    beside?: ReactNode;
-    name : string;
+    beside?   : ReactNode;
+    name      : string;
+    // Net health change each second of the fight over the last few seconds (signed).
+    netHealth?: null | number;
     // The damage this side deals each second of the fight, once there is enough of it to tell.
-    pace : null | number;
-    theirs?: boolean;
+    pace      : null | number;
+    theirs?   : boolean;
 }
 
 interface ItemRowProps {
@@ -57,56 +59,82 @@ interface ItemRowProps {
     tower : LiveItem[];
 }
 
+const formatNetHealth = (value: number): string => {
+    const rounded = Math.round(value);
+    if (rounded > 0) {
+        return `+${formatFull(rounded)} HP/s`;
+    }
+    if (rounded < 0) {
+        return `-${formatFull(Math.abs(rounded))} HP/s`;
+    }
+    return '0 HP/s';
+};
+
 // One side's health in the game's color for it. The bar is not animated: the reading
 // changes several times a second, and a bar that eases is always behind.
-export const Health = ({average, bar, beside, name, pace, theirs = false}: HealthProps): JSX.Element => (
-    <div className='min-w-0 flex-1'>
-        <div className={cn('flex h-7 items-baseline gap-3', theirs && 'flex-row-reverse')}>
-            <h2 className='truncate px-1 text-lg game-lettering'>{name}</h2>
-            {beside}
-            {pace !== null && (
-                <span
-                    className='shrink-0 px-1 text-xs tabular-nums game-lettering'
-                    title='Damage dealt each second of the combat, over the last few seconds'
-                >
-                    {`${formatFull(Math.round(pace))} DPS`}
-                </span>
-            )}
-            {average !== null && (
-                <span
-                    className='shrink-0 px-1 text-xs tabular-nums game-lettering'
-                    title='Damage dealt each second, over the whole combat so far'
-                >
-                    {`${formatFull(Math.round(average))} avg`}
-                </span>
-            )}
-        </div>
-        <div
-            aria-label={`${name}, health`}
-            aria-valuemax={bar?.maxHp ?? 0}
-            aria-valuemin={0}
-            aria-valuenow={Math.max(bar?.hp ?? 0, 0)}
-            className={cn('relative flex h-9 overflow-hidden rounded-md border-3 border-black/70 bg-well', theirs && 'justify-end')}
-            role='meter'
-        >
-            {bar && (
-                <>
+export const Health = ({average, bar, beside, name, netHealth = null, pace, theirs = false}: HealthProps): JSX.Element => {
+    const netRounded = netHealth === null ? null : Math.round(netHealth);
+    return (
+        <div className='min-w-0 flex-1'>
+            <div className={cn('flex h-7 items-baseline gap-3', theirs && 'flex-row-reverse')}>
+                <h2 className='truncate px-1 text-lg game-lettering'>{name}</h2>
+                {beside}
+                {pace !== null && (
                     <span
-                        className='h-full bg-linear-180 from-white/25 from-14% to-transparent to-14%'
-                        style={{
-                            backgroundColor: theirs ? 'var(--theirs)' : 'var(--yours)',
-                            width          : `${String(Math.min(Math.max(percent(bar.hp, bar.maxHp), 0), 100))}%`,
-                        }}
-                    />
-                    <span className='absolute inset-0 flex items-center justify-center gap-2 text-xl leading-none tabular-nums game-lettering lining-nums'>
-                        {formatFull(Math.max(bar.hp, 0))}
-                        <span className='text-sm'>{`of ${formatFull(bar.maxHp)}`}</span>
+                        className='shrink-0 px-1 text-xs tabular-nums game-lettering'
+                        title='Damage dealt each second of the combat, over the last few seconds'
+                    >
+                        {`${formatFull(Math.round(pace))} DPS`}
                     </span>
-                </>
-            )}
+                )}
+                {average !== null && (
+                    <span
+                        className='shrink-0 px-1 text-xs tabular-nums game-lettering'
+                        title='Damage dealt each second, over the whole combat so far'
+                    >
+                        {`${formatFull(Math.round(average))} avg`}
+                    </span>
+                )}
+                {netHealth !== null && netRounded !== null && (
+                    <span
+                        className={cn(
+                            'shrink-0 px-1 text-xs tabular-nums game-lettering',
+                            netRounded > 0 && 'text-success',
+                            netRounded < 0 && 'text-destructive'
+                        )}
+                        title='Net health change each second of the combat, over the last few seconds (includes shielding, healing, status, and fatigue)'
+                    >
+                        {formatNetHealth(netHealth)}
+                    </span>
+                )}
+            </div>
+            <div
+                aria-label={`${name}, health`}
+                aria-valuemax={bar?.maxHp ?? 0}
+                aria-valuemin={0}
+                aria-valuenow={Math.max(bar?.hp ?? 0, 0)}
+                className={cn('relative flex h-9 overflow-hidden rounded-md border-3 border-black/70 bg-well', theirs && 'justify-end')}
+                role='meter'
+            >
+                {bar && (
+                    <>
+                        <span
+                            className='h-full bg-linear-180 from-white/25 from-14% to-transparent to-14%'
+                            style={{
+                                backgroundColor: theirs ? 'var(--theirs)' : 'var(--yours)',
+                                width          : `${String(Math.min(Math.max(percent(bar.hp, bar.maxHp), 0), 100))}%`,
+                            }}
+                        />
+                        <span className='absolute inset-0 flex items-center justify-center gap-2 text-xl leading-none tabular-nums game-lettering lining-nums'>
+                            {formatFull(Math.max(bar.hp, 0))}
+                            <span className='text-sm'>{`of ${formatFull(bar.maxHp)}`}</span>
+                        </span>
+                    </>
+                )}
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     const damage = item.counters.damageLog ?? 0;
