@@ -6,12 +6,14 @@ import {PackBadges} from '@/components/pack-badge';
 import {PerkLabel} from '@/components/perk-icon';
 import {Section} from '@/components/section';
 import {runEncounters} from '@/lib/encounters';
+import {withAddedTypes} from '@/lib/item-stats';
 
-import type {RunEvent} from '../../../shared/live';
+import type {FightRecord, RunEvent} from '../../../shared/live';
 import type {RunSummary} from '../../../shared/types';
 
 interface BuildProps {
     events: RunEvent[];
+    fights: FightRecord[];
     run   : RunSummary;
 }
 
@@ -27,12 +29,12 @@ const Fact = ({children, label}: FactProps): JSX.Element => (
     </div>
 );
 
-export const Build = ({events, run}: BuildProps): JSX.Element => {
+export const Build = ({events, fights, run}: BuildProps): JSX.Element => {
     const encounters = runEncounters(run.encounters, events);
     return (
         <Section title='Final build'>
             <div className='flex items-start gap-5'>
-                {run.items.length > 0 && <Inventory items={run.items} />}
+                {run.items.length > 0 && <Inventory items={withAddedTypes(run.items, fights)} />}
                 <dl className='flex min-w-0 flex-1 flex-col gap-4'>
                     {run.items.length === 0 && (
                         <Fact label='Tower'>

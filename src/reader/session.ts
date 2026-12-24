@@ -6,7 +6,7 @@ import type {Region} from './win32';
 import {fatigueDealt} from '../shared/fatigue';
 import {ITEM_COUNTERS, ITEM_STATS} from '../shared/live';
 import {calibrate, resolveRuntimeNames} from './calibrate';
-import {descendantsOf, packKey} from './datawin';
+import {descendantsOf, packKey, typeKey} from './datawin';
 import {KIND, locateString, readArray, readCString, readNumber, readString, readVarMap, unmask} from './gm';
 import {parseOpponent} from './opponent';
 import {heapRegions, pointerBytes, scan} from './scan';
@@ -326,6 +326,14 @@ export const attach = (): null | Session => {
         return value === null ? [] : [[stat, value]];
     }));
 
+    // The types an item was given on top of its own, each a reference to the type's sprite.
+    // The game adds them to typeArray too, where they cannot be told from the item's own.
+    // Two copies given the same type may bring it twice to the item they merge into.
+    const addedTypes = (vars: Vars): string[] => [...new Set(readArray(read, vars.get(slot('extraTypes') ?? -1))
+        .filter((entry) => entry.number !== null && entry.number >= 0)
+        .map((entry) => typeKey(calibration.spriteNames.at(entry.number ?? 0) ?? ''))
+        .filter((key) => key !== null))];
+
     const tempStats = (vars: Vars): Record<string, number> => Object
         .fromEntries(ITEM_STATS.map((stat) => [stat, numberIn(vars, `${stat}Temp`) ?? 0]));
 
@@ -418,19 +426,20 @@ export const attach = (): null | Session => {
             } else if (damageLog !== undefined && vars.has(damageLog)) {
                 const item = instance.name.replace(OBJECT_PREFIX, '');
                 items.push({
-                    base    : printed(vars),
-                    buffs   : NEIGHBOURS.filter(([flag]) => (numberIn(vars, flag) ?? 0) !== 0).map(([, neighbour]) => neighbour),
-                    counters: fields(vars, ITEM_COUNTERS),
-                    id      : instance.id,
+                    addedTypes: addedTypes(vars),
+                    base      : printed(vars),
+                    buffs     : NEIGHBOURS.filter(([flag]) => (numberIn(vars, flag) ?? 0) !== 0).map(([, neighbour]) => neighbour),
+                    counters  : fields(vars, ITEM_COUNTERS),
+                    id        : instance.id,
                     item,
                     ...labelOf(instance, vars, item),
-                    lasting : fields(vars, ITEM_STATS),
-                    price   : numberIn(vars, 'price') ?? 0,
-                    ranged  : (numberIn(vars, 'ranged') ?? 0) !== 0,
-                    slot    : numberIn(vars, 'slot') ?? 0,
-                    stars   : numberIn(vars, 'triple') ?? 0,
-                    stats   : currentStats(fields(vars, ITEM_STATS), tempStats(vars), speed, phase === 'combat'),
-                    team    : numberIn(vars, 'team') ?? 0,
+                    lasting   : fields(vars, ITEM_STATS),
+                    price     : numberIn(vars, 'price') ?? 0,
+                    ranged    : (numberIn(vars, 'ranged') ?? 0) !== 0,
+                    slot      : numberIn(vars, 'slot') ?? 0,
+                    stars     : numberIn(vars, 'triple') ?? 0,
+                    stats     : currentStats(fields(vars, ITEM_STATS), tempStats(vars), speed, phase === 'combat'),
+                    team      : numberIn(vars, 'team') ?? 0,
                 });
             }
         }

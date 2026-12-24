@@ -20,6 +20,7 @@ interface PouchProps {
 }
 
 interface TowerItem {
+    addedTypes?: string[];
     item   : string;
     name   : string;
     price? : number;

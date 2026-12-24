@@ -273,6 +273,26 @@ describe('shop', () => {
         expect(uses({items: [strong, {...brew, stats: {damage: 5}}]})[0]).not.toHaveProperty('on');
     });
 
+    it('says which item an essence gave its type to, and keeps the type in a snapshot and the combat', () => {
+        const essence = {id: 504, item: 'elvenEssence', name: 'Elven Essence', price: 15, rarity: 'Common'};
+        const elven = {...staff, addedTypes: ['elven']};
+        const foe = item(900, 'poisonDagger', {slot: 7, team: 2});
+        const actions = play([
+            {items: [{...staff, addedTypes: []}, {...brew, addedTypes: []}], potions: [essence]},
+            {items: [elven, {...brew, addedTypes: []}]},
+            {items: [elven, {...brew, addedTypes: []}, foe], phase: 'combat'},
+            // A type gained in the combat, as from a Rainbow Rod's own effect, counts too.
+            {items: [elven, {...brew, addedTypes: ['moon']}, foe], phase: 'combat', t: 4000},
+            {day: 3, items: [elven, {...brew, addedTypes: ['moon']}], t: 30_000},
+        ]);
+
+        expect(actions.flatMap((action) => (action.kind === 'event' && action.event.type === 'use' ? [action.event] : [])))
+            .toMatchObject([{item: 'elvenEssence', on: {item: 'petalStaff'}}]);
+        expect(actions.flatMap((action) => (action.kind === 'snapshot' ? [action.snapshot.data.items[0]?.addedTypes] : []))).toContainEqual(['elven']);
+        const [combat] = actions.flatMap((action) => (action.kind === 'fight' ? [action.fight] : []));
+        expect(combat.items.filter((entry) => entry.team === 1).map((entry) => entry.addedTypes)).toEqual([['elven'], ['moon']]);
+    });
+
     it('records a potion purchased into inventory even outside a regular shop shelf', () => {
         const potion = {id: 501, item: 'lesserHealthPotion', name: 'Lesser Health Potion', price: 15, rarity: 'Common'};
         const actions = play([

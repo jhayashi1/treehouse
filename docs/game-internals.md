@@ -64,6 +64,7 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
     - `chargesTemp`: current remaining charges (`=== charges` outside combat, counting down toward `0` as the item fires in combat).
 - **Combat-log counters (`ITEM_COUNTERS`)**:
   `damageLog`, `triggersLog`, `critsLog`, `poisonLog`, `burnLog`, `bleedLog`, `bleedDamageLog`, `shockLog`, `shockDmgLog`, `shieldLog`, `healLog`, `goldLog`, `incomeLog`, `generatedLog`, `maxhpLog`, `cleansedLog`.
+- **Types**: `typeArray` holds an item's types and `extraTypes` those it was given on top of its own. Each entry is a reference to a sprite: Ice Spear read `[1566, 1547]`, `spr_typeSpear` and `spr_typeFrosty` in `data.win`. From the variables the compiled handlers refer to (v0.6.5.6, the writing itself not watched): an essence, Rainbow Rod, Fairy Orb, Take My Spear and Home-Brew push the new type to both lists, a merge (`scr_merge`) carries `extraTypes` over, and Turnbound Ring writes the types it copies to `typeArray` alone. A filled `extraTypes` was read once from the running game, in a combat on day 9: an opponent's Rainbow Rod held vampire and goblin, and their Home-Brew holy. Unverified: one filled by an essence.
 - **Neighbour arrows**: `buffTop`, `buffBot`, `buffLeft`, `buffRight` — indicate UI interaction arrows, NOT necessarily that the item grants stats to that neighbour.
 
 ## Rating

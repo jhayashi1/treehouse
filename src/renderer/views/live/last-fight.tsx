@@ -314,6 +314,7 @@ const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
     return (
         <li className='flex items-start gap-2 rounded-sm py-1'>
             <ItemHint
+                addedTypes={item.addedTypes}
                 before={item.before}
                 className='relative flex size-7 shrink-0 items-center justify-center rounded-sm socket'
                 name={item.name}
@@ -333,6 +334,7 @@ const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
             <div className='min-w-0 flex-1'>
                 <div className='flex items-baseline justify-between gap-2'>
                     <ItemHint
+                        addedTypes={item.addedTypes}
                         before={item.before}
                         className='min-w-0 truncate text-xs leading-5 font-semibold'
                         name={item.name}

@@ -12,7 +12,7 @@ const describeItem = (item: LiveItem): string => {
         .filter(([, value]) => value !== 0)
         .map(([name, value]) => `${name}=${String(Math.round(value))}`)
         .join(' ');
-    return `${item.name} [team ${String(item.team)} slot ${String(item.slot)} ${'*'.repeat(item.stars)} ${String(item.price)}g] ${counters}`;
+    return `${item.name}${(item.addedTypes ?? []).map((type) => ` +${type}`).join('')} [team ${String(item.team)} slot ${String(item.slot)} ${'*'.repeat(item.stars)} ${String(item.price)}g] ${counters}`;
 };
 
 const describeEncounter = ({characters, skills}: Encounter): string => [

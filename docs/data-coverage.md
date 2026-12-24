@@ -84,7 +84,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Stats before, lasting, in combat | Stored | `fight_items.stats`. Null before run 20, `lasting` only from run 28. Nothing between combats. |
 | Printed stats | Dropped | `LiveItem.base`. |
 | Item price, rarity in a combat | Dropped | `LiveItem.price`, `.rarity`. Final prices are in `final_build_items`. |
-| Types added to an item | Not read | `extraTypes`, `typeArray` (as sprite references). Essences, Fairy Orb and Rainbow Rod change them, and many items scale with them. |
+| Types added to an item | Stored | `extraTypes` as `addedTypes`, in `fight_items.stats` and `snapshots.items` from decision 48. Earlier runs: no, not in their raw readings or the save either. The types Turnbound Ring copies are not in `extraTypes` and are not read. |
 | Special slots, both towers | Lossy | The opponent's are in `fights.opponent` since the commit that added it. The player's are dropped: `Sample.slots` drives the Live page and is stored nowhere. The save has the player's final ones (`slot2: obj_slotNight`). |
 | Neighbour effects | Dropped | `LiveItem.buffs`. Can be rebuilt from slots and `GIVEN_STATS`. |
 | Rotation (Packing Lesson) | Lossy | The opponent's is in `fights.opponent` (0 in every combat watched). The player's item `rotation` is not read; it is in the save. |
@@ -92,7 +92,7 @@ Builds before `891548d` also stored a chest's choices as shop offers (45 items i
 | Transformed (Morph, Wild Slot, Wild Magic) | Lossy | Appears as `lose` and `gain`. |
 | Potions bought and used | Stored | `buy`, `use`. |
 | Potions held, or given for free | Dropped | `Sample.potions` is compared between readings and not stored. A potion that arrives without gold leaves no event (Holy Water, run 28 day 14). |
-| Potion's target | Lossy | Inferred from the one item whose stats changed (decision 23), so potions that change no stat (Morph, Mirror Elixir, essences, Appearance, Gold Plating) have none. The game does keep it: the global `lastItemPotion` is the instance id of the last item a potion was used on. Matched three times: Flask of Venom on Ice Spear, Potion of Appearence on Frozen Orb, Jungleblood on Hook (where the inferred target agreed). |
+| Potion's target | Lossy | Inferred from the one item whose stats changed (decision 23), or, from decision 48, types changed, so potions that change neither (Morph, Mirror Elixir, Appearance, Gold Plating) have none. The game does keep it: the global `lastItemPotion` is the instance id of the last item a potion was used on. Matched three times: Flask of Venom on Ice Spear, Potion of Appearence on Frozen Orb, Jungleblood on Hook (where the inferred target agreed). |
 | Chest and present choices | Stored | `choice` events since `891548d`. Replaying a capture of run 29 gives all seven sets (two merge chests, five from presents) with the right one marked. |
 | Where a choice came from | Not read | Defect 10. `obj_tripleChest.rarity`, then `obj_tripleSpawner.rarity` while the choices stand, says it: `purplePresent` for a present, `Legendary` for a merge. |
 
@@ -184,7 +184,7 @@ By what is lost for good and by how much depends on it.
 6. **Encounter choices** (defect 9). Store every character offered on the `encounter` event (already read, in `run.met`), and take the skill picked from `obj_buffIconParent` or `enemyEncounterJson`. Without the characters passed over, no pick rate for encounters is possible. Past runs: skills taken from the save, characters passed over no.
 7. **Potions held and given, and their targets.** Put `potions` in the snapshot data and its ids in the signature; use `lastItemPotion` for the target. Past runs: no.
 8. **State between combats.** Captured from decision 45 on: level, experience, max health, income, luck and trophies in the snapshot data, about 100 bytes a snapshot. Shock damage is still not read. Past runs: partly, from events.
-9. **Added item types.** Read `extraTypes`, store in `fight_items`. Needed to judge essences, Fairy and Arcane builds. Past runs: no.
+9. **Added item types.** Captured from decision 48 on. Past runs: no.
 10. **Run merging** (defect 4) and **version** (defect 6). Compare packs before rejoining a run. Store the version from the drawn text or the Steam build id (`appmanifest_3400960.acf`). Past runs: version by date.
 11. **Source of a choice** (defect 10). Read `obj_tripleSpawner.rarity`. Past runs: no.
 12. **Loadout and random flags.** `perkArray1`-`4`, `random_packs`, `obj_ctrlWin.ratingchange`. A few bytes a run. Past runs: no.
