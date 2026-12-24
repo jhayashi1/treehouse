@@ -104,7 +104,7 @@ const Totals = ({runs}: RunsProps): JSX.Element => {
             <StatTile
                 accent={finished === 0 ? undefined : winRateColor(winRate)}
                 glow
-                hint={`${String(wins)} of ${String(finished)} won`}
+                hint={`${String(wins)} / ${String(finished)} won`}
                 label='Win rate'
                 progress={winRate}
                 value={finished === 0
