@@ -702,8 +702,8 @@ describe('fights', () => {
         ]);
 
         expect(fights(actions)[0].pace).toEqual([
-            {dealt: 120, ms: 2000, taken: 100},
-            {dealt: 450, ms: 4000, taken: 320},
+            {dealt: 120, enemyHp: 646, ms: 2000, playerHp: 400, taken: 100},
+            {dealt: 450, enemyHp: 628, ms: 4000, playerHp: 200, taken: 320},
         ]);
     });
 

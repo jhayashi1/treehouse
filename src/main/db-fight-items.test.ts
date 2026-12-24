@@ -61,7 +61,7 @@ describe('fight items', () => {
     it('keeps cumulative combat damage checkpoints for average DPS graphs, when recorded', () => {
         const db = openDatabase(':memory:');
         const runId = db.startRun({day: 1, mode: 'casual', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);
-        const pace = [{dealt: 100, ms: 2000, taken: 50}, {dealt: 600, ms: 10_000, taken: 200}];
+        const pace = [{dealt: 100, enemyHp: 500, ms: 2000, playerHp: 450, taken: 50}, {dealt: 600, enemyHp: 0, ms: 10_000, playerHp: 300, taken: 200}];
         db.addFight(runId, {...fight([item()]), pace});
         db.addFight(runId, fight([item()]));
 

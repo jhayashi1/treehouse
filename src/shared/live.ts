@@ -59,12 +59,14 @@ export interface FightItem {
     team    : number;
 }
 
-// Cumulative damage dealt by each side at one point on the fight's own clock.
+// Cumulative damage and health for each side at one point on the fight's own clock.
 export interface FightPace {
-    dealt: number;
+    dealt    : number;
+    enemyHp? : number;
     // Milliseconds into the fight on the fight's own clock (scaled by game speed).
-    ms   : number;
-    taken: number;
+    ms       : number;
+    playerHp?: number;
+    taken    : number;
 }
 
 export interface FightRecord {

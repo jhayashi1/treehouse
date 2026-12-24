@@ -30,23 +30,28 @@ import type {DotDamage, FightItem, FightPace, FightRecord} from '../../../shared
 
 import {Panel} from './scenery';
 
-interface DpsChartProps {
-    oak     : boolean;
-    opponent: string;
-    pace    : FightPace[];
-}
+type ChartMode = 'dps' | 'hp';
 
-interface DpsPoint {
-    dealt  : number;
+interface ChartPoint {
+    enemy? : number;
+    player : number;
     seconds: number;
-    taken  : number;
 }
 
-interface DpsTooltipProps {
+interface CombatChartProps {
+    enemyMaxHp : null | number;
+    oak        : boolean;
+    opponent   : string;
+    pace       : FightPace[];
+    playerMaxHp: null | number;
+}
+
+interface CombatTooltipProps {
     active? : boolean;
+    mode    : ChartMode;
     oak     : boolean;
     opponent: string;
-    payload?: {payload?: DpsPoint}[];
+    payload?: {payload?: ChartPoint}[];
 }
 
 interface HealthMeterProps {
@@ -84,16 +89,17 @@ const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
 
 const TICK = {fill: 'var(--muted-foreground)', fontSize: 10};
 
-const DPS_CONFIG: ChartConfig = {
-    dealt: {color: 'var(--yours)', label: 'You'},
-    taken: {color: 'var(--theirs)', label: 'Opponent'},
+const CHART_CONFIG: ChartConfig = {
+    enemy : {color: 'var(--theirs)', label: 'Opponent'},
+    player: {color: 'var(--yours)', label: 'You'},
 };
 
-const DpsTooltip = ({active, oak, opponent, payload}: DpsTooltipProps): JSX.Element | null => {
+const CombatTooltip = ({active, mode, oak, opponent, payload}: CombatTooltipProps): JSX.Element | null => {
     const point = payload?.at(0)?.payload;
     if (!active || !point) {
         return null;
     }
+    const unit = mode === 'dps' ? 'DPS' : 'HP';
     return (
         <div className='min-w-36 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl'>
             <p className='mb-1 font-medium tabular-nums'>{`${String(Math.round(point.seconds))}s`}</p>
@@ -106,9 +112,9 @@ const DpsTooltip = ({active, oak, opponent, payload}: DpsTooltipProps): JSX.Elem
                         />
                         You
                     </span>
-                    <span className='font-mono font-medium'>{`${formatFull(point.dealt)} DPS`}</span>
+                    <span className='font-mono font-medium'>{`${formatFull(point.player)} ${unit}`}</span>
                 </li>
-                {!oak && (
+                {!oak && point.enemy !== undefined && (
                     <li className='flex items-center justify-between gap-4'>
                         <span className='flex items-center gap-1.5 text-muted-foreground'>
                             <span
@@ -117,7 +123,7 @@ const DpsTooltip = ({active, oak, opponent, payload}: DpsTooltipProps): JSX.Elem
                             />
                             {opponent}
                         </span>
-                        <span className='font-mono font-medium'>{`${formatFull(point.taken)} DPS`}</span>
+                        <span className='font-mono font-medium'>{`${formatFull(point.enemy)} ${unit}`}</span>
                     </li>
                 )}
             </ul>
@@ -125,22 +131,54 @@ const DpsTooltip = ({active, oak, opponent, payload}: DpsTooltipProps): JSX.Elem
     );
 };
 
-const DpsChart = ({oak, opponent, pace}: DpsChartProps): JSX.Element | null => {
+const CombatChart = ({enemyMaxHp, oak, opponent, pace, playerMaxHp}: CombatChartProps): JSX.Element | null => {
+    const [mode, setMode] = useState<ChartMode>('dps');
     if (pace.length < 2) {
         return null;
     }
-    const points: DpsPoint[] = pace.map((point) => {
-        const seconds = point.ms / 1000;
-        return {
-            dealt  : Math.round(point.dealt / seconds),
-            seconds: Math.round(seconds * 10) / 10,
-            taken  : Math.round(point.taken / seconds),
-        };
-    });
+    const hasHp = pace.some((point) => point.playerHp !== undefined);
+    const activeMode: ChartMode = hasHp ? mode : 'dps';
+    const points: ChartPoint[] = activeMode === 'dps'
+        ? pace.map((point) => {
+            const seconds = point.ms / 1000;
+            return {
+                enemy  : Math.round(point.taken / seconds),
+                player : Math.round(point.dealt / seconds),
+                seconds: Math.round(seconds * 10) / 10,
+            };
+        })
+        : [
+            ...playerMaxHp === null
+                ? []
+                : [{
+                    ...oak || enemyMaxHp === null ? {} : {enemy: enemyMaxHp},
+                    player : playerMaxHp,
+                    seconds: 0,
+                }],
+            ...pace.flatMap((point): ChartPoint[] => (point.playerHp === undefined
+                ? []
+                : [{
+                    ...oak || point.enemyHp === undefined ? {} : {enemy: point.enemyHp},
+                    player : point.playerHp,
+                    seconds: Math.round((point.ms / 1000) * 10) / 10,
+                }])),
+        ];
     return (
-        <div className='flex flex-col gap-1 rounded-md px-2.5 py-2 well'>
+        <div className='flex flex-col gap-1.5 rounded-md px-2.5 py-2 well'>
             <div className='flex items-center justify-between gap-2 text-xs'>
-                <span className='font-medium text-muted-foreground'>Average DPS</span>
+                {hasHp
+                    ? (
+                        <Segmented
+                            label='Combat chart'
+                            onChange={setMode}
+                            options={[
+                                {label: 'Avg DPS', value: 'dps'},
+                                {label: 'HP', value: 'hp'},
+                            ]}
+                            value={activeMode}
+                        />
+                    )
+                    : <span className='font-medium text-muted-foreground'>Average DPS</span>}
                 <span className='flex shrink-0 items-center gap-2.5 text-muted-foreground'>
                     <span className='inline-flex items-center gap-1'>
                         <span
@@ -162,7 +200,7 @@ const DpsChart = ({oak, opponent, pace}: DpsChartProps): JSX.Element | null => {
             </div>
             <ChartContainer
                 className='aspect-auto h-24 w-full'
-                config={DPS_CONFIG}
+                config={CHART_CONFIG}
             >
                 <LineChart
                     data={points}
@@ -191,14 +229,15 @@ const DpsChart = ({oak, opponent, pace}: DpsChartProps): JSX.Element | null => {
                     />
                     <ChartTooltip
                         content={(
-                            <DpsTooltip
+                            <CombatTooltip
+                                mode={activeMode}
                                 oak={oak}
                                 opponent={opponent}
                             />
                         )}
                     />
                     <Line
-                        dataKey='dealt'
+                        dataKey='player'
                         dot={false}
                         isAnimationActive={false}
                         stroke='var(--yours)'
@@ -207,7 +246,7 @@ const DpsChart = ({oak, opponent, pace}: DpsChartProps): JSX.Element | null => {
                     />
                     {!oak && (
                         <Line
-                            dataKey='taken'
+                            dataKey='enemy'
                             dot={false}
                             isAnimationActive={false}
                             stroke='var(--theirs)'
@@ -510,10 +549,12 @@ export const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
                 </div>
 
                 {fight.pace && (
-                    <DpsChart
+                    <CombatChart
+                        enemyMaxHp={fight.enemyMaxHp}
                         oak={oak}
                         opponent={fight.enemyName ?? 'Opponent'}
                         pace={fight.pace}
+                        playerMaxHp={fight.playerMaxHp}
                     />
                 )}
 

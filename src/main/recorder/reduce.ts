@@ -398,7 +398,13 @@ const appendPace = (
     }
     const dealt = Math.max(last?.dealt ?? 0, totalDamage, healthGone(enemy) - fatigue);
     const taken = Math.max(last?.taken ?? 0, totalDamageEnemy + playerDots.poison, healthGone(player) - fatigue);
-    const point: FightPace = {dealt, ms, taken};
+    const point: FightPace = {
+        dealt,
+        ...enemy && enemy.maxHp > 0 ? {enemyHp: Math.max(0, enemy.hp)} : {},
+        ms,
+        ...player ? {playerHp: Math.max(0, player.hp)} : {},
+        taken,
+    };
     if (last && last.ms === ms) {
         return [...pace.slice(0, -1), point];
     }

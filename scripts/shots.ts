@@ -431,6 +431,7 @@ const runRoute = `/runs/${String(liveRunId)}`;
 
 const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '01-live-shop', route: '/live'},
+    {name: '01-live-shop-hp', route: '/live', steps: press('HP', 'radio')},
     {live: withCopies, name: '01-live-shop-star', route: '/live'},
     {live: before(midFight, 2000), name: '02-live-fight', route: '/live', steps: replay([midFight])},
     {live: lateFight, name: '02-live-fight-late', route: '/live'},
