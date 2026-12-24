@@ -198,6 +198,28 @@ describe('recorder', () => {
         expect(db.getRun(id ?? 0)?.run).toMatchObject({complete: 1, conceded: 1, lives: 9, rating_after: 6440, rating_before: 6565, trophies: 0});
     });
 
+    it('carries a run on when the app is restarted in the middle of it', () => {
+        const db = openDatabase(':memory:');
+        const first = createRecorder(db, new Map());
+        first.push({...base, day: 3, items: [staff], offers: [brewOffer], t: 0}, null);
+        first.push({...base, day: 3, gold: 30, items: [staff, brew], t: 500}, null);
+        const runId = first.runId();
+        const offersLogged = (): number => db.runEvents(runId ?? 0).filter((event) => event.type === 'offer').length;
+        expect(offersLogged()).toBe(1);
+
+        // A new recorder, as after a restart, meets the same shop a moment later.
+        const second = createRecorder(db, new Map());
+        second.push({...base, day: 3, gold: 30, items: [staff, brew], offers: [brewOffer], t: 60_000}, null);
+
+        expect(second.runId()).toBe(runId);
+        expect(db.countRuns()).toBe(1);
+        expect(second.recentEvents().map((event) => event.type)).toEqual(['buy']);
+        // The shelf it finds was already logged, and what is offered next still counts.
+        expect(offersLogged()).toBe(1);
+        second.push({...base, day: 3, gold: 30, items: [staff, brew], offers: [brewOffer, {...brewOffer, id: 9, item: 'moonKnife', name: 'Moon Knife'}], t: 60_500}, null);
+        expect(offersLogged()).toBe(2);
+    });
+
     it('switches to a fresh runId and clears recentEvents when starting a new run straight from the end screen', () => {
         const db = openDatabase(':memory:');
         const recorder = createRecorder(db, new Map());

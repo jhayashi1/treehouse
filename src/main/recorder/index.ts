@@ -24,6 +24,9 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
     // day strip and can record an async rating update that arrives a moment after endScreen.
     let endedRunId: null | number = null;
     let recent: RunEvent[] = [];
+    // The items a run picked back up had already logged as offered on the day it is on.
+    // The shelf is read again as the run is rejoined, and must not count twice.
+    let offeredBefore = new Set<string>();
 
     const rememberName = (item: null | string, name: null | string): void => {
         if (item && name && observedNames.get(item) !== name) {
@@ -57,7 +60,11 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
         if (action.kind === 'start') {
             runId = db.startRun(action.start, version);
             endedRunId = null;
-            recent = [];
+            // A run that was already under way, as when the app is restarted in the middle
+            // of one, carries on from what is on record: its feed, and the offers it has seen.
+            const earlier = db.runEvents(runId);
+            recent = earlier.filter((event) => event.type !== 'offer').slice(-RECENT_EVENTS);
+            offeredBefore = new Set(earlier.flatMap((event) => (event.type === 'offer' && event.day === action.start.day && event.item ? [event.item] : [])));
             return true;
         }
         if (action.kind === 'rating') {
@@ -77,6 +84,9 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
                 runId = null;
                 return true;
             case 'event':
+                if (action.event.type === 'offer' && action.event.item && offeredBefore.has(action.event.item)) {
+                    return false;
+                }
                 db.addEvent(runId, action.event);
                 rememberName(action.event.item, action.event.name);
                 // Shop offers are kept for pick rates but would drown out the feed.
@@ -109,7 +119,10 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
             if (reduced.actions.length === 0) {
                 return false;
             }
-            return db.transaction(() => reduced.actions.map((action) => apply(action, version)).some(Boolean));
+            const changed = db.transaction(() => reduced.actions.map((action) => apply(action, version)).some(Boolean));
+            // Only the reading that rejoins a run reads its shelf a second time.
+            offeredBefore = new Set();
+            return changed;
         },
         recentEvents: () => recent,
         runId       : () => runId ?? endedRunId,
