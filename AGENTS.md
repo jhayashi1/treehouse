@@ -69,3 +69,7 @@ See also:
 ### 10. The Live page never scrolls
 - The Live page is exactly as tall as its window (`docs/decisions.md` 12). Size its parts by flex, never by a formula that assumes how tall another part is, and keep every `flex-shrink` at 1 or more: factors that sum to less than 1 hand out only that fraction of the missing space and the rest overflows.
 - Check a Live layout change at 640, 820 and 1040 high with the longest damage list the sample data has.
+
+### 11. Wording
+- On screen it is a "combat", never a "fight" (`docs/decisions.md` 29). Code keeps `fight` in identifiers, files and tables.
+- A gain an item keeps is marked "(permanent)"; one for the combat only, "(this combat)".

@@ -82,7 +82,7 @@ describe('describeGain', () => {
 describe('describeHealth', () => {
     it('says the total and what each part came from', () => {
         expect(describeHealth([{amount: 879, from: 'level 4', inFight: false}, {amount: 150, from: null, inFight: true}]))
-            .toBe('+1,029 max health: level 4 +879, in the fight +150');
+            .toBe('+1,029 max health: level 4 +879, in the combat +150');
         expect(describeHealth([{amount: 15_000, from: 'Holy Water', inFight: false}])).toBe('+15,000 max health: Holy Water +15,000');
     });
 

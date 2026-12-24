@@ -134,3 +134,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: The owner asked for smoother edges and for income on the chart. Gold changes in jumps and the x axis is reading order, not time; a spline drew gold gliding between readings and hid some.
 - **Decision**: A rounded step (`lib/rounded-step.ts`: corners rounded by up to 5px and never leaving the square step). Each day's income is a thin bar at the day's start on the gold line's own axis, with the part the player's items added in the combat of the day before as its top segment. The Live day cards show the income items added that day beside the game's income symbol.
 - **Consequence**: Dense runs look only slightly softer. The item segment is what was newly added before that payment, not all the income items have ever added; whether an item's added income lasts for the rest of the run is unverified.
+
+## 29. The app says "combat"; the code says fight
+- **Context**: The owner asked for "combats instead of fights". The game's own word for it is combat (`incombat`, "Start of Combat").
+- **Decision**: Everything the app shows (labels, tooltips, sentences, accessible names) says combat. Identifiers, types, files, tables and columns keep `fight` (`FightRecord`, `fights`, `fight.tsx`), since renaming them would touch the stored data and every query for no gain to the reader.
+- **Consequence**: New on-screen wording uses "combat" even where the value comes from a `fight` field.
