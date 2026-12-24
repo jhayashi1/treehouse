@@ -1,8 +1,8 @@
 import {describe, expect, it} from 'vitest';
 
-import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
+import type {FightRecord, LiveItem, RunEvent, Sample, SpecialSlot} from '../../shared/live';
 
-import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {artilleryItems, barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -217,5 +217,30 @@ describe('fightFatigue', () => {
         const combat = reading(5, 237, 169, {fatigue: 1016, items: towers});
 
         expect(fightFatigue(1016, combat, {...combat, fatigue: 1272, phase: 'between'})).toBe(1272);
+    });
+});
+
+describe('artilleryItems', () => {
+    const slot = (key: string, place: number, team = 1): SpecialSlot => ({key, name: key, slot: place, team, text: null});
+
+    it('finds ranged items sitting on an Artillery Slot', () => {
+        const coldshot = {...item(5, 'coldshot'), ranged: true};
+        const spear = {...item(3, 'iceSpear'), ranged: false};
+        const staff = item(1, 'petalStaff');
+
+        expect(artilleryItems([coldshot, spear, staff], [slot('artillery', 5), slot('night', 3)])).toEqual([coldshot]);
+    });
+
+    it('ignores non-ranged items and items without the ranged flag on an Artillery Slot', () => {
+        const spear = {...item(5, 'iceSpear'), ranged: false};
+        const legacy = item(2, 'coldshot');
+
+        expect(artilleryItems([spear, legacy], [slot('artillery', 5), slot('artillery', 2)])).toEqual([]);
+    });
+
+    it('matches opponent items on slots 7 to 12 independently of the player tower', () => {
+        const enemyBow = {...item(9, 'regularBow'), ranged: true, team: 2};
+
+        expect(artilleryItems([enemyBow], [slot('artillery', 5, 1), slot('artillery', 9, 2)])).toEqual([enemyBow]);
     });
 });

@@ -426,6 +426,7 @@ export const attach = (): null | Session => {
                     ...labelOf(instance, vars, item),
                     lasting : fields(vars, ITEM_STATS),
                     price   : numberIn(vars, 'price') ?? 0,
+                    ranged  : (numberIn(vars, 'ranged') ?? 0) !== 0,
                     slot    : numberIn(vars, 'slot') ?? 0,
                     stars   : numberIn(vars, 'triple') ?? 0,
                     stats   : currentStats(fields(vars, ITEM_STATS), tempStats(vars), speed, phase === 'combat'),

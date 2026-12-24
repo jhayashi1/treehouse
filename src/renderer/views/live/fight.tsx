@@ -15,10 +15,10 @@ import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
 import {gainsGiven, gainsInFight} from '@/lib/gains';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
-import {barSegments, barTotal, dotTotal} from '@/lib/stage';
+import {artilleryItems, barSegments, barTotal, dotTotal} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
-import type {DotDamage, HpBar, LiveItem} from '../../../shared/live';
+import type {DotDamage, HpBar, LiveItem, SpecialSlot} from '../../../shared/live';
 
 import {ITEM_COUNTERS} from '../../../shared/live';
 import {Panel} from './scenery';
@@ -31,6 +31,7 @@ interface DamagePanelProps {
     // What fatigue has dealt to each side, which is in neither side's total.
     fatigue: number;
     items  : LiveItem[];
+    slots? : SpecialSlot[];
     title  : ReactNode;
     // All the damage this side has done, which can be more than its items account for.
     total  : number;
@@ -213,7 +214,7 @@ const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
 ];
 
 // What each item in one tower has done so far, beside that tower.
-export const DamagePanel = ({before, dots, fatigue, items, title, total}: DamagePanelProps): JSX.Element => {
+export const DamagePanel = ({before, dots, fatigue, items, slots = [], title, total}: DamagePanelProps): JSX.Element => {
     const [sort, setSort] = useState<Sort>({descending: true, key: 'damageLog'});
     const onSort = (key: string): void => {
         // Names read best from the top; a counter is asked for its largest first.
@@ -242,6 +243,7 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
     const activeDots = DOT_ROWS.filter((row) => effectiveDots[row.key] > 0);
     const displayTotal = Math.max(total, itemTotal + dotTotal(effectiveDots));
     const uncredited = Math.max(0, displayTotal - itemTotal - dotTotal(effectiveDots));
+    const artillery = artilleryItems(items, slots);
     return (
         <Panel
             end={(
@@ -373,7 +375,25 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                     )}
                     {uncredited > 0 && (
                         <TableRow className='h-9 border-0 hover:bg-transparent'>
-                            <TableCell className='w-full max-w-0 py-0 pr-0 pl-10.5 text-sm leading-4 font-semibold'>Other damage</TableCell>
+                            <TableCell className='w-full max-w-0 py-0 pr-0 pl-10.5 text-sm leading-4 font-semibold'>
+                                {artillery.length > 0
+                                    ? (
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <span
+                                                    className='cursor-help underline decoration-muted-foreground/50 decoration-dotted underline-offset-3 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                                                    tabIndex={0}
+                                                >
+                                                    Other damage
+                                                </span>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                {`Includes Artillery Slot bolts from ${artillery.map((item) => item.name).join(', ')} (and any bleed they trigger), which the game does not log separately.`}
+                                            </TooltipContent>
+                                        </Tooltip>
+                                    )
+                                    : 'Other damage'}
+                            </TableCell>
                             <TableCell className='hidden @min-[60rem]:table-cell' />
                             <TableCell className='py-0 pr-0 pl-3 text-right text-base font-semibold tabular-nums'>{formatFull(uncredited)}</TableCell>
                         </TableRow>

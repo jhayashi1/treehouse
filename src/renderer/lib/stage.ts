@@ -1,4 +1,4 @@
-import type {DotDamage, FightRecord, HpBar, LiveItem, RunEvent, Sample} from '../../shared/live';
+import type {DotDamage, FightRecord, HpBar, LiveItem, RunEvent, Sample, SpecialSlot} from '../../shared/live';
 import type {GoldPoint} from '../../shared/types';
 
 import {fatigueAtEnd} from '../../shared/fatigue';
@@ -131,6 +131,14 @@ export const barTotal = (counters: Record<string, number>): number => barSegment
     .reduce((sum, segment) => sum + segment.value, 0);
 
 export const dotTotal = (dots?: DotDamage): number => (dots ? dots.bleed + dots.burn + dots.poison + dots.shock : 0);
+
+// Ranged items currently sitting on an Artillery Slot. Their extra bolts (and any bleed
+// those bolts trigger) are added to totalDamage without being logged on the item or the
+// enemy's HP bar, so they land in "Other damage".
+export const artilleryItems = (items: LiveItem[], slots: SpecialSlot[]): LiveItem[] => {
+    const active = new Set(slots.filter((slot) => slot.key === 'artillery').map((slot) => slot.slot));
+    return items.filter((item) => item.ranged === true && active.has(item.slot));
+};
 
 const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
 

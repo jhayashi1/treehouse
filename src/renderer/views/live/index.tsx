@@ -25,8 +25,9 @@ import {Chest, Encounter} from './choices';
 import {Days, Strip} from './days';
 import {DamagePanel, Health} from './fight';
 import {Idle} from './idle';
+import {LastFight} from './last-fight';
 import {Panel, Stage} from './scenery';
-import {LastFight, Shop} from './shop';
+import {Shop} from './shop';
 import {TopBar} from './top-bar';
 import {Tower} from './tower';
 
@@ -337,6 +338,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                                 dots={sample.enemy?.dots}
                                 fatigue={sample.fatigue}
                                 items={mine.filter((item) => item.slot > 0)}
+                                slots={sample.slots}
                                 title='Your damage'
                                 total={damageDealt(sample).player}
                             />
@@ -353,6 +355,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                                 dots={sample.player?.dots}
                                 fatigue={sample.fatigue}
                                 items={listed}
+                                slots={sample.slots}
                                 title={sample.enemyName === null
                                     ? `${opponent}'s damage`
                                     : (

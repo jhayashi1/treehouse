@@ -59,6 +59,14 @@ export interface FightItem {
     team    : number;
 }
 
+// Cumulative damage dealt by each side at one point on the fight's own clock.
+export interface FightPace {
+    dealt: number;
+    // Milliseconds into the fight on the fight's own clock (scaled by game speed).
+    ms   : number;
+    taken: number;
+}
+
 export interface FightRecord {
     day             : number;
     durationMs      : number;
@@ -76,6 +84,9 @@ export interface FightRecord {
     // The opponent as they came into the fight. Missing for fights recorded before this
     // was read, and when the game held no record of them.
     opponent?       : Opponent;
+    // Cumulative damage checkpoints sampled along the fight's own clock, for plotting
+    // average DPS over the course of the combat. Missing for older fights.
+    pace?           : FightPace[];
     // Status damage dealt by the enemy to the player tower.
     playerDots?     : DotDamage;
     playerHpEnd     : null | number;
@@ -114,6 +125,9 @@ export interface LiveItem {
     lasting?: Record<string, number>;
     name    : string;
     price   : number;
+    // True when the item is tagged ranged (e.g., affected by the Artillery Slot). Missing
+    // in readings captured before it was read.
+    ranged? : boolean;
     rarity  : null | string;
     slot    : number;
     stars   : number;

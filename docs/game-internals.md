@@ -114,6 +114,11 @@ Watched through two runs, 24 combats, on v0.6.5.6, beside what the reader alread
 
 - `totalBleedDmg`, `totalBurnDmg`, `totalPoisonDmg` and `totalShockDmg` on `obj_playerHp` and `obj_enemyHp` are what each status has dealt to that tower in the combat. The bars stand for two seconds or more after the combat with the final figures, which can be above the last ones read in it (burn 186 then 188, shock 280 then 300). The player's bar is then made anew and reads 0.
 
+## Artillery Slot (`obj_slotArtillery`)
+
+- `obj_slotArtillery` has only a `Create_0` event and no damage counter (`attachedSlot`, `team`, `name`, `text`, `counter`, `day_counter`). Across `oakenTower.exe`, no counter tracks Artillery Slot damage.
+- A ranged item (`ranged === 1` on the item instance) in an Artillery Slot spawns transient `obj_artilleryProjectile` bolts (2 bolts, 10 base damage each) when it triggers. On impact, their damage — including any bonus damage from enemy Bleed stacks — is added directly to `totalDamage` without incrementing the item's `damageLog` or the enemy HP bar's `totalBleedDmg`. Verified across six combats of a live run (same 5 items had 0 uncredited damage before the slot, then 1,940 / 1,456 / 5,660 / 5,084 / 8,282 / 7,738 uncredited once Coldshot sat on it).
+
 ## Shop
 
 - A frozen offer has `freezeShop = 1` on its `obj_<item>Shop` instance. The freeze button (`obj_freeze`) sets it on every offer on the shelf at once.
