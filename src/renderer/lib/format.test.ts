@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {RunEvent, RunEventType} from '../../shared/live';
 
-import {describeCounter, describeEvent, describeHealth, otherCounters} from './format';
+import {describeCounter, describeEvent, describeGain, describeHealth, otherCounters} from './format';
 
 const encounter = (name: null | string, picked: null | string): RunEvent => ({
     day    : 3,
@@ -57,6 +57,26 @@ const about = (type: RunEventType, overrides: Partial<RunEvent> = {}): RunEvent 
     t      : 0,
     type,
     ...overrides,
+});
+
+describe('describeGain', () => {
+    const kept = {from: 40, kept: true, to: 65};
+    const forNow = {from: 65, kept: false, to: 185};
+
+    it('says how much of a stat gained both ways is kept', () => {
+        expect(describeGain({from: 40, parts: [kept, forNow], stat: 'damage', to: 185}))
+            .toBe('Damage 40 to 185: +25 (permanent), +120 (this combat)');
+    });
+
+    it('says in a word which way a stat gained one way was gained', () => {
+        expect(describeGain({from: 40, parts: [kept], stat: 'damage', to: 65})).toBe('Damage 40 to 65 (permanent)');
+        expect(describeGain({from: 65, parts: [forNow], stat: 'damage', to: 185})).toBe('Damage 65 to 185 (this combat)');
+        expect(describeGain({from: 4, parts: [{from: 4, kept: false, to: 3.6}], stat: 'cooldown', to: 3.6})).toBe('Cooldown 4 s to 3.6 s (this combat)');
+    });
+
+    it('does not guess for a record that cannot say', () => {
+        expect(describeGain({from: 40, parts: [{from: 40, to: 185}], stat: 'damage', to: 185})).toBe('Damage 40 to 185');
+    });
 });
 
 describe('describeHealth', () => {

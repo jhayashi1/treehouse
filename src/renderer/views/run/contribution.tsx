@@ -4,17 +4,22 @@ import {useState} from 'react';
 
 import type {Lens} from '@/lib/run-detail';
 
+import {ItemHint} from '@/components/item-details';
 import {ItemIcon} from '@/components/item-icon';
 import {Section} from '@/components/section';
 import {Segmented} from '@/components/segmented';
 import {CounterChips} from '@/components/stat-figure';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {formatFull, formatNumber, percent, plural, stars} from '@/lib/format';
+import {statsInRun} from '@/lib/item-stats';
 import {itemTotals, rankItems} from '@/lib/run-detail';
 
 import type {FightRecord} from '../../../shared/live';
+import type {BuildItem} from '../../../shared/types';
 
 interface ContributionProps {
+    // The run's final build, for the stats of an item no recorded fight has stats for.
+    build : BuildItem[];
     fights: FightRecord[];
 }
 
@@ -40,7 +45,7 @@ const SEGMENTS: Record<Lens, readonly {color: string; key: string; label: string
     ],
 };
 
-export const Contribution = ({fights}: ContributionProps): JSX.Element => {
+export const Contribution = ({build, fights}: ContributionProps): JSX.Element => {
     const [lens, setLens] = useState<Lens>('damage');
     const ranked = rankItems(itemTotals(fights), lens);
     const most = Math.max(1, ...ranked.map((total) => total.value));
@@ -84,14 +89,19 @@ export const Contribution = ({fights}: ContributionProps): JSX.Element => {
                                     className='grid grid-cols-[minmax(9rem,13rem)_minmax(5rem,1fr)_4rem_4rem_minmax(8rem,17rem)] items-center gap-x-4 rounded-lg px-3 py-1.5 text-sm well'
                                     key={total.item}
                                 >
-                                    <span className='flex min-w-0 items-center gap-2 font-medium'>
+                                    <ItemHint
+                                        className='flex min-w-0 items-center gap-2 justify-self-start font-medium'
+                                        name={total.name}
+                                        stars={total.stars}
+                                        stats={statsInRun(fights, build, total)}
+                                    >
                                         <ItemIcon
                                             className='size-7'
                                             item={total.item}
                                         />
                                         <span className='truncate'>{total.name}</span>
                                         {total.stars > 0 && <span className='shrink-0 text-gold'>{stars(total.stars)}</span>}
-                                    </span>
+                                    </ItemHint>
                                     {activeSegments.length > 0
                                         ? (
                                             <Tooltip>

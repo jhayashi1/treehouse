@@ -6,19 +6,25 @@ import {CartesianGrid, Line, LineChart, XAxis, YAxis} from 'recharts';
 import type {ChartConfig} from '@/components/ui/chart';
 import type {DamageHistory, DamageView, HistoryMetric} from '@/lib/damage-history';
 
+import {ItemDetails} from '@/components/item-details';
 import {ItemIcon} from '@/components/item-icon';
 import {Section} from '@/components/section';
 import {Segmented} from '@/components/segmented';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 import {Switch} from '@/components/ui/switch';
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {availableMetrics, chartPoints, damageHistory, dayFigures, isMarked, METRIC_LABELS} from '@/lib/damage-history';
 import {formatNumber} from '@/lib/format';
+import {statsInRun} from '@/lib/item-stats';
 import {cn} from '@/lib/utils';
 
 import type {FightRecord} from '../../../shared/live';
+import type {BuildItem} from '../../../shared/types';
 
 interface DamageChartProps {
+    // The run's final build, for the stats of an item no recorded fight has stats for.
+    build : BuildItem[];
     fights: FightRecord[];
 }
 
@@ -87,7 +93,7 @@ const DayTooltip = ({active, history, label, view}: DayTooltipProps): JSX.Elemen
     );
 };
 
-export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
+export const DamageChart = ({build, fights}: DamageChartProps): JSX.Element | null => {
     const metrics = availableMetrics(fights, null);
     const [selectedMetric, setSelectedMetric] = useState<HistoryMetric>('damage');
     const [includeBleed, setIncludeBleed] = useState(true);
@@ -230,43 +236,60 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
                     const row = history.rows.find((entry) => entry.item === line.item);
                     const total = row?.total ?? line.total.findLast((value) => value !== null) ?? 0;
                     const active = focused === line.key;
+                    const button = (
+                        <button
+                            className={cn(
+                                'flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-opacity well',
+                                focused !== null && !active && 'opacity-45'
+                            )}
+                            onBlur={() => {
+                                setFocused(null);
+                            }}
+                            onClick={() => {
+                                setFocused((current) => (current === line.key ? null : line.key));
+                            }}
+                            onFocus={() => {
+                                setFocused(line.key);
+                            }}
+                            onMouseEnter={() => {
+                                setFocused(line.key);
+                            }}
+                            onMouseLeave={() => {
+                                setFocused(null);
+                            }}
+                            type='button'
+                        >
+                            <span
+                                className='size-2 shrink-0 rounded-full'
+                                style={{backgroundColor: colorOf(line.slot)}}
+                            />
+                            {line.item !== null && (
+                                <ItemIcon
+                                    className='size-4'
+                                    item={line.item}
+                                />
+                            )}
+                            <span className='font-medium'>{line.name}</span>
+                            <span className='text-muted-foreground tabular-nums'>{formatNumber(total)}</span>
+                        </button>
+                    );
                     return (
                         <li key={line.key}>
-                            <button
-                                className={cn(
-                                    'flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-opacity well',
-                                    focused !== null && !active && 'opacity-45'
+                            {line.item === null
+                                ? button
+                                : (
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>{button}</TooltipTrigger>
+                                        {/* Below, so that it does not cover the line it picks out. */}
+                                        <TooltipContent side='bottom'>
+                                            <ItemDetails
+                                                name={line.name}
+                                                stars={row?.stars ?? 0}
+                                                stats={statsInRun(fights, build, {item: line.item, stars: row?.stars ?? 0})}
+                                            />
+                                        </TooltipContent>
+                                    </Tooltip>
                                 )}
-                                onBlur={() => {
-                                    setFocused(null);
-                                }}
-                                onClick={() => {
-                                    setFocused((current) => (current === line.key ? null : line.key));
-                                }}
-                                onFocus={() => {
-                                    setFocused(line.key);
-                                }}
-                                onMouseEnter={() => {
-                                    setFocused(line.key);
-                                }}
-                                onMouseLeave={() => {
-                                    setFocused(null);
-                                }}
-                                type='button'
-                            >
-                                <span
-                                    className='size-2 shrink-0 rounded-full'
-                                    style={{backgroundColor: colorOf(line.slot)}}
-                                />
-                                {line.item !== null && (
-                                    <ItemIcon
-                                        className='size-4'
-                                        item={line.item}
-                                    />
-                                )}
-                                <span className='font-medium'>{line.name}</span>
-                                <span className='text-muted-foreground tabular-nums'>{formatNumber(total)}</span>
-                            </button>
                         </li>
                     );
                 })}

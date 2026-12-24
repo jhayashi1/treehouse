@@ -21,6 +21,15 @@ export interface NeighbourGain {
     where    : Neighbour;
 }
 
+// The whole of what one stat has changed by, with what makes it up: first what the item
+// keeps, then what it has for this fight only.
+export interface StatGain {
+    from : number;
+    parts: Gain[];
+    stat : string;
+    to   : number;
+}
+
 type Stats = Record<string, number>;
 
 const TOWER_WIDTH = 2;
@@ -70,6 +79,10 @@ export const gainsInFight = (before: Stats, after: {lasting?: Stats; stats: Stat
         return [kept, ...stat === 'charges' ? [] : [forNow]].filter((gain) => Math.abs(gain.to - gain.from) >= NOTICEABLE);
     });
 };
+
+// The same gains with one entry for each stat, so that damage gained both ways is one figure.
+export const gainsByStat = (gains: Gain[]): StatGain[] => [...Map.groupBy(gains, (gain) => gain.stat)]
+    .map(([stat, parts]) => ({from: parts[0].from, parts, stat, to: parts[parts.length - 1].to}));
 
 // The slot beside a tower slot, or null at the tower's edge. Slots run left to right and
 // top to bottom, two to a row: 1 to 6 on the player's tower and 7 to 12 on the opponent's.

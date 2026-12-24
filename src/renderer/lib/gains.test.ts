@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {LiveItem} from '../../shared/live';
 
-import {gainsBetween, gainsGiven, gainsInFight, neighbourSlot, statsBefore} from './gains';
+import {gainsBetween, gainsByStat, gainsGiven, gainsInFight, neighbourSlot, statsBefore} from './gains';
 
 const item = (id: number, slot: number, stats: Record<string, number>, overrides: Partial<LiveItem> = {}): LiveItem => ({
     base    : {},
@@ -48,6 +48,28 @@ describe('gainsInFight', () => {
 
     it('cannot tell the two apart in a record without lasting values', () => {
         expect(gainsInFight({damage: 40}, {stats: {damage: 185}})).toEqual([{from: 40, stat: 'damage', to: 185}]);
+    });
+});
+
+describe('gainsByStat', () => {
+    it('makes one entry of a stat gained both ways, from before the fight to now', () => {
+        const kept = {from: 40, kept: true, stat: 'damage', to: 65};
+        const forNow = {from: 65, kept: false, stat: 'damage', to: 185};
+        const crit = {from: 0, kept: true, stat: 'crit', to: 15};
+
+        expect(gainsByStat([kept, forNow, crit])).toEqual([
+            {from: 40, parts: [kept, forNow], stat: 'damage', to: 185},
+            {from: 0, parts: [crit], stat: 'crit', to: 15},
+        ]);
+    });
+
+    it('keeps a stat gained one way, or in a record that cannot say which, as it is', () => {
+        const forNow = {from: 4, kept: false, stat: 'cooldown', to: 3.6};
+        const unclear = {from: 40, stat: 'damage', to: 185};
+
+        expect(gainsByStat([forNow])).toEqual([{from: 4, parts: [forNow], stat: 'cooldown', to: 3.6}]);
+        expect(gainsByStat([unclear])).toEqual([{from: 40, parts: [unclear], stat: 'damage', to: 185}]);
+        expect(gainsByStat([])).toEqual([]);
     });
 });
 
