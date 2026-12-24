@@ -428,12 +428,6 @@ const RunsSkeleton = (): JSX.Element => (
     </div>
 );
 
-const countRuns = (runs: RunSummary[]): string => {
-    const {finished} = runTotals(runs);
-    const open = runs.length - finished;
-    return `${plural(finished, 'finished run')}${open === 0 ? '' : ` and ${String(open)} unfinished`}, newest first. Open one for its gold, fights and purchases.`;
-};
-
 export const Runs = (): JSX.Element => {
     const {filters} = useFilters();
     const runs = useRuns(toRunFilter(filters));
@@ -485,7 +479,6 @@ export const Runs = (): JSX.Element => {
     return (
         <Page
             actions={form.length > 0 && <RecentForm form={form} />}
-            subtitle={countRuns(runs.data)}
             title='Runs'
         >
             <BlurFade
