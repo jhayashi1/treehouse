@@ -13,6 +13,7 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/c
 import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
 import {gainsBetween, gainsGiven} from '@/lib/gains';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
+import {barSegments, barTotal} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
 import type {HpBar, LiveItem} from '../../../shared/live';
@@ -93,6 +94,7 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     const damage = item.counters.damageLog ?? 0;
     const own = gainsBetween(before.get(item.id) ?? item.stats, item.stats);
     const given = gainsGiven(item, tower, before);
+    const segments = barSegments(item.counters);
     return (
         <TableRow className='relative h-11.5 border-0 hover:bg-foreground/4'>
             <TableCell className='py-0 pr-1 pl-0'>
@@ -133,11 +135,18 @@ const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
             </TableCell>
             <TableCell className={cn('p-0 text-right text-base tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
                 {formatFull(damage)}
-                <span className='absolute right-0 bottom-0 left-10.5 h-1 overflow-hidden rounded-full bg-well'>
-                    <span
-                        className='block h-full rounded-full bg-primary'
-                        style={{width: `${String(percent(damage, most))}%`}}
-                    />
+                <span className='absolute right-0 bottom-0 left-10.5 flex h-1.5 overflow-hidden rounded-full bg-well'>
+                    {segments.map((segment) => (
+                        <span
+                            className='block h-full first:rounded-l-full last:rounded-r-full'
+                            key={segment.key}
+                            style={{
+                                backgroundColor: segment.color,
+                                width          : `${String(percent(segment.value, most))}%`,
+                            }}
+                            title={`${segment.label}: ${formatFull(segment.value)}`}
+                        />
+                    ))}
                 </span>
             </TableCell>
         </TableRow>
@@ -155,7 +164,7 @@ export const DamagePanel = ({before, fatigue, items, title, total}: DamagePanelP
     const others = ITEM_COUNTERS
         .filter((name) => isOtherCounter(name) && (sort.key === name || items.some((item) => (item.counters[name] ?? 0) > 0)))
         .map(describeCounter);
-    const most = Math.max(1, ...items.map((item) => item.counters.damageLog ?? 0));
+    const most = Math.max(1, ...items.map((item) => barTotal(item.counters)));
     const uncredited = total - items.reduce((sum, item) => sum + (item.counters.damageLog ?? 0), 0);
     return (
         <Panel

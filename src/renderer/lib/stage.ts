@@ -5,6 +5,13 @@ import {percent, plural} from './format';
 
 // Works out what the Live page says beyond the figures the game gives it.
 
+export interface BarSegment {
+    color: string;
+    key  : string;
+    label: string;
+    value: number;
+}
+
 export interface DamagePace {
     // Damage dealt, in all or each second of the fight: by the opponent, and by the player.
     enemy : number;
@@ -97,6 +104,25 @@ export const describeDayFight = (fights: FightRecord[]): null | string => {
     const verb = {loss: 'Lost to', unknown: 'Fought', win: 'Beat'}[fight.result];
     return `${verb} ${fight.enemyName ?? 'an opponent'}`;
 };
+
+const BAR_PARTS: readonly {color: string; key: string; label: string}[] = [
+    {color: 'oklch(0.72 0.17 50)', key: 'damageLog', label: 'Damage'},
+    {color: 'oklch(0.64 0.21 25)', key: 'bleedDamageLog', label: 'Bleed damage'},
+    {color: 'var(--violet)', key: 'shockDmgLog', label: 'Shock damage'},
+    {color: 'var(--chart-1)', key: 'shieldLog', label: 'Shield'},
+    {color: 'var(--gold)', key: 'healLog', label: 'Healing'},
+    {color: 'var(--success)', key: 'maxhpLog', label: 'Max HP gained'},
+];
+
+// The colored segments of an item's combat bar, all in health units.
+export const barSegments = (counters: Record<string, number>): BarSegment[] => BAR_PARTS
+    .flatMap((part) => {
+        const value = counters[part.key] ?? 0;
+        return value > 0 ? [{...part, value}] : [];
+    });
+
+export const barTotal = (counters: Record<string, number>): number => barSegments(counters)
+    .reduce((sum, segment) => sum + segment.value, 0);
 
 // What is on record for the run, followed by what has happened since it was last read.
 export const joinEvents = (stored: RunEvent[], live: RunEvent[]): RunEvent[] => {

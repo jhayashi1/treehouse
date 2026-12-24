@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
 
-import {damageDealt, damagePace, describeDayFight, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -152,5 +152,19 @@ describe('livesLost', () => {
         const point = (day: number, lives: number): {day: number; gold: number; lives: number; t: number} => ({day, gold: 0, lives, t: 0});
 
         expect([...livesLost([point(1, 10), point(1, 10), point(2, 8), point(2, 8), point(3, 8), point(3, 5)])]).toEqual([[1, 2], [3, 3]]);
+    });
+});
+
+describe('barSegments', () => {
+    it('splits an item\'s combat output into colored health-unit segments', () => {
+        const counters = {bleedDamageLog: 407, damageLog: 198, healLog: 50, shieldLog: 280, triggersLog: 18};
+
+        expect(barSegments(counters).map(({key, value}) => [key, value])).toEqual([
+            ['damageLog', 198],
+            ['bleedDamageLog', 407],
+            ['shieldLog', 280],
+            ['healLog', 50],
+        ]);
+        expect(barTotal(counters)).toBe(935);
     });
 });

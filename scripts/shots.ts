@@ -317,7 +317,7 @@ const lateFight: LiveState = {
             tome,
             item(143, 'petalStaff', -3),
             {...dagger, counters: {critsLog: 7, damageLog: 2209, triggersLog: 40}},
-            {...whip, counters: {bleedLog: 21, damageLog: 672, triggersLog: 7}, stars: 2},
+            {...whip, counters: {bleedDamageLog: 310, bleedLog: 21, damageLog: 672, triggersLog: 7}, stars: 2},
             ...['brewToday', 'wildfire', 'bloodPact', 'huntersTome'].map((key, index) => item(910 + index, key, 9 + index, {counters: {triggersLog: 4}, team: 2})),
         ],
         level           : 9,
