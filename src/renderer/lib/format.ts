@@ -145,6 +145,12 @@ export const describeHealth = (gains: {amount: number; from: null | string; inFi
     return `+${formatFull(total)} max health${gains.length > 1 || gains[0]?.from || gains[0]?.inFight ? `: ${parts.join(', ')}` : ''}`;
 };
 
+// The income a day's combat added, e.g. "+19 income in combat: Midas Diary +17, Brass Knife +2".
+export const describeIncome = (gains: {amount: number; name: string}[]): string => {
+    const total = gains.reduce((sum, gain) => sum + gain.amount, 0);
+    return `+${formatFull(total)} income in combat: ${gains.map((gain) => `${gain.name} +${formatFull(gain.amount)}`).join(', ')}`;
+};
+
 // Green from 60%, amber from 40%, red below.
 export const winRateColor = (rate: number): string => {
     if (rate >= 60) {

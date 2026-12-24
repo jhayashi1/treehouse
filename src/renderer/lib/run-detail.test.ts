@@ -84,6 +84,19 @@ describe('dayRows', () => {
         expect(row.other.map((other) => other.type)).toEqual(['health', 'health', 'health']);
     });
 
+    it('lists the income the player\'s items added in a day\'s combat, most first', () => {
+        const rows = dayRows(
+            [event(5, 'income', 45)],
+            [
+                fight(5, 'win', [fightItem('brassKnife', {incomeLog: 2}), fightItem('midasDiary', {incomeLog: 17}), fightItem('nugget', {incomeLog: 9}, {team: 2})]),
+                fight(6, 'win', [fightItem('midasDiary', {goldLog: 30})]),
+            ]
+        );
+
+        expect(rows[0].income).toEqual([{amount: 17, item: 'midasDiary', name: 'midasDiary'}, {amount: 2, item: 'brassKnife', name: 'brassKnife'}]);
+        expect(rows[1].income).toEqual([]);
+    });
+
     it('summarises each day from its events and fights, leaving shop offers out', () => {
         const rows = dayRows(
             [

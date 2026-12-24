@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {RunEvent, RunEventType} from '../../shared/live';
 
-import {describeCounter, describeEvent, describeHealth, otherCounters} from './format';
+import {describeCounter, describeEvent, describeHealth, describeIncome, otherCounters} from './format';
 
 const encounter = (name: null | string, picked: null | string): RunEvent => ({
     day    : 3,
@@ -68,6 +68,12 @@ describe('describeHealth', () => {
 
     it('says only the total when nothing is known about where it came from', () => {
         expect(describeHealth([{amount: 40, from: null, inFight: false}])).toBe('+40 max health');
+    });
+});
+
+describe('describeIncome', () => {
+    it('says the total and which items added it', () => {
+        expect(describeIncome([{amount: 1017, name: 'Midas Diary'}, {amount: 2, name: 'Brass Knife'}])).toBe('+1,019 income in combat: Midas Diary +1,017, Brass Knife +2');
     });
 });
 

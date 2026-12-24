@@ -12,6 +12,8 @@ export interface DayRow {
     // The max health gained that day, by what gave it. What items added in the day's fight
     // comes last, under no name.
     health     : HealthGain[];
+    // The income the player's items added in the day's combat, most first.
+    income     : ItemAmount[];
     other      : RunEvent[];
     rerolls    : number;
     results    : FightResult[];
@@ -79,6 +81,7 @@ export const dayRows = (events: RunEvent[], fights: FightRecord[]): DayRow[] => 
                 ...todays.filter((event) => event.type === 'health').map((event) => ({amount: event.health ?? 0, from: event.name, inFight: false})),
                 ...inFights > 0 ? [{amount: inFights, from: null, inFight: true}] : [],
             ],
+            income : itemAmounts(fights.filter((fight) => fight.day === day), 'incomeLog'),
             other  : todays.filter((event) => ['encounter', 'gain', 'health', 'level', 'lose', 'sell', 'upgrade', 'use'].includes(event.type)),
             rerolls: rerolls.length,
             results: fights.filter((fight) => fight.day === day).map((fight) => fight.result),
