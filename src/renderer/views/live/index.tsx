@@ -1,10 +1,11 @@
 import type {JSX, ReactNode} from 'react';
 
 import {Link} from '@tanstack/react-router';
-import {ArrowRight} from 'lucide-react';
+import {ArrowRight, Award, Swords} from 'lucide-react';
 
 import type {LiveView} from '@/lib/live';
 
+import {StatIcon} from '@/components/stat-icon';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {keepFilters} from '@/lib/filters';
@@ -45,9 +46,10 @@ interface PauseProps {
 }
 
 interface StatCellProps {
-    label: string;
-    note?: ReactNode;
-    value: ReactNode;
+    icon? : ReactNode;
+    label : string;
+    note? : ReactNode;
+    value : ReactNode;
 }
 
 const PLAYER = 1;
@@ -90,9 +92,12 @@ const Layout = ({children}: LayoutProps): JSX.Element => (
     </div>
 );
 
-const StatCell = ({label, note, value}: StatCellProps): JSX.Element => (
+const StatCell = ({icon, label, note, value}: StatCellProps): JSX.Element => (
     <div className='rounded-lg px-3 py-2.5 well'>
-        <p className='text-xs text-muted-foreground'>{label}</p>
+        <p className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+            {icon}
+            {label}
+        </p>
         <p className='mt-0.5 text-lg leading-6 font-semibold tabular-nums'>{value}</p>
         {note && <p className='mt-0.5 text-xs text-muted-foreground tabular-nums'>{note}</p>}
     </div>
@@ -135,12 +140,20 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                 <div className='flex flex-col gap-3'>
                     <div className='grid grid-cols-2 gap-2.5'>
                         <StatCell
+                            icon={(
+                                <StatIcon
+                                    bare
+                                    className='size-4'
+                                    stat='trophies'
+                                />
+                            )}
                             label='Result'
                             note={`Day ${formatOptional(sample.day)}`}
                             value={`${formatOptional(sample.trophies)} / ${String(WIN_TROPHIES)} trophies`}
                         />
                         {ratingAfter !== null && (
                             <StatCell
+                                icon={<Award className='size-4 text-gold' />}
                                 label='Rating'
                                 note={delta === null ? undefined : (
                                     <span className={cn('font-semibold', delta > 0 && 'text-success', delta < 0 && 'text-destructive')}>
@@ -152,12 +165,20 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                         )}
                         {avgEnemyRating !== null && (
                             <StatCell
+                                icon={<Swords className='size-4 text-chart-2' />}
                                 label='Avg. enemy rating'
                                 value={formatFull(avgEnemyRating)}
                             />
                         )}
                         {fights.length > 0 && (
                             <StatCell
+                                icon={(
+                                    <StatIcon
+                                        bare
+                                        className='size-4'
+                                        stat='damage'
+                                    />
+                                )}
                                 label='Fights'
                                 note={detail?.run.goldSpent !== null && detail?.run.goldSpent !== undefined
                                     ? `${formatFull(detail.run.goldSpent)} gold spent`
@@ -183,23 +204,45 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
                 </p>
                 <div className='grid grid-cols-2 gap-2.5'>
                     <StatCell
+                        icon={(
+                            <StatIcon
+                                bare
+                                className='size-4'
+                                stat='trophies'
+                            />
+                        )}
                         label='Trophies'
                         note={left === 0 ? 'Run won' : `${plural(left, 'win')} to go`}
                         value={`${formatOptional(sample.trophies)} / ${String(WIN_TROPHIES)}`}
                     />
                     <StatCell
+                        icon={(
+                            <StatIcon
+                                bare
+                                className='size-4'
+                                stat='gold'
+                            />
+                        )}
                         label='Income tomorrow'
                         note={sample.gold !== null ? `${formatFull(sample.gold)} gold on hand` : undefined}
                         value={sample.income !== null ? `+${formatFull(sample.income)}` : '-'}
                     />
                     {avgEnemyRating !== null && (
                         <StatCell
+                            icon={<Swords className='size-4 text-chart-2' />}
                             label='Avg. enemy rating'
                             value={formatFull(avgEnemyRating)}
                         />
                     )}
                     {sample.maxHp !== null && (
                         <StatCell
+                            icon={(
+                                <StatIcon
+                                    bare
+                                    className='size-4'
+                                    stat='maxhp'
+                                />
+                            )}
                             label='Max health'
                             note={sample.luck !== null && sample.luck > 0 ? `Luck ${formatFull(sample.luck)}` : undefined}
                             value={formatFull(sample.maxHp)}
