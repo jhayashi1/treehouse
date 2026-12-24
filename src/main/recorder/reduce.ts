@@ -372,19 +372,22 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
         return {fight: null, record: null};
     }
 
-    // The last blow and the final totals can land just after combat ends. The totals are
-    // cleared a couple of seconds later, so the highest value seen is the fight's.
+    // The last blow, the last ticks of status damage and the final totals can land just after
+    // combat ends. They are cleared a couple of seconds later, so the highest value seen is
+    // the fight's.
     const justEnded = previous.endedAt === null;
     const endedAt = previous.endedAt ?? sample.t;
     const fight = {
         ...previous,
         endedAt,
         enemy           : justEnded ? lastBlow(previous.enemy, sample.enemy) : previous.enemy,
+        enemyDots       : mergeDots(previous.enemyDots, sample.enemy?.dots),
         // The game's own count goes with the combat, at most a reading later. The hits that
         // landed after the last reading in combat are told from the health both sides lost.
         fatigue         : Math.max(previous.fatigue, sample.fatigue, justEnded ? fatigueAtEnd(previous.fatigue, run.last, sample) : 0),
         items           : mergeCounters(previous.items, sample.items, false),
         player          : justEnded ? lastBlow(previous.player, sample.player) : previous.player,
+        playerDots      : mergeDots(previous.playerDots, sample.player?.dots),
         totalDamage     : Math.max(previous.totalDamage, sample.totalDamage),
         totalDamageEnemy: Math.max(previous.totalDamageEnemy, sample.totalDamageEnemy),
     };

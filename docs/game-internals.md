@@ -77,6 +77,10 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - The object is destroyed as the combat ends. Of eight combats watched, in seven it was gone in the first reading after the combat with its last hit in no counter, and in one it was still live in that reading with the hit counted. A reader taking a reading every 8 ms never saw the count of the hit that ended a combat. That hit shows as health both sides lose at once: 32 each (28 to -4 and 16 to -16) after a count of 120, with neither damage total moving.
 - `totalDamage` counts the poison the player deals (8 poison: the opponent's health down 8, the total up 8). `totalDamageEnemy` counts the burn and the shock the player takes (6 burn: health down 6, total up 6; 20 shock likewise).
 
+## Status damage
+
+- `totalBleedDmg`, `totalBurnDmg`, `totalPoisonDmg` and `totalShockDmg` on `obj_playerHp` and `obj_enemyHp` are what each status has dealt to that tower in the combat. The bars stand for two seconds or more after the combat with the final figures, which can be above the last ones read in it (burn 186 then 188, shock 280 then 300). The player's bar is then made anew and reads 0.
+
 ## Shop
 
 - A frozen offer has `freezeShop = 1` on its `obj_<item>Shop` instance. The freeze button (`obj_freeze`) sets it on every offer on the shelf at once.

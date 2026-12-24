@@ -651,6 +651,20 @@ describe('fights', () => {
         expect(fights(actions)).toMatchObject([{playerHpEnd: -139, result: 'loss', totalDamage: 1843, totalDamageEnemy: 80}]);
     });
 
+    it('takes the last ticks of status damage from the readings just after combat', () => {
+        const dots = (burn: number, shock: number): {bleed: number; burn: number; poison: number; shock: number} => ({bleed: 0, burn, poison: 0, shock});
+        const actions = play([
+            {items: [staff]},
+            {...fighting(1000, {poisonLog: 4}, 64, 95), enemy: {dots: dots(40, 0), hp: 618, maxHp: 658}, player: {dots: dots(15, 280), hp: 95, maxHp: 500}},
+            // The bars still stand, with the ticks that landed as the combat ended.
+            {enemy: {dots: dots(44, 0), hp: -30, maxHp: 658}, items: [staff], phase: 'between', player: {dots: dots(15, 300), hp: 75, maxHp: 500}, t: 1300},
+            // Then the player's bar is made anew for the next day and reads nothing.
+            {items: [staff], phase: 'between', player: {dots: dots(0, 0), hp: 500, maxHp: 500}, t: 3000, trophies: 2},
+        ]);
+
+        expect(fights(actions)).toMatchObject([{enemyDots: dots(44, 0), playerDots: dots(15, 300)}]);
+    });
+
     it('reads a gained trophy as a win', () => {
         const actions = play([
             {items: [staff]},
