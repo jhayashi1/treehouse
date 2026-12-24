@@ -22,6 +22,7 @@ const createWindow = (): BrowserWindow => {
         autoHideMenuBar: true,
         backgroundColor: '#0d0906',
         height         : 860,
+        icon           : join(app.getAppPath(), 'build/icon.png'),
         minHeight      : 640,
         minWidth       : 1024,
         show           : false,

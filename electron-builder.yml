@@ -11,6 +11,7 @@ files:
   - out/main/**
   - out/preload/**
   - out/renderer/**
+  - build/icon.png
   - package.json
 
 # koffi loads a compiled .node file, which Windows cannot open from inside the archive.
@@ -22,6 +23,7 @@ asarUnpack:
 npmRebuild: false
 
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: x64
