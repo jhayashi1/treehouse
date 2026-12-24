@@ -17,6 +17,13 @@ export interface LiveView extends LiveState {
     pace      : DamagePace | null;
 }
 
+interface OakBaseline {
+    counters   : ReadonlyMap<number, Record<string, number>>;
+    enemyDots  : DotDamage;
+    playerDots : DotDamage;
+    totalDamage: number;
+}
+
 const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
 
 let state: LiveView | null = null;
@@ -24,11 +31,56 @@ let readings: Sample[] = [];
 let before: ReadonlyMap<number, Record<string, number>> = new Map();
 let fatigue = 0;
 let dots: {enemy: DotDamage; player: DotDamage} = {enemy: ZERO_DOTS, player: ZERO_DOTS};
+let oakBaseline: null | OakBaseline = null;
 const listeners = new Set<() => void>();
 
+const subtractDots = (current: DotDamage, base: DotDamage): DotDamage => ({
+    bleed : Math.max(0, current.bleed - base.bleed),
+    burn  : Math.max(0, current.burn - base.burn),
+    poison: Math.max(0, current.poison - base.poison),
+    shock : Math.max(0, current.shock - base.shock),
+});
+
+const applyBaseline = (sample: Sample, base: OakBaseline): Sample => ({
+    ...sample,
+    enemy: sample.enemy && {...sample.enemy, dots: sample.enemy.dots && subtractDots(sample.enemy.dots, base.enemyDots)},
+    items: sample.items.map((item) => {
+        const carried = base.counters.get(item.id);
+        if (!carried) {
+            return item;
+        }
+        return {
+            ...item,
+            counters: Object.fromEntries(
+                Object.entries(item.counters).map(([key, value]) => [key, Math.max(0, value - (carried[key] ?? 0))])
+            ),
+        };
+    }),
+    player     : sample.player && {...sample.player, dots: sample.player.dots && subtractDots(sample.player.dots, base.playerDots)},
+    totalDamage: Math.max(0, sample.totalDamage - base.totalDamage),
+});
+
 const publish = (next: LiveState): void => {
-    const {sample} = next;
+    const raw = next.sample;
     const seen = state?.runId === next.runId ? state.sample : null;
+    const isOak = raw !== null && raw.enemy !== null && raw.enemy.maxHp === 0;
+    const startingCombat = raw !== null && raw.phase === 'combat' && seen?.phase !== 'combat';
+    if (!isOak || !raw.inRun) {
+        oakBaseline = null;
+    } else if (startingCombat && seen?.day === raw.day) {
+        // Fighting the Oak multiple times on the end screen can carry over totalDamage and
+        // item counters from the previous Oak fight; snapshot them as the rematch baseline.
+        oakBaseline = {
+            counters   : new Map(raw.items.map((item) => [item.id, {...item.counters}])),
+            enemyDots  : raw.enemy?.dots ?? ZERO_DOTS,
+            playerDots : raw.player?.dots ?? ZERO_DOTS,
+            totalDamage: raw.totalDamage,
+        };
+    } else if (oakBaseline && raw.totalDamage < oakBaseline.totalDamage) {
+        // The game reset its own totals cleanly after combat started.
+        oakBaseline = null;
+    }
+    const sample = raw && oakBaseline ? applyBaseline(raw, oakBaseline) : raw;
     readings = recentReadings(readings, sample);
     const outOfSight = isOutOfSight(seen, sample);
     fatigue = fightFatigue(fatigue, seen, sample);
@@ -37,7 +89,7 @@ const publish = (next: LiveState): void => {
     // Hold pre-fight stats while the opponent's tower is still on screen after combat ends.
     if (sample && !outOfSight) {
         const fighting = sample.phase === 'combat' || sample.items.some((item) => item.team !== 1);
-        before = statsBefore(before, sample.items, fighting);
+        before = statsBefore(startingCombat ? new Map() : before, sample.items, fighting);
     }
     const withDots = sample && {
         ...sample,

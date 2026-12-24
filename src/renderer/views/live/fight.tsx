@@ -299,7 +299,16 @@ export const DamagePanel = ({before, dots, fatigue, items, title, total}: Damage
                     ))}
                     {fatigue > 0 && (
                         <TableRow className='h-9 border-0 hover:bg-transparent'>
-                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>Fatigue</TableCell>
+                            <TableCell className='py-0 pr-1 pl-10.5 text-sm leading-4 font-semibold'>
+                                <span className='inline-flex items-center gap-1.5'>
+                                    <StatIcon
+                                        bare
+                                        className='size-4'
+                                        stat='fatigue'
+                                    />
+                                    Fatigue
+                                </span>
+                            </TableCell>
                             <TableCell className='hidden @min-[60rem]:table-cell' />
                             <TableCell className='p-0 text-right text-base font-semibold tabular-nums'>{formatFull(fatigue)}</TableCell>
                         </TableRow>

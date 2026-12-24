@@ -10,6 +10,7 @@ export const STAT_LABELS = {
     crit       : 'Crit',
     damage     : 'Damage',
     day        : 'Day',
+    fatigue    : 'Fatigue',
     freeze     : 'Frozen',
     generated  : 'Generated',
     gold       : 'Gold',

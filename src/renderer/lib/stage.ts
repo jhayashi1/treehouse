@@ -135,6 +135,11 @@ export const mergeDots = (held: DotDamage, next?: DotDamage): DotDamage => ({
     shock : Math.max(held.shock, next?.shock ?? 0),
 });
 
+const isNewFight = (previous: null | Sample, next: Sample): boolean => previous !== null
+    && (previous.day !== next.day
+        || previous.enemyName !== next.enemyName
+        || (previous.phase !== 'combat' && next.phase === 'combat'));
+
 export const fightDots = (
     held: {enemy: DotDamage; player: DotDamage},
     previous: null | Sample,
@@ -143,7 +148,7 @@ export const fightDots = (
     if (!next?.inRun || (next.phase !== 'combat' && !next.items.some((item) => item.team !== 1))) {
         return {enemy: ZERO_DOTS, player: ZERO_DOTS};
     }
-    if (previous && (previous.day !== next.day || previous.enemyName !== next.enemyName)) {
+    if (isNewFight(previous, next)) {
         return {enemy: mergeDots(ZERO_DOTS, next.enemy?.dots), player: mergeDots(ZERO_DOTS, next.player?.dots)};
     }
     return {
@@ -158,7 +163,7 @@ export const fightFatigue = (held: number, previous: null | Sample, next: null |
     if (!next?.inRun || (next.phase !== 'combat' && !next.items.some((item) => item.team !== 1))) {
         return 0;
     }
-    if (previous && (previous.day !== next.day || previous.enemyName !== next.enemyName)) {
+    if (isNewFight(previous, next)) {
         return next.fatigue;
     }
     return Math.max(held, next.fatigue);
