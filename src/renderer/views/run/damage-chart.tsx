@@ -11,6 +11,7 @@ import {Section} from '@/components/section';
 import {Segmented} from '@/components/segmented';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
+import {Switch} from '@/components/ui/switch';
 import {availableMetrics, chartPoints, damageHistory, dayFigures, isMarked, METRIC_LABELS} from '@/lib/damage-history';
 import {formatNumber} from '@/lib/format';
 import {cn} from '@/lib/utils';
@@ -89,10 +90,11 @@ const DayTooltip = ({active, history, label, view}: DayTooltipProps): JSX.Elemen
 export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
     const metrics = availableMetrics(fights, null);
     const [selectedMetric, setSelectedMetric] = useState<HistoryMetric>('damage');
+    const [includeBleed, setIncludeBleed] = useState(true);
     const [view, setView] = useState<DamageView>('each');
     const [focused, setFocused] = useState<null | string>(null);
     const metric = metrics.includes(selectedMetric) ? selectedMetric : (metrics[0] ?? 'damage');
-    const history = damageHistory(fights, null, metric);
+    const history = damageHistory(fights, null, metric, includeBleed);
     if (history.series.length === 0) {
         return null;
     }
@@ -102,11 +104,21 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
     const config: ChartConfig = Object.fromEntries(
         history.series.map((line) => [`done:${line.key}`, {color: colorOf(line.slot), label: line.name}])
     );
+    const damageNote = includeBleed ? ' Includes bleed damage.' : ' Direct item damage only.';
 
     return (
         <Section
             action={(
-                <div className='flex items-center gap-2'>
+                <div className='flex flex-wrap items-center gap-3'>
+                    {metric === 'damage' && (
+                        <label className='flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground select-none'>
+                            <Switch
+                                checked={includeBleed}
+                                onCheckedChange={setIncludeBleed}
+                            />
+                            Include bleed
+                        </label>
+                    )}
                     {metrics.length > 1 && (
                         <Select
                             onValueChange={(value) => {
@@ -143,8 +155,8 @@ export const DamageChart = ({fights}: DamageChartProps): JSX.Element | null => {
                 </div>
             )}
             description={view === 'each'
-                ? `${label} for each tower item in every recorded fight.${metric === 'damage' ? ' Includes bleed damage.' : ''}`
-                : `Running total of each tower item's ${label.toLowerCase()} across the run.`}
+                ? `${label} for each tower item in every recorded fight.${metric === 'damage' ? damageNote : ''}`
+                : `Running total of each tower item's ${label.toLowerCase()} across the run.${metric === 'damage' ? damageNote : ''}`}
             title={`${label} by day`}
         >
             <ChartContainer

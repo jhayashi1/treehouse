@@ -59,12 +59,16 @@ export interface FightItem {
 export interface FightRecord {
     day             : number;
     durationMs      : number;
+    // Status damage dealt by the player to the enemy tower (burn, poison, bleed, shock).
+    enemyDots?      : DotDamage;
     enemyHpEnd      : null | number;
     enemyMaxHp      : null | number;
     enemyName       : null | string;
     // What fatigue dealt to each side. The damage totals leave it out.
     fatigue         : number;
     items           : FightItem[];
+    // Status damage dealt by the enemy to the player tower.
+    playerDots?     : DotDamage;
     playerHpEnd     : null | number;
     playerMaxHp     : null | number;
     result          : FightResult;

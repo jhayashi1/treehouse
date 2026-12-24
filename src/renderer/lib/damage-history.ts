@@ -128,32 +128,36 @@ const METRIC_COUNTERS: Record<HistoryMetric, readonly string[]> = {
     triggers: ['triggersLog'],
 };
 
-const valueOf = (counters: Record<string, number>, metric: HistoryMetric): number => METRIC_COUNTERS[metric]
-    .reduce((sum, name) => sum + (counters[name] ?? 0), 0);
+const valueOf = (counters: Record<string, number>, metric: HistoryMetric, includeBleed = true): number => {
+    if (metric === 'damage' && !includeBleed) {
+        return counters.damageLog ?? 0;
+    }
+    return METRIC_COUNTERS[metric].reduce((sum, name) => sum + (counters[name] ?? 0), 0);
+};
 
 const inTower = (items: BoutItem[]): BoutItem[] => items.filter((item) => item.team === PLAYER && item.slot > 0);
 
 // The fight that is not on record yet. A fight is written down a few seconds after it ends,
 // once its result is known, and until then the game still shows its counters. Counters that
 // linger after the day's fight is on record are that same fight, and are not counted twice.
-const fightUnderWay = (fights: FightRecord[], sample: null | Sample, metric: HistoryMetric): Bout | null => {
+const fightUnderWay = (fights: FightRecord[], sample: null | Sample, metric: HistoryMetric, includeBleed: boolean): Bout | null => {
     if (!sample || sample.day === null) {
         return null;
     }
     const {day} = sample;
     const items = inTower(sample.items);
-    const settling = !fights.some((fight) => fight.day === day) && items.some((item) => valueOf(item.counters, metric) > 0);
+    const settling = !fights.some((fight) => fight.day === day) && items.some((item) => valueOf(item.counters, metric, includeBleed) > 0);
     return sample.phase === 'combat' || settling ? {day, items, live: true} : null;
 };
 
 // Copies of an item count as one: they merge into an upgrade, which is a new copy again.
-const kindsOf = (bouts: Bout[], metric: HistoryMetric): Kind[] => {
+const kindsOf = (bouts: Bout[], metric: HistoryMetric, includeBleed: boolean): Kind[] => {
     const kinds = new Map<string, Kind>();
     for (const bout of bouts) {
         const seen = new Set<string>();
         for (const item of bout.items) {
             const kind = kinds.get(item.item) ?? {days: new Map<number, number>(), fights: 0, finished: 0, item: item.item, name: item.name, stars: 0};
-            const value = valueOf(item.counters, metric);
+            const value = valueOf(item.counters, metric, includeBleed);
             kind.days.set(bout.day, (kind.days.get(bout.day) ?? 0) + value);
             kind.name = item.name;
             kind.stars = Math.max(kind.stars, item.stars);
@@ -211,8 +215,13 @@ export const availableMetrics = (fights: FightRecord[], sample: null | Sample): 
     return HISTORY_METRICS.filter((metric) => items.some((item) => valueOf(item.counters, metric) > 0));
 };
 
-export const damageHistory = (fights: FightRecord[], sample: null | Sample, metric: HistoryMetric = 'damage'): DamageHistory => {
-    const live = fightUnderWay(fights, sample, metric);
+export const damageHistory = (
+    fights: FightRecord[],
+    sample: null | Sample,
+    metric: HistoryMetric = 'damage',
+    includeBleed = true
+): DamageHistory => {
+    const live = fightUnderWay(fights, sample, metric, includeBleed);
     const bouts = [...fights.map((fight): Bout => ({day: fight.day, items: inTower(fight.items), live: false})), ...(live ? [live] : [])];
     if (bouts.length === 0) {
         return {days: [], liveDay: null, rows: [], series: []};
@@ -220,7 +229,7 @@ export const damageHistory = (fights: FightRecord[], sample: null | Sample, metr
     const firstDay = Math.min(...bouts.map((bout) => bout.day));
     const lastDay = Math.max(...bouts.map((bout) => bout.day));
     const days = Array.from({length: lastDay - firstDay + 1}, (_day, index) => firstDay + index);
-    const kinds = kindsOf(bouts, metric).filter((kind) => sumOf(kind) > 0);
+    const kinds = kindsOf(bouts, metric, includeBleed).filter((kind) => sumOf(kind) > 0);
     const slots = colorSlots(kinds, days);
     const all = kinds.reduce((sum, kind) => sum + sumOf(kind), 0);
     const eachOf = (kind: Kind): (null | number)[] => days.map((day) => kind.days.get(day) ?? null);

@@ -312,10 +312,13 @@ describe('bleed damage and alternate metrics', () => {
             ],
         });
 
-        const history = damageHistory([bleedFight], null, 'damage');
+        const withBleed = damageHistory([bleedFight], null, 'damage', true);
+        const withoutBleed = damageHistory([bleedFight], null, 'damage', false);
 
-        expect(line(history, 'handOfBlood')?.each).toEqual([200]);
-        expect(line(history, 'bloodPact')?.each).toEqual([45]);
+        expect(line(withBleed, 'handOfBlood')?.each).toEqual([200]);
+        expect(line(withBleed, 'bloodPact')?.each).toEqual([45]);
+        expect(line(withoutBleed, 'handOfBlood')?.each).toEqual([120]);
+        expect(line(withoutBleed, 'bloodPact')).toBeUndefined();
     });
 
     it('tracks other stats such as shielding, healing, triggers and poison inflicted', () => {

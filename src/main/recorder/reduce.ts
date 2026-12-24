@@ -1,4 +1,4 @@
-import type {EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
+import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightRecord, FightResult, HpBar, LiveItem, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
 import type {RunMode} from '../../shared/types';
 
 import {WIN_TROPHIES} from '../../shared/types';
@@ -92,11 +92,13 @@ interface ActiveFight {
     day             : number;
     endedAt         : null | number;
     enemy           : HpBar | null;
+    enemyDots       : DotDamage;
     enemyName       : null | string;
     fatigue         : number;
     items           : FightItem[];
     livesBefore     : number;
     player          : HpBar | null;
+    playerDots      : DotDamage;
     startedAt       : number;
     totalDamage     : number;
     totalDamageEnemy: number;
@@ -230,14 +232,25 @@ const resultByHp = (fight: ActiveFight): FightResult => {
     return fight.enemy && fight.enemy.hp <= 0 ? 'win' : 'unknown';
 };
 
+const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
+
+const mergeDots = (held: DotDamage, next?: DotDamage): DotDamage => ({
+    bleed : Math.max(held.bleed, next?.bleed ?? 0),
+    burn  : Math.max(held.burn, next?.burn ?? 0),
+    poison: Math.max(held.poison, next?.poison ?? 0),
+    shock : Math.max(held.shock, next?.shock ?? 0),
+});
+
 const toRecord = (fight: ActiveFight, result: FightResult, endedAt: number): FightRecord => ({
     day             : fight.day,
     durationMs      : endedAt - fight.startedAt,
+    enemyDots       : fight.enemyDots,
     enemyHpEnd      : fight.enemy?.hp ?? null,
     enemyMaxHp      : fight.enemy?.maxHp ?? null,
     enemyName       : fight.enemyName,
     fatigue         : fight.fatigue,
     items           : fight.items,
+    playerDots      : fight.playerDots,
     playerHpEnd     : fight.player?.hp ?? null,
     playerMaxHp     : fight.player?.maxHp ?? null,
     result,
@@ -257,11 +270,13 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
             day             : sample.day,
             endedAt         : null,
             enemy           : null,
+            enemyDots       : ZERO_DOTS,
             enemyName       : null,
             fatigue         : 0,
             items           : [],
             livesBefore     : run.last.lives,
             player          : null,
+            playerDots      : ZERO_DOTS,
             startedAt       : sample.t,
             totalDamage     : 0,
             totalDamageEnemy: 0,
@@ -272,10 +287,12 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; r
                 ...fight,
                 endedAt         : null,
                 enemy           : sample.enemy ?? fight.enemy,
+                enemyDots       : mergeDots(fight.enemyDots, sample.enemy?.dots),
                 enemyName       : sample.enemyName ?? fight.enemyName,
                 fatigue         : Math.max(fight.fatigue, sample.fatigue),
                 items           : mergeCounters(fight.items, sample.items, true),
                 player          : sample.player ?? fight.player,
+                playerDots      : mergeDots(fight.playerDots, sample.player?.dots),
                 totalDamage     : Math.max(fight.totalDamage, sample.totalDamage),
                 totalDamageEnemy: Math.max(fight.totalDamageEnemy, sample.totalDamageEnemy),
             },

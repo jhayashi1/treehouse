@@ -1,6 +1,6 @@
 import {DatabaseSync} from 'node:sqlite';
 
-import type {EncounterChoice, FightItem, FightRecord, FightResult, RunEvent, RunEventType} from '../shared/live';
+import type {DotDamage, EncounterChoice, FightItem, FightRecord, FightResult, RunEvent, RunEventType} from '../shared/live';
 import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch} from '../shared/types';
 import type {RunEnd, RunProgress, RunSnapshot, RunStart} from './recorder/reduce';
 
@@ -131,6 +131,8 @@ interface FightItemRow {
 
 interface FightRow {
     day               : number;
+    // Null for fights recorded before status damage totals were kept.
+    dots              : null | string;
     duration_ms       : number;
     enemy_hp_end      : null | number;
     enemy_max_hp      : null | number;
@@ -264,6 +266,8 @@ const MIGRATIONS = [
     'ALTER TABLE save_matches ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0;',
     // Whether the player conceded the run rather than finishing normally.
     'ALTER TABLE runs ADD COLUMN conceded INTEGER NOT NULL DEFAULT 0;',
+    // Status damage totals (burn, poison, bleed, shock) dealt by each side in a fight.
+    'ALTER TABLE fights ADD COLUMN dots TEXT;',
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -521,10 +525,13 @@ export const openDatabase = (file: string): Database => {
     };
 
     const addFight = (runId: number, fight: FightRecord): void => {
+        const dots = fight.enemyDots || fight.playerDots
+            ? JSON.stringify({enemy: fight.enemyDots, player: fight.playerDots})
+            : null;
         const inserted = db.prepare(`
             INSERT INTO fights (run_id, day, started_at, duration_ms, result, player_hp_end, player_max_hp,
-                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name, fatigue)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                enemy_hp_end, enemy_max_hp, total_damage, total_damage_enemy, enemy_name, fatigue, dots)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
             runId,
             fight.day,
@@ -538,7 +545,8 @@ export const openDatabase = (file: string): Database => {
             fight.totalDamage,
             fight.totalDamageEnemy,
             fight.enemyName,
-            fight.fatigue
+            fight.fatigue,
+            dots
         );
         const insertFightItem = db.prepare(
             'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters, stats) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -602,30 +610,35 @@ export const openDatabase = (file: string): Database => {
             WHERE f.run_id = ? ORDER BY fi.rowid
         `).all(runId) as unknown as FightItemRow[];
         const itemsByFight = Map.groupBy(itemRows, (row) => row.fight_id);
-        return fights.map((fight) => ({
-            day       : fight.day,
-            durationMs: fight.duration_ms,
-            enemyHpEnd: fight.enemy_hp_end,
-            enemyMaxHp: fight.enemy_max_hp,
-            enemyName : fight.enemy_name,
-            fatigue   : fight.fatigue ?? 0,
-            items     : (itemsByFight.get(fight.id) ?? []).map((row, index): FightItem => ({
-                ...(row.stats === null ? {before: {}, stats: {}} : JSON.parse(row.stats) as Pick<FightItem, 'before' | 'stats'>),
-                counters: JSON.parse(row.counters) as Record<string, number>,
-                id      : index,
-                item    : row.item,
-                name    : row.item,
-                slot    : row.slot,
-                stars   : row.stars,
-                team    : row.team,
-            })),
-            playerHpEnd     : fight.player_hp_end,
-            playerMaxHp     : fight.player_max_hp,
-            result          : fight.result,
-            startedAt       : fight.started_at,
-            totalDamage     : fight.total_damage,
-            totalDamageEnemy: fight.total_damage_enemy,
-        }));
+        return fights.map((fight) => {
+            const dots = fight.dots ? JSON.parse(fight.dots) as {enemy?: DotDamage; player?: DotDamage} : null;
+            return {
+                day       : fight.day,
+                durationMs: fight.duration_ms,
+                enemyDots : dots?.enemy,
+                enemyHpEnd: fight.enemy_hp_end,
+                enemyMaxHp: fight.enemy_max_hp,
+                enemyName : fight.enemy_name,
+                fatigue   : fight.fatigue ?? 0,
+                items     : (itemsByFight.get(fight.id) ?? []).map((row, index): FightItem => ({
+                    ...(row.stats === null ? {before: {}, stats: {}} : JSON.parse(row.stats) as Pick<FightItem, 'before' | 'stats'>),
+                    counters: JSON.parse(row.counters) as Record<string, number>,
+                    id      : index,
+                    item    : row.item,
+                    name    : row.item,
+                    slot    : row.slot,
+                    stars   : row.stars,
+                    team    : row.team,
+                })),
+                playerDots      : dots?.player,
+                playerHpEnd     : fight.player_hp_end,
+                playerMaxHp     : fight.player_max_hp,
+                result          : fight.result,
+                startedAt       : fight.started_at,
+                totalDamage     : fight.total_damage,
+                totalDamageEnemy: fight.total_damage_enemy,
+            };
+        });
     };
 
     const runGold = (runId: number): GoldPoint[] => db
