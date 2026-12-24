@@ -23,7 +23,6 @@ describe('describeCounter', () => {
 
     it('leaves a counter the game has no symbol for as its word', () => {
         expect(describeCounter('triggersLog')).toEqual({label: 'Triggers', name: 'triggersLog', stat: null});
-        expect(describeCounter('maxhpLog').stat).toBeNull();
         expect(describeCounter('shockDmgLog').stat).toBeNull();
     });
 
@@ -38,7 +37,7 @@ describe('otherCounters', () => {
 
         expect(otherCounters(counters)).toEqual([
             {label: 'Healing', name: 'healLog', stat: 'heal', value: 14},
-            {label: 'Max HP', name: 'maxhpLog', stat: null, value: 25},
+            {label: 'Max HP', name: 'maxhpLog', stat: 'maxhp', value: 25},
             {label: 'Poison', name: 'poisonLog', stat: 'poison', value: 39},
         ]);
     });

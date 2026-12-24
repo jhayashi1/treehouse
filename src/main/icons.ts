@@ -63,7 +63,7 @@ const SPRITE_PREFIX = /^spr_/;
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 8;
+const CACHE_VERSION = 9;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -94,6 +94,7 @@ export const SYMBOL_SPRITES: Record<string, string> = {
     'ui:lifesteal'  : 'spr_iconLifesteal',
     'ui:lives'      : 'spr_heartNew',
     'ui:lucky'      : 'spr_luckyRerollsSmall',
+    'ui:maxhp'      : 'spr_iconHeart',
     'ui:multicast'  : 'spr_iconMulticast',
     'ui:poison'     : 'spr_iconPoison',
     'ui:reroll'     : 'spr_iconRoll',

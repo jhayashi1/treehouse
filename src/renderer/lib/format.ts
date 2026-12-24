@@ -74,6 +74,7 @@ const COUNTER_STATS: Record<string, Stat | undefined> = {
     goldLog       : 'gold',
     healLog       : 'heal',
     incomeLog     : 'income',
+    maxhpLog      : 'maxhp',
     poisonLog     : 'poison',
     shieldLog     : 'shield',
     shockLog      : 'shock',

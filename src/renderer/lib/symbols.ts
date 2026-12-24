@@ -1,5 +1,5 @@
 // The figures the game draws its own symbol for, with the word each symbol stands in for.
-// The game has no sprite named for triggers, shock damage or max HP, so those stay as words.
+// The game has no sprite named for triggers or shock damage, so those stay as words.
 export const STAT_LABELS = {
     bleed      : 'Bleed',
     bleedDamage: 'Bleed damage',
@@ -20,6 +20,7 @@ export const STAT_LABELS = {
     lifesteal  : 'Lifesteal',
     lives      : 'Lives',
     lucky      : 'Lucky reroll',
+    maxhp      : 'Max HP',
     multicast  : 'Multicast',
     poison     : 'Poison',
     reroll     : 'Rerolls',
