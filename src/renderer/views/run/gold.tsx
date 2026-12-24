@@ -13,6 +13,7 @@ import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {formatFull, formatNumber, percent} from '@/lib/format';
 import {goldBreakdown, SPENDING} from '@/lib/gold';
 import {useIcons} from '@/lib/queries';
+import {roundedStep} from '@/lib/rounded-step';
 import {goldSeries} from '@/lib/run-detail';
 
 import type {FightRecord, RunEvent} from '../../../shared/live';
@@ -49,6 +50,9 @@ const CONFIG = {gold: {color: GOLD, label: 'Gold'}} satisfies ChartConfig;
 
 // The library's own grey is too dark to read on a card.
 const TICK = {fill: 'var(--muted-foreground)'};
+
+// Gold moves in jumps, so the line stays a step. Its corners are rounded by this many pixels.
+const STEP = roundedStep(5);
 
 const SPEND_STYLE: Record<Spending, {color: string; label: string}> = {
     items  : {color: 'var(--chart-4)', label: 'Items'},
@@ -105,8 +109,10 @@ const GoldChart = ({series}: ChartProps): JSX.Element => {
                     fillOpacity={0.1}
                     isAnimationActive={false}
                     stroke={GOLD}
+                    strokeLinecap='round'
+                    strokeLinejoin='round'
                     strokeWidth={2}
-                    type='stepAfter'
+                    type={STEP}
                 />
                 {peak && (
                     <ReferenceDot
