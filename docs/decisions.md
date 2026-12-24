@@ -84,3 +84,8 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: Max health grows through a run from levels, potions such as Holy Water, and items that add to it in fights. Only the run's final figure was kept.
 - **Decision**: `reduce.ts` emits a `health` event whenever `maxHp` rises outside a fight, carrying the amount (`RunEvent.health`) and, as its name, the level or potion seen within `HEALTH_CAUSE_MS` before it. A rise with no cause in sight is recorded under no name; a fall is not recorded. What items add during a fight is not an event: it is already in their `maxhpLog` counters, and `dayRows` adds those in as the day's fight share.
 - **Consequence**: The Live day cards show the day's total beside the game's heart, with the parts in its tooltip; the run page lists each gain with the day's other changes. Runs recorded before this have no health events.
+
+## 19. A new run after the end screen needs a shop before it counts
+- **Context**: A run started straight from the end screen is recognised by the day, trophies or lives going back (decision 7 keeps the finished run's id until then). Quitting to the menu puts those numbers back too, a moment before the run drops out of sight, and that opened an empty run that stayed "Live" in the list.
+- **Decision**: After a finished run, `reduce` starts a new one only once a shop is open or offers are on the shelf.
+- **Consequence**: A run's start is recorded from its first shop, a few seconds after perk selection. Nothing happens in a run before that.

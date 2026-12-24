@@ -601,6 +601,18 @@ describe('run end', () => {
         expect(ends(actions)[0]).toMatchObject({complete: false, day: 6, lives: 5, trophies: 3});
     });
 
+    it('opens no run when quitting to the menu puts the day, trophies and lives back', () => {
+        const actions = play([
+            {day: 9, items: [staff], offers: shop, trophies: 6},
+            {day: 13, endScreen: true, items: [staff], lives: 0, phase: 'end', trophies: 7},
+            // The game resets its numbers a moment before the run drops out of sight.
+            {day: 1, endScreen: false, items: [], lives: 10, mode: 'casual', phase: 'between', trophies: 0},
+            {day: 1, endScreen: false, inRun: false, items: [], lives: 10, phase: 'menu', trophies: 0},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
+    });
+
     it('opens a new run straight from the end screen without seeing the menu, while still ignoring post-win Oak fights', () => {
         const actions = play([
             {day: 10, lives: 4, trophies: 9},

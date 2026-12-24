@@ -723,7 +723,9 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
         return {actions: [...endActions, ...matchActions], state: {...initialState, lastMatch}};
     }
     if (state.ended) {
-        const restarted = !sample.endScreen && isInRun(sample)
+        // Quitting to the menu puts the day, trophies and lives back a moment before the run
+        // drops out of sight, which looks the same. A run that has really begun has a shop.
+        const restarted = !sample.endScreen && isInRun(sample) && (sample.phase === 'shop' || sample.offers.length > 0)
             && ((state.endedDay !== null && sample.day < state.endedDay)
                 || (state.endedTrophies !== null && sample.trophies < state.endedTrophies)
                 || (state.endedLives !== null && sample.lives > state.endedLives));
