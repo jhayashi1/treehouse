@@ -58,3 +58,12 @@
 ## Ranked rating
 - **What happened**: The rating change read about 100 too high. The game takes 100 rating as a ranked run starts, so the rating read during a run is not what the player came in with.
 - **Rule**: Check a derived figure against the game's own screen for the same run before trusting it, and compare one run's end with the next run's start in the stored records.
+
+## Do not over-label
+- **What happened**: Rows and sections kept getting a subtitle or an explanatory line under them ("hits both towers", "not from an item"), and several commits were spent taking them out again.
+- **Rule**: A thing gets its title or its game symbol, once. No subtitle, description line or caption; a tooltip only where a figure cannot be read without it. See AGENTS.md 8.
+- **Rule**: Before adding helper text, look for an earlier commit that removed the same kind (`git log --grep=subtitle`).
+
+## Keep the record in the repo
+- **What happened**: Decisions and findings from a long session lived only in the conversation.
+- **Rule**: Record a settled decision or a verified fact about the game in `docs/` and `AGENTS.md` in the same commit as the change. See AGENTS.md 9.

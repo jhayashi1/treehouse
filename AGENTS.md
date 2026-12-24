@@ -52,3 +52,20 @@ See also:
 ### 7. Electron ESM startup & parallel work
 - Never `await app.whenReady()` at the top level of an ESM main process (it deadlocks); use `void app.whenReady().then(...)`.
 - When running parallel helpers/agents, give each writer its own git worktree and branch, and agree on shared types first.
+
+### 8. Say it once: no subtitles or helper captions
+- A section, page header, stat tile, table row or figure gets its title or its game symbol and nothing under it. Do not add a subtitle, a description line or an explanatory sentence; several commits exist only to remove them (`git log --grep=subtitle`).
+- Explain in a tooltip only where a figure cannot be read without it. Empty states and Settings may say what is missing or what a switch does.
+- This is about what is on screen. Accessible names and code comments are unaffected.
+
+### 9. Keep these documents current
+- These files are the project's long-running record. A change that settles a decision or a fact about the game updates them in the same commit:
+  - `docs/decisions.md`: product and architecture decisions, numbered, each with Context, Decision and, where it matters, Consequence.
+  - `docs/game-internals.md`: what has been verified about the game's memory, save and assets.
+  - `docs/architecture.md`: process layout, data flow and persistence.
+  - `AGENTS.md`: rules for whoever works on the repo next.
+- `tasks/lessons.md` holds the mistake behind a rule; the rule itself belongs here.
+
+### 10. The Live page never scrolls
+- The Live page is exactly as tall as its window (`docs/decisions.md` 12). Size its parts by flex, never by a formula that assumes how tall another part is, and keep every `flex-shrink` at 1 or more: factors that sum to less than 1 hand out only that fraction of the missing space and the rest overflows.
+- Check a Live layout change at 640, 820 and 1040 high with the longest damage list the sample data has.

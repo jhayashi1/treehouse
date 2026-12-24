@@ -64,3 +64,17 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 - **Combat-log counters (`ITEM_COUNTERS`)**:
   `damageLog`, `triggersLog`, `critsLog`, `poisonLog`, `burnLog`, `bleedLog`, `bleedDamageLog`, `shockLog`, `shockDmgLog`, `shieldLog`, `healLog`, `goldLog`, `incomeLog`, `generatedLog`, `maxhpLog`, `cleansedLog`.
 - **Neighbour arrows**: `buffTop`, `buffBot`, `buffLeft`, `buffRight` — indicate UI interaction arrows, NOT necessarily that the item grants stats to that neighbour.
+
+## Rating
+
+- `_obf_rating` during a **ranked** run is 100 below the rating the player came in with: the game takes a stake of 100 as the run starts and gives it back with the run's result on the end screen. Verified on four consecutive ranked runs, each starting exactly 100 below the previous run's final rating, and against the end screen's own "Rating Change". Casual runs leave the rating alone.
+
+## Fatigue (`obj_suddenDeath`)
+
+- `start` becomes `1` when fatigue is armed; `damage` is the size of the next hit and `dmgcounter` how many of that size have landed.
+- It hits both sides at once, about once a second of fight time: four hits of 2, then four of 4, and so on, doubling. What it has dealt to each side is `4 * (damage - 2) + dmgcounter * damage` (`src/reader/fatigue.ts`).
+- Neither `totalDamage` nor `totalDamageEnemy` counts it.
+
+## Shop
+
+- A frozen offer has `freezeShop = 1` on its `obj_<item>Shop` instance. The freeze button (`obj_freeze`) sets it on every offer on the shelf at once.

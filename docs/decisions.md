@@ -50,3 +50,32 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 ## 11. Headless screenshot verification (`bun run shots`)
 - **Context**: Launching Electron windows repeatedly interrupts the user and cannot catch layout/overflow regressions cleanly.
 - **Decision**: Serve the built renderer locally and drive headless Edge/Chromium via Playwright (`scripts/shots.ts`) backed by the real main-process SQLite/views code at both wide (`1304px`) and narrow (`1024px`) viewports, logging page errors and horizontal overflow.
+
+## 12. The Live page never scrolls
+- **Context**: The day cards were sized from the window's height as if a fight's panels were never taller than its towers. A long damage list (six items plus status and fatigue rows) made the page taller than the window and a scrollbar appeared.
+- **Decision**: The Live layout is `h-full overflow-hidden`. Height is given up in order: the day strip first (`flex-shrink: 1000`, down to a shorter card), then the towers (`stage-measure` in `styles.css` sets `--t` from the page's height as well as its width), and only then does a panel scroll within itself, with no scrollbar drawn.
+- **Consequence**: Day cards can change height between a shop and a fight with a long damage list. The day strip still scrolls sideways on a long run.
+
+## 13. A ranked run's starting rating has the stake added back
+- **Context**: The rating change read 100 higher than the game's own end screen. In the stored runs every ranked run started exactly 100 below the previous run's final rating: the game takes 100 rating as a ranked run starts and returns it with the result.
+- **Decision**: `startRun` in `reduce.ts` stores `rating + RANKED_STAKE` for ranked runs. A migration added 100 to `rating_before` of ranked runs already recorded.
+- **Consequence**: Casual runs are unchanged. If the game changes the stake, `RANKED_STAKE` is the one place to change.
+
+## 14. Lasting gains are told apart from fight-only ones
+- **Context**: `currentStats` (decision 4) folds each stat's permanent value and its in-fight value into one number, so Nightfall's permanent damage and a Warhorn's bonus for the fight looked the same.
+- **Decision**: The reader also sends each item's `lasting` stats (the permanent values). `gainsInFight` in `gains.ts` splits a change into what the item keeps (before the fight to lasting) and what it has for the fight only (lasting to current). `GainChips` shows a kept gain in gold with a lasting mark and a fight-only one in green. Charges counting down as an item fires are not a gain.
+- **Consequence**: `lasting` is optional on `LiveItem` and `FightItem`: fights recorded before it, and old captures, show one unsplit gain.
+
+## 15. Gains are counted from the stats an item had before the fight
+- **Context**: The baseline for gains was reset to the first reading of each fight, which already held anything gained as combat started ("Start of Combat: Permanently gain ...").
+- **Decision**: In `live.ts` the `before` stats carry over from the last reading outside a fight; only a rematch with the Oak, which has no shop before it, starts from its first reading. In `reduce.ts` the run keeps the player's items as last read outside a fight (`rested`) and a new fight's items take their `before` from them.
+- **Consequence**: An opponent's item is first seen in the fight, so what it gained as combat started cannot be shown.
+
+## 16. A restarted app carries the run on
+- **Context**: `db.startRun` already rejoins an unfinished run, but a restarted recorder began with an empty feed and logged the shop's shelf again, counting those offers twice.
+- **Decision**: On a run's start `createRecorder` loads the events already on record: the feed is restored from them, and offers already logged for the day the run is on are skipped for that one reading.
+- **Consequence**: What happens while the app is closed is not recovered; the game keeps no history of a run in progress.
+
+## 17. A row's figures run under the item's name across the whole row
+- **Context**: The figures under an item's name (counters and gains) shared the name's column and were cut off mid-number once gains were added: "+120" read as "+12".
+- **Decision**: In the Live damage panel the Triggers and Damage numbers sit on the name's line and the figures run under it across the row. One that still does not fit wraps out of sight whole.
