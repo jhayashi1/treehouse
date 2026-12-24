@@ -114,3 +114,13 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: The run is held as going for `RUN_HOLD_MS` after its controller unloads, unless the menu's controller is loaded. That controller has no variables, so the reader never saw it (see decision 22), and for 30 seconds after quitting to the menu the Live page showed a run at day 1 with the last run's tower and day cards.
 - **Decision**: `obj_ctrlMenu` is read like the shelves, through `WITHOUT_VARIABLES`.
 - **Consequence**: Leaving for the menu shows the idle page straight away. The hold still covers the moments a fight is loading.
+
+## 25. One gain figure per stat, with its breakdown on hover
+- **Context**: A stat gained both for good and for the combat showed as two figures side by side (decision 14), which read as two separate things.
+- **Decision**: `GainChips` groups an item's gains by stat into one figure for the whole change: gold with the lasting mark when all of it is kept, green when all of it is for the combat, and the plain text colour behind a half-gold, half-green dot when it is both. Its tooltip gives the value before, the kept part marked "(permanent)", the part marked "(this combat)", and the value now. The same sentence is its accessible name.
+- **Consequence**: Figures are focusable. A record that cannot say which kind a gain was shows it green with no marker.
+
+## 26. A recorded combat shows both towers and each item's stats
+- **Context**: A day's combat listed items by damage only; where they stood and what their stats were could not be seen.
+- **Decision**: In an opened day each side's tower is drawn as a 2 by 3 grid in the health-bar row (`Inventory`, compact), and a cell and its row in the damage list highlight each other. An item's picture and name show `ItemDetails` on hover or focus wherever items appear on the run's pages; a stat that changed in the combat reads "18 → 163". Places that know only the item take its stats from the recorded combat nearest that day with the same stars, then the final build (`statsInRun` in `lib/item-stats.ts`).
+- **Consequence**: Combats recorded before stats were kept show the name and stars alone.
