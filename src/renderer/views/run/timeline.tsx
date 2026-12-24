@@ -2,11 +2,13 @@ import type {JSX, ReactNode} from 'react';
 
 import {useNavigate, useSearch} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
+import {useState} from 'react';
 
 import type {DayRow} from '@/lib/run-detail';
 import type {Stat} from '@/lib/symbols';
 
 import {EncounterChip} from '@/components/encounter-chip';
+import {Inventory} from '@/components/inventory';
 import {ItemHint} from '@/components/item-details';
 import {GainChips} from '@/components/item-gains';
 import {ItemIcon} from '@/components/item-icon';
@@ -59,6 +61,9 @@ interface SideProps {
     dots?  : DotDamage;
     fatigue: number;
     items  : FightItem[];
+    // The slot of the item picked out in the tower above, and what to tell as a row is.
+    marked : null | number;
+    onMark : (slot: null | number) => void;
     owner  : string;
 }
 
@@ -129,7 +134,7 @@ const HealthBar = ({dps, hp, maxHp, name, theirs = false}: HealthBarProps): JSX.
     );
 };
 
-const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
+const Side = ({color, dots, fatigue, items, marked, onMark, owner}: SideProps): JSX.Element => {
     const itemBleed = items.reduce((sum, item) => sum + (item.counters.bleedDamageLog ?? 0), 0);
     const itemShock = items.reduce((sum, item) => sum + (item.counters.shockDmgLog ?? 0), 0);
     const effectiveDots: DotDamage = {
@@ -163,8 +168,21 @@ const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
                     <ul className='flex flex-col gap-1.5'>
                         {items.toSorted((a, b) => (b.counters.damageLog ?? 0) - (a.counters.damageLog ?? 0)).map((item) => (
                             <li
-                                className='flex items-start justify-between gap-3 text-[0.8125rem]'
+                                className='-mx-1.5 flex items-start justify-between gap-3 rounded-md px-1.5 text-[0.8125rem] data-marked:bg-foreground/8'
+                                data-marked={item.slot === marked || undefined}
                                 key={item.id}
+                                onBlur={() => {
+                                    onMark(null);
+                                }}
+                                onFocus={() => {
+                                    onMark(item.slot);
+                                }}
+                                onMouseEnter={() => {
+                                    onMark(item.slot);
+                                }}
+                                onMouseLeave={() => {
+                                    onMark(null);
+                                }}
                             >
                                 {/* The picture's column is there without the game's pictures too, so that the figures stay under the name. */}
                                 <span className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2'>
@@ -250,7 +268,10 @@ const Side = ({color, dots, fatigue, items, owner}: SideProps): JSX.Element => {
 };
 
 const Fight = ({fight}: FightProps): JSX.Element => {
+    const [marked, setMarked] = useState<null | number>(null);
     const inTower = fight.items.filter((item) => item.slot > 0);
+    const mine = inTower.filter((item) => item.team === PLAYER);
+    const theirs = inTower.filter((item) => item.team !== PLAYER);
     const hasBars = fight.playerHpEnd !== null && fight.playerMaxHp !== null && fight.enemyHpEnd !== null && fight.enemyMaxHp !== null;
     const dps = fightDps(fight);
     return (
@@ -264,6 +285,16 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                         name='You'
                     />
                 )}
+                {/* The towers face each other across the clock, as they do in the game. */}
+                {mine.length > 0 && (
+                    <Inventory
+                        compact
+                        items={mine}
+                        label='Your tower'
+                        marked={marked}
+                        onMark={setMarked}
+                    />
+                )}
                 <span
                     className='inline-flex shrink-0 items-center gap-1 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground tabular-nums'
                     title={`Fight lasted ${formatDuration(fight.durationMs)}`}
@@ -275,6 +306,15 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                     />
                     {formatDuration(fight.durationMs)}
                 </span>
+                {theirs.length > 0 && (
+                    <Inventory
+                        compact
+                        items={theirs}
+                        label={`${fight.enemyName ?? 'The opponent'}'s tower`}
+                        marked={marked}
+                        onMark={setMarked}
+                    />
+                )}
                 {hasBars && (
                     <HealthBar
                         dps={dps?.taken ?? null}
@@ -293,14 +333,18 @@ const Fight = ({fight}: FightProps): JSX.Element => {
                             color='var(--chart-1)'
                             dots={fight.enemyDots}
                             fatigue={fight.fatigue}
-                            items={inTower.filter((item) => item.team === PLAYER)}
+                            items={mine}
+                            marked={marked}
+                            onMark={setMarked}
                             owner='Damage by your items'
                         />
                         <Side
                             color='var(--chart-2)'
                             dots={fight.playerDots}
                             fatigue={fight.fatigue}
-                            items={inTower.filter((item) => item.team !== PLAYER)}
+                            items={theirs}
+                            marked={marked}
+                            onMark={setMarked}
                             owner={`Damage by ${fight.enemyName ?? 'the opponent'}`}
                         />
                     </div>
