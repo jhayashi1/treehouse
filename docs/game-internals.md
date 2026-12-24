@@ -67,7 +67,7 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 
 ## Rating
 
-- `_obf_rating` during a **ranked** run is 100 below the rating the player came in with: the game takes a stake of 100 as the run starts and gives it back with the run's result on the end screen. Verified on four consecutive ranked runs, each starting exactly 100 below the previous run's final rating, and against the end screen's own "Rating Change". Casual runs leave the rating alone.
+- `_obf_rating` during a **ranked** run is 100 below the rating the player came in with: the game takes a stake of 100 as the run starts and gives it back with the run's result on the end screen. Verified on four consecutive ranked runs, each starting exactly 100 below the previous run's final rating, and against the end screen's own "Rating Change". Casual runs leave the rating alone. The stake does not always come off before the run can be read: one run's first reading, taken 38 s before its first shop opened, still held the full rating (it was stored 100 above the rating the run before it ended on, and the game showed a change of -22 where the record gave -122). When the stake does come off has not been watched.
 
 ## Fatigue (`obj_suddenDeath`)
 

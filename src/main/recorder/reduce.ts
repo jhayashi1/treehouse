@@ -18,7 +18,8 @@ export type Action =
     | {kind: 'rating'; rating: number}
     | {kind: 'result'; result: FightResult; startedAt: number}
     | {kind: 'snapshot'; snapshot: RunSnapshot}
-    | {kind: 'start'; start: RunStart};
+    | {kind: 'start'; start: RunStart}
+    | {kind: 'startRating'; rating: number};
 
 export interface RecorderState {
     // True from the end screen until the game is back at the menu, so the finished run
@@ -216,6 +217,7 @@ const CHEST = /chest/i;
 const HEALTH_CAUSE_MS = 2000;
 // A ranked run takes this much rating as it starts and gives it back with the run's result.
 // A rating read once the run is under way is that much below what the player came in with.
+// The stake can come off some readings after the run shows, and is then seen to.
 const RANKED_STAKE = 100;
 // If obj_concede was seen within this long before a run closes, the run was conceded.
 const CONCEDE_WINDOW_MS = 10_000;
@@ -555,6 +557,12 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     if (sample.level !== null && previous.level !== null && sample.level > previous.level) {
         emit('level', {item: null, name: `level ${String(sample.level)}`}, spend());
         healthCause = {at: sample.t, item: null, name: `level ${String(sample.level)}`};
+    }
+
+    // The run's first reading is taken for one made after the stake. A rating that then falls
+    // by the stake was read before it, and is itself what the player came in with.
+    if (sample.mode === 'ranked' && !sample.endScreen && previous.rating !== null && sample.rating === previous.rating - RANKED_STAKE) {
+        actions.push({kind: 'startRating', rating: previous.rating});
     }
 
     // Potions held in inventory disappear when used. Ignore combat transitions and covered

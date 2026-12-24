@@ -44,6 +44,7 @@ export interface Database {
     runReadings     : (runId: number) => Sample[][];
     saveProgress    : (runId: number, progress: RunProgress) => void;
     setFightResult  : (runId: number, startedAt: number, result: FightResult) => void;
+    setStartRating  : (runId: number, rating: number) => void;
     shopStats       : (filter: RunFilter) => ShopStatRow[];
     startRun        : (start: RunStart, version: null | string) => number;
     transaction     : <T>(work: () => T) => T;
@@ -227,6 +228,19 @@ export const REPAIR_DOUBLE_FALLS = `
     );
 `;
 
+// A ranked run's first reading can come before the game takes its stake, and the stake was
+// added to it all the same. Such a run reads exactly the stake above what the run before it
+// ended on.
+export const REPAIR_EARLY_STAKES = `
+    UPDATE runs SET rating_before = rating_before - 100
+    WHERE mode = 'ranked' AND source IN ('live', 'both')
+      AND rating_before - 100 = (
+          SELECT p.rating_after FROM runs p
+          WHERE p.source IN ('live', 'both') AND p.ended_at <= runs.started_at
+          ORDER BY p.ended_at DESC LIMIT 1
+      );
+`;
+
 const MIGRATIONS = [
     `
     CREATE TABLE runs (
@@ -355,6 +369,7 @@ const MIGRATIONS = [
     CREATE INDEX run_readings_bytes ON run_readings(LENGTH(data));
     `,
     REPAIR_DOUBLE_FALLS,
+    REPAIR_EARLY_STAKES,
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.
@@ -556,6 +571,10 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             progress.goldSpent,
             runId
         );
+    };
+
+    const setStartRating = (runId: number, rating: number): void => {
+        db.prepare('UPDATE runs SET rating_before = ? WHERE id = ?').run(rating, runId);
     };
 
     const updateRating = (runId: number, rating: number): void => {
@@ -896,6 +915,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         runReadings,
         saveProgress,
         setFightResult,
+        setStartRating,
         shopStats,
         startRun,
         transaction,

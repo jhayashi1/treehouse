@@ -113,6 +113,19 @@ describe('ranked rating', () => {
         expect(start).toMatchObject({kind: 'start', start: {mode: 'ranked', rating: 6627}});
     });
 
+    it('takes a rating read before the stake came off as the one the run began on', () => {
+        const actions = play([{mode: 'ranked', rating: 6695}, {mode: 'ranked', rating: 6695}, {mode: 'ranked', rating: 6595}, {mode: 'ranked', rating: 6595}]);
+
+        expect(actions.filter((action) => action.kind === 'startRating')).toEqual([{kind: 'startRating', rating: 6695}]);
+    });
+
+    it('reads nothing into a rating that moves otherwise, or on the end screen', () => {
+        const moved = play([{mode: 'ranked', rating: 6595}, {mode: 'ranked', rating: 6573}, {mode: 'casual', rating: 6473}]);
+        const scored = play([{mode: 'ranked', rating: 6595}, {endScreen: true, mode: 'ranked', phase: 'end', rating: 6495}]);
+
+        expect([...moved, ...scored].filter((action) => action.kind === 'startRating')).toEqual([]);
+    });
+
     it('has no rating to correct when none was read', () => {
         const [start] = play([{mode: 'ranked', rating: null}]);
 

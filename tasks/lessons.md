@@ -67,3 +67,7 @@
 ## Keep the record in the repo
 - **What happened**: Decisions and findings from a long session lived only in the conversation.
 - **Rule**: Record a settled decision or a verified fact about the game in `docs/` and `AGENTS.md` in the same commit as the change. See AGENTS.md 9.
+
+## A rule checked on four runs is not a law
+- **What happened**: The ranked stake was added to every run's first rating because four runs in a row read 100 low from their first reading. A fifth was read before the game took the stake, and its change read 100 too low.
+- **Rule**: When a correction rests on when the game does something, find the moment it does it, or make the rule notice the other order. Say in the decision how many cases it rests on.

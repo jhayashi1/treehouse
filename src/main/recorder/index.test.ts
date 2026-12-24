@@ -185,6 +185,24 @@ describe('recorder', () => {
         expect(db.countRuns()).toBe(0);
     });
 
+    it('stores the rating a ranked run began on when the stake comes off after its first reading', () => {
+        const db = openDatabase(':memory:');
+        const recorder = createRecorder(db, new Map());
+
+        recorder.push({...base, day: 1, mode: 'ranked', rating: 6695, t: 0}, null);
+        const id = recorder.runId() ?? 0;
+        expect(db.getRun(id)?.run.rating_before).toBe(6795);
+
+        expect(recorder.push({...base, day: 1, mode: 'ranked', rating: 6595, t: 1000}, null)).toBe(true);
+        expect(db.getRun(id)?.run.rating_before).toBe(6695);
+
+        // Picked up again by a restarted app, it is the same run.
+        const restarted = createRecorder(db, new Map());
+        restarted.push({...base, day: 2, mode: 'ranked', rating: 6595, t: 2000}, null);
+        expect(restarted.runId()).toBe(id);
+        expect(db.countRuns()).toBe(1);
+    });
+
     it('records average enemy rating and updates rating_after when the end screen finishes scoring', () => {
         const db = openDatabase(':memory:');
         const recorder = createRecorder(db, new Map());

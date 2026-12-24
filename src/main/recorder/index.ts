@@ -109,6 +109,9 @@ export const createRecorder = (db: Database, observedNames: Map<string, string>)
             case 'snapshot':
                 db.addSnapshot(runId, action.snapshot);
                 return false;
+            case 'startRating':
+                db.setStartRating(runId, action.rating);
+                return true;
         }
     };
 
