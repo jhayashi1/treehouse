@@ -43,6 +43,6 @@ export const StatTile = ({accent, glow = false, hint, icon, label, progress, val
                 />
             </div>
         )}
-        {hint && <div className='mt-2 truncate text-xs text-muted-foreground tabular-nums'>{hint}</div>}
+        {hint && <div className='mt-2 text-xs leading-4 text-muted-foreground tabular-nums'>{hint}</div>}
     </div>
 );

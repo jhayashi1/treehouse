@@ -138,10 +138,19 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
     const won = fights.filter((fight) => fight.result === 'win').length;
     const lost = fights.filter((fight) => fight.result === 'loss').length;
     const recorded = run.source !== 'save';
-    const dayHint = [
-        fights.length > 0 ? `${plural(won, 'fight')} won, ${String(lost)} lost` : null,
-        run.avgEnemyRating !== null ? `Avg opp ${formatNumber(run.avgEnemyRating)}` : null,
-    ].filter((part) => part !== null).join(' · ') || undefined;
+    const dayHint = fights.length > 0 || run.avgEnemyRating !== null
+        ? (
+            <span className='flex flex-col gap-0.5'>
+                {fights.length > 0 && (
+                    <>
+                        <span>{plural(won, 'win')}</span>
+                        <span>{plural(lost, 'loss', 'losses')}</span>
+                    </>
+                )}
+                {run.avgEnemyRating !== null && <span>{`Avg opp ${formatNumber(run.avgEnemyRating)}`}</span>}
+            </span>
+        )
+        : undefined;
     return (
         <div className='grid grid-cols-3 gap-3 xl:grid-cols-6'>
             <StatTile
