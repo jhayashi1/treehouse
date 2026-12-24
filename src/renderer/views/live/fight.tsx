@@ -4,12 +4,14 @@ import {useState} from 'react';
 
 import type {Sort} from '@/lib/sort';
 
+import {GainChips} from '@/components/item-gains';
 import {ItemIcon} from '@/components/item-icon';
 import {SortButton, SortHeader} from '@/components/sort-header';
 import {CounterChips} from '@/components/stat-figure';
 import {StatIcon} from '@/components/stat-icon';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
 import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
+import {gainsBetween, gainsGiven} from '@/lib/gains';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
 import {cn} from '@/lib/utils';
 
@@ -19,12 +21,14 @@ import {ITEM_COUNTERS} from '../../../shared/live';
 import {Panel} from './scenery';
 
 interface DamagePanelProps {
+    // Each item's stats before this fight began, by instance id.
+    before : ReadonlyMap<number, Record<string, number>>;
     // What fatigue has dealt to each side, which is in neither side's total.
     fatigue: number;
-    items: LiveItem[];
-    title: string;
+    items  : LiveItem[];
+    title  : string;
     // All the damage this side has done, which can be more than its items account for.
-    total: number;
+    total  : number;
 }
 
 interface HealthProps {
@@ -37,8 +41,10 @@ interface HealthProps {
 }
 
 interface ItemRowProps {
-    item: LiveItem;
-    most: number;
+    before: ReadonlyMap<number, Record<string, number>>;
+    item  : LiveItem;
+    most  : number;
+    tower : LiveItem[];
 }
 
 // One side's health in the game's color for it. The bar is not animated: the reading
@@ -83,8 +89,10 @@ export const Health = ({bar, name, pace, theirs = false}: HealthProps): JSX.Elem
     </div>
 );
 
-const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
+const ItemRow = ({before, item, most, tower}: ItemRowProps): JSX.Element => {
     const damage = item.counters.damageLog ?? 0;
+    const own = gainsBetween(before.get(item.id) ?? item.stats, item.stats);
+    const given = gainsGiven(item, tower, before);
     return (
         <TableRow className='relative h-11.5 border-0 hover:bg-foreground/4'>
             <TableCell className='py-0 pr-1 pl-0'>
@@ -105,10 +113,18 @@ const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
                     </span>
                     <span className='min-w-0'>
                         <span className='block truncate text-sm leading-5 font-semibold'>{item.name}</span>
-                        <CounterChips
-                            className='flex h-5 flex-nowrap gap-x-2 text-xs text-muted-foreground empty:hidden'
-                            counters={item.counters}
-                        />
+                        <span className='flex h-5 items-center gap-x-2 overflow-hidden text-xs text-muted-foreground empty:hidden'>
+                            <CounterChips
+                                className='flex flex-nowrap gap-x-2 empty:hidden'
+                                counters={item.counters}
+                            />
+                            {(own.length > 0 || given.length > 0) && (
+                                <GainChips
+                                    given={given}
+                                    own={own}
+                                />
+                            )}
+                        </span>
                     </span>
                 </span>
             </TableCell>
@@ -129,7 +145,7 @@ const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
 };
 
 // What each item in one tower has done so far, beside that tower.
-export const DamagePanel = ({fatigue, items, title, total}: DamagePanelProps): JSX.Element => {
+export const DamagePanel = ({before, fatigue, items, title, total}: DamagePanelProps): JSX.Element => {
     const [sort, setSort] = useState<Sort>({descending: true, key: 'damageLog'});
     const onSort = (key: string): void => {
         // Names read best from the top; a counter is asked for its largest first.
@@ -219,9 +235,11 @@ export const DamagePanel = ({fatigue, items, title, total}: DamagePanelProps): J
                 <TableBody>
                     {sortLiveItems(items, sort).map((item) => (
                         <ItemRow
+                            before={before}
                             item={item}
                             key={item.id}
                             most={most}
+                            tower={items}
                         />
                     ))}
                     {fatigue > 0 && (

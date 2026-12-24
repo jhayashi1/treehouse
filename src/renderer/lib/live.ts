@@ -4,11 +4,14 @@ import type {Sample} from '../../shared/live';
 import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
+import {statsBefore} from './gains';
 import {damagePace, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
 export interface LiveView extends LiveState {
+    // Each item's stats before the fight under way, by instance id.
+    before    : ReadonlyMap<number, Record<string, number>>;
     // The game has the run covered, so the items shown are the ones last seen.
     outOfSight: boolean;
     pace      : DamagePace | null;
@@ -16,6 +19,7 @@ export interface LiveView extends LiveState {
 
 let state: LiveView | null = null;
 let readings: Sample[] = [];
+let before: ReadonlyMap<number, Record<string, number>> = new Map();
 const listeners = new Set<() => void>();
 
 const publish = (next: LiveState): void => {
@@ -23,8 +27,13 @@ const publish = (next: LiveState): void => {
     const seen = state?.runId === next.runId ? state.sample : null;
     readings = recentReadings(readings, sample);
     const outOfSight = isOutOfSight(seen, sample);
+    // A run that is out of sight has no items to read, so what was known stands.
+    if (sample && !outOfSight) {
+        before = statsBefore(before, sample.items, sample.phase === 'combat');
+    }
     state = {
         ...next,
+        before,
         outOfSight,
         pace  : damagePace(readings),
         sample: sample && outOfSight ? {...sample, items: seen.items, slots: seen.slots} : sample,

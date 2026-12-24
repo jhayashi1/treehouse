@@ -1,0 +1,55 @@
+import type {LiveItem, Neighbour} from '../../shared/live';
+
+import {ITEM_STATS} from '../../shared/live';
+
+// What an item's stats have changed by. The game keeps no tally of what an item gave to
+// another; it changes the stat on the item that received it. So what a supporting item
+// such as Dream Catcher has done is read off the neighbour it acts on.
+
+export interface Gain {
+    from: number;
+    stat: string;
+    to  : number;
+}
+
+export interface NeighbourGain {
+    gains    : Gain[];
+    neighbour: LiveItem;
+    where    : Neighbour;
+}
+
+type Stats = Record<string, number>;
+
+const TOWER_WIDTH = 2;
+const TOWER_SLOTS = 6;
+// A stat is stored as a fraction, and cooldowns shrink by a twentieth at a time.
+const NOTICEABLE = 0.005;
+
+// The stats that differ between two readings of an item, in the game's usual order.
+export const gainsBetween = (from: Stats, to: Stats): Gain[] => ITEM_STATS
+    .filter((stat) => stat in from && stat in to && Math.abs(to[stat] - from[stat]) >= NOTICEABLE)
+    .map((stat) => ({from: from[stat], stat, to: to[stat]}));
+
+// The slot beside a tower slot, or null at the tower's edge. Slots run left to right and
+// top to bottom, two to a row: 1 to 6 on the player's tower and 7 to 12 on the opponent's.
+export const neighbourSlot = (slot: number, where: Neighbour): null | number => {
+    const index = (slot - 1) % TOWER_SLOTS;
+    const column = index % TOWER_WIDTH;
+    const step = {above: -TOWER_WIDTH, below: TOWER_WIDTH, left: -1, right: 1}[where];
+    const moved = index + step;
+    const offEdge = moved < 0 || moved >= TOWER_SLOTS || (where === 'left' && column === 0) || (where === 'right' && column === TOWER_WIDTH - 1);
+    return slot < 1 || offEdge ? null : slot - index + moved;
+};
+
+// What has changed, since the given earlier stats, on the neighbours an item acts on.
+export const gainsGiven = (item: LiveItem, tower: LiveItem[], earlier: ReadonlyMap<number, Stats>): NeighbourGain[] => item.buffs.flatMap((where) => {
+    const slot = neighbourSlot(item.slot, where);
+    const neighbour = tower.find((other) => other.team === item.team && other.slot === slot);
+    const gains = neighbour ? gainsBetween(earlier.get(neighbour.id) ?? neighbour.stats, neighbour.stats) : [];
+    return neighbour && gains.length > 0 ? [{gains, neighbour, where}] : [];
+});
+
+// Each item's stats as they stood before the fight under way: the last reading outside a
+// fight, or the first one in it for an item not seen until then.
+export const statsBefore = (known: ReadonlyMap<number, Stats>, items: LiveItem[], fighting: boolean): ReadonlyMap<number, Stats> => new Map(items
+    .map((item): [number, Stats] => [item.id, fighting ? known.get(item.id) ?? item.stats : item.stats]));

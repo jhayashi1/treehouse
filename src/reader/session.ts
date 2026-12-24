@@ -9,6 +9,7 @@ import {descendantsOf, packKey} from './datawin';
 import {fatigueDealt} from './fatigue';
 import {KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
 import {heapRegions, pointerBytes, scan} from './scan';
+import {currentStats} from './stats';
 import {SPECIAL_SLOT_PARENT, specialSlotKey, towerSlot} from './tower';
 import {findProcess, mainModule, openProcess, readPointer} from './win32';
 
@@ -279,6 +280,9 @@ export const attach = (): null | Session => {
         return value === null ? [] : [[stat, value]];
     }));
 
+    const tempStats = (vars: Vars): Record<string, number> => Object
+        .fromEntries(ITEM_STATS.map((stat) => [stat, numberIn(vars, `${stat}Temp`) ?? 0]));
+
     const rerollOf = (instance: Instance | undefined): null | RerollState => {
         const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
         const price = numberIn(vars, 'price');
@@ -358,7 +362,7 @@ export const attach = (): null | Session => {
                     price   : numberIn(vars, 'price') ?? 0,
                     slot    : numberIn(vars, 'slot') ?? 0,
                     stars   : numberIn(vars, 'triple') ?? 0,
-                    stats   : fields(vars, ITEM_STATS),
+                    stats   : currentStats(fields(vars, ITEM_STATS), tempStats(vars)),
                     team    : numberIn(vars, 'team') ?? 0,
                 });
             }
