@@ -41,6 +41,8 @@ interface HealthProps {
     average: null | number;
     // Null in the moments when the game is setting the fight up.
     bar  : HpBar | null;
+    // What is known of this side beyond its name, to stand right beside it.
+    beside?: ReactNode;
     name : string;
     // The damage this side deals each second of the fight, once there is enough of it to tell.
     pace : null | number;
@@ -56,10 +58,11 @@ interface ItemRowProps {
 
 // One side's health in the game's color for it. The bar is not animated: the reading
 // changes several times a second, and a bar that eases is always behind.
-export const Health = ({average, bar, name, pace, theirs = false}: HealthProps): JSX.Element => (
+export const Health = ({average, bar, beside, name, pace, theirs = false}: HealthProps): JSX.Element => (
     <div className='min-w-0 flex-1'>
         <div className={cn('flex h-7 items-baseline gap-3', theirs && 'flex-row-reverse')}>
             <h2 className='truncate px-1 text-lg game-lettering'>{name}</h2>
+            {beside}
             {pace !== null && (
                 <span
                     className='shrink-0 px-1 text-xs tabular-nums game-lettering'

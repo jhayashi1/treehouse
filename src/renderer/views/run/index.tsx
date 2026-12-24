@@ -264,7 +264,7 @@ export const RunDetail = (): JSX.Element => {
         );
     }
 
-    const {events, fights, gold, run} = detail.data;
+    const {events, fights, gold, opponents, run} = detail.data;
     const recorded = run.source !== 'save';
     const rerollCounts = countRerolls(events);
     const rerolls = rerollCounts.free + rerollCounts.paid;
@@ -341,6 +341,7 @@ export const RunDetail = (): JSX.Element => {
                             build={run.items}
                             events={events}
                             fights={fights}
+                            opponents={opponents}
                         />
                     </>
                 )}
