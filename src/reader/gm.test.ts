@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {Read} from './gm';
 
-import {decodeRValue, KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
+import {decodeRValue, KIND, locateString, readArray, readNumber, readString, readVarMap, unmask} from './gm';
 
 // A stand-in for process memory: blocks of bytes at made-up addresses.
 const memoryOf = (blocks: Record<number, Buffer>): Read => (address, length) => {
@@ -91,6 +91,12 @@ describe('readNumber and readString', () => {
 
     it('follows a string value to its text', () => {
         expect(readString(read, 0x3000)).toBe('Petal Staff');
+    });
+
+    it('says where a string is and how long, without reading its text', () => {
+        expect(locateString(read, 0x3000)).toEqual({length: 11, text: 0x4000});
+        expect(locateString(read, 0x5000)).toBeNull();
+        expect(locateString(read, undefined)).toBeNull();
     });
 
     it('returns null for a missing variable or the wrong kind of value', () => {

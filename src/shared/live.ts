@@ -73,6 +73,9 @@ export interface FightRecord {
     // Missing for fights recorded before it was kept.
     fightMs?        : number;
     items           : FightItem[];
+    // The opponent as they came into the fight. Missing for fights recorded before this
+    // was read, and when the game held no record of them.
+    opponent?       : Opponent;
     // Status damage dealt by the enemy to the player tower.
     playerDots?     : DotDamage;
     playerHpEnd     : null | number;
@@ -118,6 +121,62 @@ export interface LiveItem {
 }
 
 export type Neighbour = 'above' | 'below' | 'left' | 'right';
+
+// An opponent as they came into a combat, from the record of their run the game holds for
+// it. Only the fields named here are ever taken from that record: it also has the
+// opponent's account id, which is never read out of it.
+export interface Opponent {
+    // The day of their run the record was made on.
+    day        : null | number;
+    // The record's own damage-a-second figures, by what follows dps_ in their names: 3, 6,
+    // 9, 12 and final. What the game measures with each is not verified.
+    dps        : Record<string, number>;
+    // The skills they took in encounters, earliest first.
+    encounters : OpponentEncounter[];
+    gold       : null | number;
+    income     : null | number;
+    // Their tower as it stood before the combat.
+    items      : OpponentItem[];
+    level      : null | number;
+    lives      : null | number;
+    luck       : null | number;
+    maxHp      : null | number;
+    name       : null | string;
+    // Named as the player's is, e.g. perk24.
+    perk       : null | string;
+    rating     : null | number;
+    // The record's shockdmg.
+    shockDamage: null | number;
+    // The special slots on their tower.
+    slots      : OpponentSlot[];
+    trophies   : null | number;
+}
+
+export interface OpponentEncounter {
+    day: number;
+    // The skill as the game's own record of a run names it, by its picture without spr_.
+    key: string;
+}
+
+export interface OpponentItem {
+    // Game object name without the obj_ prefix, e.g. huntersTome.
+    item    : string;
+    // The record's own figure. With stars it is more than the price read off the item.
+    price   : number;
+    rotation: number;
+    // 7 to 12, as the opponent's tower is numbered in a combat.
+    slot    : number;
+    stars   : number;
+    // The item's stats before the combat. The record leaves out haste and slow.
+    stats   : Record<string, number>;
+}
+
+export interface OpponentSlot {
+    // Named as a SpecialSlot is, e.g. night.
+    key : string;
+    // 7 to 12.
+    slot: number;
+}
 
 export type Phase = 'between' | 'combat' | 'end' | 'menu' | 'shop';
 
@@ -206,6 +265,10 @@ export interface Sample {
     mode            : RunMode;
     // What is on the shop's shelves. Items offered by a chest or as a reward are in rewards.
     offers          : ShopOffer[];
+    // The opponent on screen, as the game's record has them. Null when no opponent is on
+    // screen or the game holds no record of them; missing in readings captured before it
+    // was read.
+    opponent?       : null | Opponent;
     packs           : string[];
     perk            : null | string;
     phase           : Phase;

@@ -1,4 +1,4 @@
-import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Neighbour, Phase, Potion, RerollState, Sample, ShopOffer, SpecialSlot} from '../shared/live';
+import type {EncounterCharacter, EncounterSkill, HpBar, LiveItem, Neighbour, Opponent, Phase, Potion, RerollState, Sample, ShopOffer, SpecialSlot} from '../shared/live';
 import type {RunMode} from '../shared/types';
 import type {Calibration} from './calibrate';
 import type {Region} from './win32';
@@ -7,7 +7,8 @@ import {ITEM_COUNTERS, ITEM_STATS} from '../shared/live';
 import {calibrate, resolveRuntimeNames} from './calibrate';
 import {descendantsOf, packKey} from './datawin';
 import {fatigueDealt} from './fatigue';
-import {KIND, readArray, readNumber, readString, readVarMap, unmask} from './gm';
+import {KIND, locateString, readArray, readCString, readNumber, readString, readVarMap, unmask} from './gm';
+import {parseOpponent} from './opponent';
 import {heapRegions, pointerBytes, scan} from './scan';
 import {currentStats} from './stats';
 import {SPECIAL_SLOT_PARENT, specialSlotKey, towerSlot} from './tower';
@@ -74,6 +75,13 @@ const WITHOUT_VARIABLES = [...SHELVES, MENU];
 // The only global variables this reader touches. The game also keeps sign-in tokens in
 // its globals, and those are never read.
 const MASKED = ['gold', 'trophies', 'lives', 'day', 'income', 'level', 'playerxp', 'playermaxxp', 'luck', 'playermaxhp', 'rating'];
+// The game's record of the opponent. It holds that player's account id among much else, so
+// its text goes to parseOpponent, which takes the fields it names, and nowhere else. The
+// globals named like it are not it: enemyStatsJson and enemyEncounterJson hold the
+// player's own record.
+const OPPONENT_RECORD = 'enemyString';
+// A record is 1 to 2 KB. Anything far longer is not one.
+const MAX_OPPONENT_RECORD = 65_536;
 const OFFER_NAME = /^obj_(.+)Shop$/;
 // The flags an item carries for the neighbours it acts on.
 const NEIGHBOURS: [string, Neighbour][] = [['buffTop', 'above'], ['buffBot', 'below'], ['buffLeft', 'left'], ['buffRight', 'right']];
@@ -144,6 +152,7 @@ export const attach = (): null | Session => {
     let lastFullScan = 0;
     let lastInstanceCount = 0;
     let lastPhase = '';
+    let knownOpponent: null | {length: number; opponent: Opponent; text: number} = null;
     let nextNameRetry = 0;
     let runSeenAt = Number.NEGATIVE_INFINITY;
 
@@ -287,6 +296,25 @@ export const attach = (): null | Session => {
         return null;
     };
 
+    // The game has the next opponent's record from the start of the day, a shop before the
+    // combat, and swaps in the one after as the opponent leaves the screen. So it is given
+    // out only while the opponent it names is on screen. It stays put for that long and is
+    // read and parsed once, until the string is somewhere else or of another length. The
+    // game was seen to put a later record where an earlier one had been, so nothing is
+    // kept from one opponent to the next.
+    const opponentOf = (globals: undefined | Vars, name: null | string): null | Opponent => {
+        const place = name === null ? null : locateString(read, globals?.get(slot(OPPONENT_RECORD) ?? -1));
+        if (!place || place.length <= 0 || place.length > MAX_OPPONENT_RECORD) {
+            knownOpponent = null;
+            return null;
+        }
+        if (knownOpponent?.text !== place.text || knownOpponent.length !== place.length) {
+            const opponent = parseOpponent(readCString(read, place.text, place.length + 1) ?? '');
+            knownOpponent = opponent && {...place, opponent};
+        }
+        return knownOpponent?.opponent.name === name ? knownOpponent.opponent : null;
+    };
+
     const fatigueOf = (instance: Instance | undefined): number => {
         const vars = instance ? readVarMap(read, instance.map) ?? undefined : undefined;
         return numberIn(vars, 'start') === 1 ? fatigueDealt(numberIn(vars, 'damage') ?? 0, numberIn(vars, 'dmgcounter') ?? 0) : 0;
@@ -418,6 +446,7 @@ export const attach = (): null | Session => {
             .map((entry) => packKey(calibration.objectNames.at(entry.number ?? -1) ?? ''))
             .filter((key) => key !== null);
         const perk = numberIn(globals, 'perkSelected');
+        const enemyName = inRun ? opponentName(instances) : null;
 
         // A change of phase usually spawns objects in fresh memory, so look everywhere next time.
         if (phase !== lastPhase) {
@@ -431,7 +460,7 @@ export const attach = (): null | Session => {
             encounter,
             endScreen,
             enemy           : inRun ? hpBar(named('obj_enemyHp')) : null,
-            enemyName       : inRun ? opponentName(instances) : null,
+            enemyName,
             fatigue         : phase === 'combat' ? fatigueOf(named('obj_suddenDeath')) : 0,
             gold            : masked('gold'),
             income          : masked('income'),
@@ -444,6 +473,7 @@ export const attach = (): null | Session => {
             maxHp           : masked('playermaxhp'),
             mode            : describeMode(flag('duos'), flag('endless'), flag('ranked')),
             offers,
+            opponent        : opponentOf(globals, enemyName),
             packs,
             perk            : perk === null ? null : `perk${String(perk)}`,
             phase,
