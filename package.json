@@ -1,6 +1,6 @@
 {
     "name": "treehouse",
-    "version": "0.0.1",
+    "version": "1.0.0",
     "description": "An Oaken Tower companion",
     "main": "./out/main/index.js",
     "type": "module",
