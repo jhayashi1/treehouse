@@ -87,6 +87,17 @@ export const describeFight = (fight: FightRecord): string => {
     return won ? `${outcome} with ${margin}` : `${outcome}, they had ${margin}`;
 };
 
+// Who a day's fight was against and how it went, in a few words. Null for a day with no
+// fight on record. The last fight speaks for a day that had more than one.
+export const describeDayFight = (fights: FightRecord[]): null | string => {
+    const fight = fights.at(-1);
+    if (!fight) {
+        return null;
+    }
+    const verb = {loss: 'Lost to', unknown: 'Fought', win: 'Beat'}[fight.result];
+    return `${verb} ${fight.enemyName ?? 'an opponent'}`;
+};
+
 // What is on record for the run, followed by what has happened since it was last read.
 export const joinEvents = (stored: RunEvent[], live: RunEvent[]): RunEvent[] => {
     const last = stored.at(-1)?.t ?? 0;

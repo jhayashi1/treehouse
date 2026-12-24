@@ -65,9 +65,12 @@ const whatFaces = ({encounter, items, offers, phase, rewards}: Sample): Facing =
     return phase === 'shop' || offers.length > 0 ? 'shop' : 'nothing';
 };
 
+// The sizes of everything drawn to the game's measure hang on --t, which is one unit of the
+// tower. The page is a container in both directions, so that the day cards can be sized by
+// the height the window has.
 const Layout = ({children}: LayoutProps): JSX.Element => (
-    <div className='@container h-full overflow-y-auto stage-colors bg-background'>
-        <div className='flex min-h-full flex-col'>{children}</div>
+    <div className='h-full overflow-y-auto stage-colors bg-background [container-type:size]'>
+        <div className='flex min-h-full flex-col [--t:0.58px] @min-[56rem]:[--t:0.74px] @min-[72rem]:[--t:1px]'>{children}</div>
     </div>
 );
 

@@ -4,13 +4,15 @@ import type {GoldPoint} from '../../shared/types';
 // Shapes one run's recorded data for the run detail page.
 
 export interface DayRow {
-    bought  : RunEvent[];
-    day     : number;
-    gained  : number;
-    other   : RunEvent[];
-    rerolls : number;
-    results : FightResult[];
-    spent   : number;
+    bought     : RunEvent[];
+    day        : number;
+    // The rerolls that cost nothing, which are among the day's rerolls.
+    freeRerolls: number;
+    gained     : number;
+    other      : RunEvent[];
+    rerolls    : number;
+    results    : FightResult[];
+    spent      : number;
 }
 
 export interface GoldSeries {
@@ -47,14 +49,16 @@ export const dayRows = (events: RunEvent[], fights: FightRecord[]): DayRow[] => 
         .sort((a, b) => a - b);
     return days.map((day) => {
         const todays = events.filter((event) => event.day === day && event.type !== 'offer');
+        const rerolls = todays.filter((event) => event.type === 'reroll');
         return {
-            bought : todays.filter((event) => event.type === 'buy'),
+            bought     : todays.filter((event) => event.type === 'buy'),
             day,
-            gained : todays.reduce((sum, event) => sum + Math.max(event.gold, 0), 0),
-            other  : todays.filter((event) => ['encounter', 'gain', 'level', 'lose', 'sell', 'upgrade'].includes(event.type)),
-            rerolls: todays.filter((event) => event.type === 'reroll').length,
-            results: fights.filter((fight) => fight.day === day).map((fight) => fight.result),
-            spent  : todays.reduce((sum, event) => sum + Math.max(-event.gold, 0), 0),
+            freeRerolls: rerolls.filter((event) => event.gold === 0).length,
+            gained     : todays.reduce((sum, event) => sum + Math.max(event.gold, 0), 0),
+            other      : todays.filter((event) => ['encounter', 'gain', 'level', 'lose', 'sell', 'upgrade'].includes(event.type)),
+            rerolls    : rerolls.length,
+            results    : fights.filter((fight) => fight.day === day).map((fight) => fight.result),
+            spent      : todays.reduce((sum, event) => sum + Math.max(-event.gold, 0), 0),
         };
     });
 };

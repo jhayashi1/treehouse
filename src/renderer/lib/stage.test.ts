@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample} from '../../shared/live';
 
-import {damageDealt, damagePace, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {damageDealt, damagePace, describeDayFight, describeFight, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -123,6 +123,17 @@ describe('describeFight', () => {
         expect(describeFight({...fight, enemyHpEnd: 100, result: 'loss'})).toBe('Lost in 9 seconds, they had 20% health left');
         expect(describeFight({...fight, playerHpEnd: null})).toBe('Won in 9 seconds');
         expect(describeFight({...fight, durationMs: 900, result: 'unknown'})).toBe('Not seen to the end, after 1 second');
+    });
+});
+
+describe('describeDayFight', () => {
+    const fight: FightRecord = {day: 1, durationMs: 9200, enemyHpEnd: 0, enemyMaxHp: 500, enemyName: 'Maelle', fatigue: 0, items: [], playerHpEnd: 300, playerMaxHp: 500, result: 'win', startedAt: 0, totalDamage: 0, totalDamageEnemy: 0};
+
+    it('names the opponent and the result, going by the day\'s last fight', () => {
+        expect(describeDayFight([fight])).toBe('Beat Maelle');
+        expect(describeDayFight([fight, {...fight, enemyName: 'Bocary', result: 'loss'}])).toBe('Lost to Bocary');
+        expect(describeDayFight([{...fight, enemyName: null, result: 'unknown'}])).toBe('Fought an opponent');
+        expect(describeDayFight([])).toBeNull();
     });
 });
 

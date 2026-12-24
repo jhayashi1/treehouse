@@ -59,6 +59,7 @@ describe('dayRows', () => {
                 event(2, 'offer', 0, 'boneClub'),
                 event(2, 'buy', -35, 'brewToday'),
                 event(2, 'reroll', -3),
+                event(2, 'reroll', 0),
                 event(3, 'income', 45),
                 event(3, 'gain', 0, 'huntersTome'),
             ],
@@ -66,7 +67,7 @@ describe('dayRows', () => {
         );
 
         expect(rows).toHaveLength(2);
-        expect(rows[0]).toMatchObject({day: 2, gained: 0, rerolls: 1, results: ['loss'], spent: 38});
+        expect(rows[0]).toMatchObject({day: 2, freeRerolls: 1, gained: 0, rerolls: 2, results: ['loss'], spent: 38});
         expect(rows[0].bought.map((bought) => bought.item)).toEqual(['brewToday']);
         expect(rows[1]).toMatchObject({day: 3, gained: 45, results: [], spent: 0});
         expect(rows[1].other.map((other) => other.item)).toEqual(['huntersTome']);

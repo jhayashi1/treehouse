@@ -192,6 +192,9 @@ const start = (): void => {
     refreshIcons();
 };
 
+// Keep dev and packaged builds on the same AppData folder regardless of productName.
+app.setPath('userData', join(app.getPath('appData'), 'oaken-tracker'));
+
 if (app.requestSingleInstanceLock()) {
     app.on('second-instance', () => {
         const [window] = BrowserWindow.getAllWindows();

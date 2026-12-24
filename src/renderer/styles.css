@@ -181,6 +181,16 @@
     --theirs: #d0413a;
 }
 
+/*
+ * How tall a day card on the Live page is: the window's height, less the top bar, what a
+ * fight takes when its panels are no taller than its towers, and the heading and padding
+ * of the strip the cards are in. It follows the window alone, so the cards keep their size
+ * all run, and a window too short for it scrolls.
+ */
+@utility day-card-size {
+    --day-card: clamp(10.5rem, calc(100cqh - var(--t) * 381 - 14.75rem), 19rem);
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
