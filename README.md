@@ -58,4 +58,4 @@ bun run start
 
 - **App data**: Stored under `%APPDATA%\treehouse` (`tracker.db`, `settings.json`, and extracted `icons.json`) for both dev and packaged builds (automatically migrated from `%APPDATA%\oaken-tracker` on first launch).
 - **App icons**: Located in `build/icon.png` (window icon) and `build/icon.ico` (Windows executable and NSIS installer).
-- **Releases**: Trigger the **Release** GitHub Actions workflow (`patch`, `minor`, or `major`) to run lint/types/tests, bump and tag `package.json`, and publish the Windows installer and `latest.yml`.
+- **Releases**: Pushes to `main` (or a manual run of the **Release** GitHub Actions workflow) run lint/types/tests and then `semantic-release`, which increments the version from Conventional Commits, generates release notes containing all commit messages, commits and tags `package.json`, and publishes the Windows installer and `latest.yml`.
