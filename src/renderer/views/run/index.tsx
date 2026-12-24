@@ -2,6 +2,7 @@ import type {JSX} from 'react';
 
 import {Link, useNavigate, useParams} from '@tanstack/react-router';
 import {ArrowLeft, Info, SearchX, Trash2} from 'lucide-react';
+import {motion} from 'motion/react';
 import {useState} from 'react';
 
 import {Page} from '@/components/page';
@@ -12,6 +13,7 @@ import {StatIcon} from '@/components/stat-icon';
 import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Button} from '@/components/ui/button';
+import {NumberTicker} from '@/components/ui/number-ticker';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Switch} from '@/components/ui/switch';
 import {keepFilters} from '@/lib/filters';
@@ -136,6 +138,15 @@ const TrophyRack = ({trophies}: {trophies: number}): JSX.Element => (
     </span>
 );
 
+const PAGE_ENTER = {duration: 0.22, ease: [0.22, 1, 0.36, 1]} as const;
+const TICKER_LIMIT = 10_000;
+
+const ticked = (value: null | number): JSX.Element | string => (
+    value !== null && Math.abs(value) < TICKER_LIMIT
+        ? <NumberTicker value={value} />
+        : formatOptional(value)
+);
+
 const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
     const won = fights.filter((fight) => fight.result === 'win').length;
     const lost = fights.filter((fight) => fight.result === 'loss').length;
@@ -162,28 +173,35 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                 icon={<StatIcon stat='trophies' />}
                 label='Trophies'
                 progress={percent(run.trophies ?? 0, WIN_TROPHIES)}
-                value={`${formatOptional(run.trophies)} / ${String(WIN_TROPHIES)}`}
+                value={run.trophies === null
+                    ? `- / ${String(WIN_TROPHIES)}`
+                    : (
+                        <>
+                            <NumberTicker value={run.trophies} />
+                            {` / ${String(WIN_TROPHIES)}`}
+                        </>
+                    )}
             />
             <StatTile
                 icon={<StatIcon stat='lives' />}
                 label='Lives left'
-                value={formatOptional(run.lives)}
+                value={ticked(run.lives)}
             />
             <StatTile
                 hint={dayHint}
                 icon={<StatIcon stat='day' />}
                 label='Last day'
-                value={formatOptional(run.finalDay)}
+                value={ticked(run.finalDay)}
             />
             <StatTile
                 icon={<StatIcon stat='level' />}
                 label='Level'
-                value={formatOptional(run.level)}
+                value={ticked(run.level)}
             />
             <StatTile
                 icon={<StatIcon stat='maxhp' />}
                 label='Max health'
-                value={formatOptional(run.maxHp)}
+                value={ticked(run.maxHp)}
             />
             {recorded
                 ? (
@@ -191,7 +209,7 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                         hint={`${formatOptional(run.goldSpent)} spent, ${plural(rerolls, 'reroll')}`}
                         icon={<StatIcon stat='gold' />}
                         label='Gold gained'
-                        value={formatOptional(run.goldGained)}
+                        value={ticked(run.goldGained)}
                     />
                 )
                 : (
@@ -199,7 +217,7 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                         hint='Gold each day'
                         icon={<StatIcon stat='income' />}
                         label='Income'
-                        value={formatOptional(run.income)}
+                        value={ticked(run.income)}
                     />
                 )}
         </div>
@@ -322,7 +340,12 @@ export const RunDetail = (): JSX.Element => {
             )}
             title={`Run on ${formatDate(run.playedOn)}`}
         >
-            <div className='flex flex-col gap-4'>
+            <motion.div
+                animate={{opacity: 1, y: 0}}
+                className='flex flex-col gap-4'
+                initial={{opacity: 0, y: 6}}
+                transition={PAGE_ENTER}
+            >
                 <RunFacts
                     fights={upTo(detail.data.fights, false)}
                     rerolls={rerolls}
@@ -367,7 +390,7 @@ export const RunDetail = (): JSX.Element => {
                         />
                     </>
                 )}
-            </div>
+            </motion.div>
         </Page>
     );
 };

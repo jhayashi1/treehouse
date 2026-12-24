@@ -1,8 +1,9 @@
-# Rename App & Repo to Treehouse (An Oaken Tower Companion)
+# Subtle Visual Candy Polish
 
-- [x] Inspect all references to `Oaken Tracker`, `oaken-tracker`, and `oaken-tower-stats` across code, build config, scripts, and docs
-- [x] Add `src/main/user-data.ts` to pin `userData` to `%APPDATA%\treehouse` with one-time migration from `%APPDATA%\oaken-tracker`, plus unit tests in `src/main/user-data.test.ts`
-- [x] Update app name, subtitle, package/builder/updater config, renderer titles, tests, and docs (`package.json`, `electron-builder.yml`, `src/main/index.ts`, `src/main/updates.ts`, `src/main/db.test.ts`, `src/renderer/index.html`, `src/renderer/components/app-shell.tsx`, `scripts/shots.ts`, `README.md`, `AGENTS.md`, `docs/architecture.md`, `docs/decisions.md`)
-- [x] Rename GitHub repository to `jhayashi1/treehouse`, update GitHub description to "An Oaken Tower companion", set Steam homepage link, and verify `git remote -v`
-- [x] Run `bun run types`, `bun run lint`, `bun run test`, `bun run build`, and `bun run shots`, then visually inspect rendered screenshots
-- [x] Anonymize opponent names and local user paths in `scripts/shots.ts`, save demo screenshots to `docs/screenshots/`, and embed them in `README.md` with the Oaken Tower Steam link
+- [x] Add CSS motion primitives (lantern spotlight, rarity glints, flawless sheen, upgrade shimmer, combat trigger/row pulse, floating deltas, reduced-motion guard) and `MotionConfig` in `src/renderer/main.tsx`
+- [x] Add sliding brass indicators (`layoutId`) on `AppShell` nav, `Segmented`, and `Insights` tabs, plus tactile row hover polish across `Runs`, `Items`, and `Insights`
+- [x] Add cursor-tracking lantern spotlight on `StatTile`, `Items` highlights, and `Shop` offers, plus breathing glow & sheen on 3rd-copy shop upgrades
+- [x] Add Live combat kinetic feedback: trailing HP ghost bar, tower cell trigger pulse + row hit flash, bidirectional tower↔damage hover highlight, and `TopBar` floating deltas / XP transition
+- [x] Add Live stage scenery crossfade, quiet panel transitions, and subtle scene-tuned ambient motes canvas
+- [x] Add `NumberTicker` on `RunDetail` facts, smooth bar sweeps (`StatTile`, `Contribution`, `WinRate`), staggered page settle, and smooth `Day by day` accordion animation
+- [x] Run `bun run types`, `bun run lint`, `bun run test`, `bun run build`, `bun run shots` (including heights 640 / 820 / 1040), visually inspect PNGs, and commit + push via `/git-commit-push`

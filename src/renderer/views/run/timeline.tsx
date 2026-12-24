@@ -2,6 +2,7 @@ import type {JSX, ReactNode} from 'react';
 
 import {useNavigate, useSearch} from '@tanstack/react-router';
 import {ChevronRight} from 'lucide-react';
+import {AnimatePresence, motion} from 'motion/react';
 import {Fragment, useState} from 'react';
 
 import type {DayRow} from '@/lib/run-detail';
@@ -91,6 +92,7 @@ interface TimelineProps {
 }
 
 const PLAYER = 1;
+const ACCORDION_EASE = [0.22, 1, 0.36, 1] as const;
 
 const Column = ({children, end, title}: ColumnProps): JSX.Element => (
     <div className='min-w-0'>
@@ -522,28 +524,36 @@ const Day = ({allFights, build, fights, onToggle, open, opponents, row}: DayProp
                     </span>
                 </button>
             </h3>
-            {open && (
-                <div
-                    className='grid grid-cols-3 gap-6 border-t px-4 py-3.5'
-                    id={panel}
-                >
-                    <div className='col-span-2 flex flex-col gap-5'>
-                        {fights.length === 0 && <p className='text-xs text-muted-foreground'>No combat was recorded on this day.</p>}
-                        {fights.map((fight) => (
-                            <Fight
-                                fight={fight}
-                                key={fight.startedAt}
-                                opponents={opponents}
+            <AnimatePresence initial={false}>
+                {open && (
+                    <motion.div
+                        animate={{height: 'auto', opacity: 1}}
+                        className='overflow-hidden'
+                        exit={{height: 0, opacity: 0}}
+                        id={panel}
+                        initial={{height: 0, opacity: 0}}
+                        transition={{duration: 0.22, ease: ACCORDION_EASE}}
+                    >
+                        <div className='grid grid-cols-3 gap-6 border-t px-4 py-3.5'>
+                            <div className='col-span-2 flex flex-col gap-5'>
+                                {fights.length === 0 && <p className='text-xs text-muted-foreground'>No combat was recorded on this day.</p>}
+                                {fights.map((fight) => (
+                                    <Fight
+                                        fight={fight}
+                                        key={fight.startedAt}
+                                        opponents={opponents}
+                                    />
+                                ))}
+                            </div>
+                            <Decisions
+                                allFights={allFights}
+                                build={build}
+                                row={row}
                             />
-                        ))}
-                    </div>
-                    <Decisions
-                        allFights={allFights}
-                        build={build}
-                        row={row}
-                    />
-                </div>
-            )}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </li>
     );
 };

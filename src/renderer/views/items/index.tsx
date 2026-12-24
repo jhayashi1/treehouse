@@ -2,6 +2,7 @@ import type {JSX, ReactNode} from 'react';
 
 import {useNavigate, useSearch} from '@tanstack/react-router';
 import {Swords} from 'lucide-react';
+import {motion} from 'motion/react';
 import {useState} from 'react';
 
 import type {ItemLens, ItemSortKey, ItemsView} from '@/lib/items';
@@ -24,6 +25,7 @@ import {WinRate} from '@/components/win-rate';
 import {isFiltered, toRunFilter, useFilters} from '@/lib/filters';
 import {formatNumber, percent, plural} from '@/lib/format';
 import {HIGHLIGHT_RUNS, itemHighlights, itemsInLens, sortItems} from '@/lib/items';
+import {onLanternMove} from '@/lib/lantern';
 import {useItemStats, useRuns} from '@/lib/queries';
 import {nextSort} from '@/lib/sort';
 import {cn} from '@/lib/utils';
@@ -89,6 +91,7 @@ const MIN_RUNS: {label: string; value: MinRuns}[] = [
 ];
 
 const MOST_RUNS = 9999;
+const PAGE_ENTER = {duration: 0.22, ease: [0.22, 1, 0.36, 1]} as const;
 
 // How many runs an item needs to be listed: one of the usual amounts, or any other typed in.
 const MinRunsFilter = ({min, onChange}: MinRunsFilterProps): JSX.Element => {
@@ -265,20 +268,21 @@ const COLUMNS: Column[] = [
 const Highlight = ({featured = false, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
     <button
         className={cn(
-            'flex min-w-0 items-center gap-3.5 rounded-md p-3.5 text-left outline-none hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent',
+            'group flex min-w-0 items-center gap-3.5 rounded-md p-3.5 text-left transition-colors outline-none lantern-card hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent',
             featured ? 'surface-featured' : 'surface'
         )}
         onClick={() => {
             onOpen(stat.item);
         }}
+        onPointerMove={onLanternMove}
         type='button'
     >
         <span
-            className='flex size-12 shrink-0 items-center justify-center rounded-md socket'
+            className='flex size-12 shrink-0 items-center justify-center rounded-md socket socket-aura'
             data-rarity={stat.rarity?.toLowerCase()}
         >
             <ItemIcon
-                className='size-9'
+                className='size-9 tactile-sprite group-hover:-translate-y-0.5 group-hover:scale-105'
                 item={stat.item}
             />
         </span>
@@ -333,7 +337,7 @@ const Highlights = ({min, onOpen, stats, total}: HighlightsProps): JSX.Element |
 
 const ItemRow = ({all, columns, onOpen, stat}: ItemRowProps): JSX.Element => (
     <TableRow
-        className='h-12 cursor-pointer'
+        className='h-12 cursor-pointer tactile-row'
         onClick={() => {
             onOpen(stat.item);
         }}
@@ -345,7 +349,7 @@ const ItemRow = ({all, columns, onOpen, stat}: ItemRowProps): JSX.Element => (
                     data-rarity={stat.rarity?.toLowerCase()}
                 >
                     <ItemIcon
-                        className='size-6'
+                        className='size-6 tactile-sprite'
                         item={stat.item}
                     />
                 </span>
@@ -526,7 +530,12 @@ export const Items = (): JSX.Element => {
 
     return (
         <Page title='Items'>
-            <div className='flex flex-col gap-3'>
+            <motion.div
+                animate={{opacity: 1, y: 0}}
+                className='flex flex-col gap-3'
+                initial={{opacity: 0, y: 6}}
+                transition={PAGE_ENTER}
+            >
                 <Highlights
                     min={view.min ?? 0}
                     onOpen={onOpen}
@@ -537,7 +546,7 @@ export const Items = (): JSX.Element => {
                     onOpen={onOpen}
                     stats={stats.data}
                 />
-            </div>
+            </motion.div>
             <Inspector
                 item={view.item}
                 onChange={onOpen}

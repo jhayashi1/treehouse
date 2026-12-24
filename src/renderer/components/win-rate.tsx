@@ -24,7 +24,7 @@ export const WinRate = ({bar = true, className, runs, wins}: WinRateProps): JSX.
                     {bar && (
                         <div className='h-1.5 w-16 flex-1 overflow-hidden rounded-full bg-well'>
                             <div
-                                className={cn('h-full rounded-full', runs === 1 && 'opacity-50')}
+                                className={cn('h-full rounded-full transition-[width] duration-400 ease-out', runs === 1 && 'opacity-50')}
                                 style={{backgroundColor: color, width: `${String(rate)}%`}}
                             />
                         </div>

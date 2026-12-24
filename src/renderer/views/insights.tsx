@@ -2,6 +2,7 @@ import type {JSX, ReactNode} from 'react';
 
 import {Link, useNavigate, useSearch} from '@tanstack/react-router';
 import {ArrowRight, Lightbulb} from 'lucide-react';
+import {motion} from 'motion/react';
 import {useState} from 'react';
 
 import type {Filters} from '@/lib/filters';
@@ -50,6 +51,8 @@ interface HighlightsProps<Row extends GroupStat> {
 }
 
 const NO_RECORD = 'Needs two runs with the same one';
+const PAGE_ENTER = {duration: 0.22, ease: [0.22, 1, 0.36, 1]} as const;
+const TAB_SPRING = {damping: 34, stiffness: 500, type: 'spring'} as const;
 
 const Highlights = <Row extends GroupStat>({name, rows}: HighlightsProps<Row>): JSX.Element => {
     const {played, trophies, winning} = groupHighlights(rows);
@@ -156,7 +159,7 @@ const Groups = <Row extends GroupStat>({empty, filter, heading, name, rows}: Gro
                     <TableBody>
                         {sortGroups(rows, sort).map((row) => (
                             <TableRow
-                                className='h-13'
+                                className='h-13 tactile-row'
                                 key={row.key}
                             >
                                 <TableCell className='pl-4 font-medium'>{name(row)}</TableCell>
@@ -251,69 +254,86 @@ export const Insights = (): JSX.Element => {
     ];
     return (
         <Page title='Insights'>
-            <Tabs
-                className='gap-3'
-                onValueChange={(next) => {
-                    const chosen = tabs.find(({kind}) => kind === next)?.kind;
-                    void navigate({replace: true, search: (address) => ({...address, tab: chosen === 'perks' ? undefined : chosen}), to: '.'});
-                }}
-                value={tab}
+            <motion.div
+                animate={{opacity: 1, y: 0}}
+                initial={{opacity: 0, y: 6}}
+                transition={PAGE_ENTER}
             >
-                <Toolbar
-                    end={(
-                        <TabsList className='h-9! gap-1 well'>
-                            {tabs.map(({count, kind, label}) => (
-                                <TabsTrigger
-                                    className='px-2.5 text-xs data-active:bg-primary! data-active:text-primary-foreground!'
-                                    key={kind}
-                                    value={kind}
-                                >
-                                    {`${label} (${String(count)})`}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
-                    )}
+                <Tabs
+                    className='gap-3'
+                    onValueChange={(next) => {
+                        const chosen = tabs.find(({kind}) => kind === next)?.kind;
+                        void navigate({replace: true, search: (address) => ({...address, tab: chosen === 'perks' ? undefined : chosen}), to: '.'});
+                    }}
+                    value={tab}
                 >
-                    <RunFilters />
-                </Toolbar>
-                <TabsContent value='perks'>
-                    <Groups
-                        empty='No finished runs with a known perk match these filters.'
-                        filter={(perk) => ({perk})}
-                        heading='Perk'
-                        name={(row) => (
-                            <PerkLabel
-                                name={row.name}
-                                perk={row.key}
-                            />
+                    <Toolbar
+                        end={(
+                            <TabsList className='h-9! gap-1 well'>
+                                {tabs.map(({count, kind, label}) => {
+                                    const active = tab === kind;
+                                    return (
+                                        <TabsTrigger
+                                            className='relative bg-transparent! px-2.5 text-xs data-active:border-transparent! data-active:bg-transparent! data-active:text-primary-foreground! data-active:shadow-none!'
+                                            key={kind}
+                                            value={kind}
+                                        >
+                                            {active && (
+                                                <motion.span
+                                                    aria-hidden
+                                                    className='pointer-events-none absolute inset-0 rounded-md border border-primary/40 bg-primary shadow-[0_1px_4px_oklch(0_0_0/30%)]'
+                                                    layoutId='insights-active-tab'
+                                                    transition={TAB_SPRING}
+                                                />
+                                            )}
+                                            <span className='relative z-10'>{`${label} (${String(count)})`}</span>
+                                        </TabsTrigger>
+                                    );
+                                })}
+                            </TabsList>
                         )}
-                        rows={perks}
-                    />
-                </TabsContent>
-                <TabsContent value='packs'>
-                    <Groups
-                        empty='Packs are only known for runs recorded while the tracker was open. None match these filters yet.'
-                        filter={(pack) => ({pack})}
-                        heading='Pack'
-                        name={(row) => (
-                            <PackBadge
-                                name={row.name}
-                                pack={row.key}
-                            />
-                        )}
-                        rows={packs}
-                    />
-                </TabsContent>
-                <TabsContent value='encounters'>
-                    <Groups
-                        empty="Encounters come from the game's own record of a finished run. None match these filters yet."
-                        filter={(encounter) => ({encounter})}
-                        heading='Encounter'
-                        name={(row: EncounterInfo & GroupStat) => <EncounterName skill={row} />}
-                        rows={encounters}
-                    />
-                </TabsContent>
-            </Tabs>
+                    >
+                        <RunFilters />
+                    </Toolbar>
+                    <TabsContent value='perks'>
+                        <Groups
+                            empty='No finished runs with a known perk match these filters.'
+                            filter={(perk) => ({perk})}
+                            heading='Perk'
+                            name={(row) => (
+                                <PerkLabel
+                                    name={row.name}
+                                    perk={row.key}
+                                />
+                            )}
+                            rows={perks}
+                        />
+                    </TabsContent>
+                    <TabsContent value='packs'>
+                        <Groups
+                            empty='Packs are only known for runs recorded while the tracker was open. None match these filters yet.'
+                            filter={(pack) => ({pack})}
+                            heading='Pack'
+                            name={(row) => (
+                                <PackBadge
+                                    name={row.name}
+                                    pack={row.key}
+                                />
+                            )}
+                            rows={packs}
+                        />
+                    </TabsContent>
+                    <TabsContent value='encounters'>
+                        <Groups
+                            empty="Encounters come from the game's own record of a finished run. None match these filters yet."
+                            filter={(encounter) => ({encounter})}
+                            heading='Encounter'
+                            name={(row: EncounterInfo & GroupStat) => <EncounterName skill={row} />}
+                            rows={encounters}
+                        />
+                    </TabsContent>
+                </Tabs>
+            </motion.div>
         </Page>
     );
 };

@@ -24,19 +24,23 @@ import {ITEM_COUNTERS} from '../../../shared/live';
 import {Panel} from './scenery';
 
 interface DamagePanelProps {
+    // True while combat is actively ticking, enabling trigger flashes.
+    active?       : boolean;
     // Each item's stats before this fight began, by instance id.
     before        : ReadonlyMap<number, Record<string, number>>;
     // Each player item's lasting stats before this fight began, by instance id.
     beforeLasting?: ReadonlyMap<number, Record<string, number>>;
     // Status damage (burn, poison, bleed, shock) dealt by this side.
-    dots?  : DotDamage;
+    dots?         : DotDamage;
     // What fatigue has dealt to each side, which is in neither side's total.
-    fatigue: number;
-    items  : LiveItem[];
-    slots? : SpecialSlot[];
-    title  : ReactNode;
+    fatigue       : number;
+    items         : LiveItem[];
+    marked?       : null | number;
+    onMark?       : (slot: null | number) => void;
+    slots?        : SpecialSlot[];
+    title         : ReactNode;
     // All the damage this side has done, which can be more than its items account for.
-    total  : number;
+    total         : number;
 }
 
 interface HealthProps {
@@ -55,10 +59,13 @@ interface HealthProps {
 }
 
 interface ItemRowProps {
+    active        : boolean;
     before        : ReadonlyMap<number, Record<string, number>>;
     beforeLasting?: ReadonlyMap<number, Record<string, number>>;
     item          : LiveItem;
+    marked        : null | number;
     most          : number;
+    onMark?       : (slot: null | number) => void;
     tower         : LiveItem[];
 }
 
@@ -73,10 +80,11 @@ const formatNetHealth = (value: number): string => {
     return '0 HP/s';
 };
 
-// One side's health in the game's color for it. The bar is not animated: the reading
-// changes several times a second, and a bar that eases is always behind.
+// One side's health in the game's color for it. The real bar snaps immediately so the
+// reading is never behind, while a translucent trail bar eases behind it on hits.
 export const Health = ({average, bar, beside, name, netHealth = null, pace, theirs = false}: HealthProps): JSX.Element => {
     const netRounded = netHealth === null ? null : Math.round(netHealth);
+    const fill = bar ? `${String(Math.min(Math.max(percent(bar.hp, bar.maxHp), 0), 100))}%` : '0%';
     return (
         <div className='min-w-0 flex-1'>
             <div className={cn('flex h-7 items-baseline gap-3', theirs && 'flex-row-reverse')}>
@@ -122,13 +130,21 @@ export const Health = ({average, bar, beside, name, netHealth = null, pace, thei
                 {bar && (
                     <>
                         <span
-                            className='h-full bg-linear-180 from-white/25 from-14% to-transparent to-14%'
+                            aria-hidden
+                            className={cn(
+                                'pointer-events-none absolute inset-y-0 bg-[#f6d99a]/65 transition-[width] delay-75 duration-500 ease-out',
+                                theirs ? 'right-0' : 'left-0'
+                            )}
+                            style={{width: fill}}
+                        />
+                        <span
+                            className='relative z-10 h-full bg-linear-180 from-white/25 from-14% to-transparent to-14%'
                             style={{
                                 backgroundColor: theirs ? 'var(--theirs)' : 'var(--yours)',
-                                width          : `${String(Math.min(Math.max(percent(bar.hp, bar.maxHp), 0), 100))}%`,
+                                width          : fill,
                             }}
                         />
-                        <span className='absolute inset-0 flex items-center justify-center gap-2 text-xl leading-none tabular-nums game-lettering lining-nums'>
+                        <span className='absolute inset-0 z-20 flex items-center justify-center gap-2 text-xl leading-none tabular-nums game-lettering lining-nums'>
                             {formatFull(Math.max(bar.hp, 0))}
                             <span className='text-sm'>{`of ${formatFull(bar.maxHp)}`}</span>
                         </span>
@@ -139,8 +155,10 @@ export const Health = ({average, bar, beside, name, netHealth = null, pace, thei
     );
 };
 
-const ItemRow = ({before, beforeLasting, item, most, tower}: ItemRowProps): JSX.Element => {
+const ItemRow = ({active, before, beforeLasting, item, marked, most, onMark, tower}: ItemRowProps): JSX.Element => {
     const damage = item.counters.damageLog ?? 0;
+    const triggers = item.counters.triggersLog ?? 0;
+    const linked = marked === item.slot;
     const own = gainsInFight(before.get(item.id) ?? item.stats, item, beforeLasting?.get(item.id));
     const given = gainsGiven(item, tower, before, beforeLasting);
     const segments = barSegments(item.counters);
@@ -148,7 +166,7 @@ const ItemRow = ({before, beforeLasting, item, most, tower}: ItemRowProps): JSX.
         <span className='absolute right-0 bottom-0.5 left-10.5 flex h-1.5 overflow-hidden rounded-full bg-well'>
             {segments.map((segment) => (
                 <span
-                    className='block h-full first:rounded-l-full last:rounded-r-full'
+                    className='block h-full transition-[width] duration-150 ease-out first:rounded-l-full last:rounded-r-full'
                     key={segment.key}
                     style={{
                         backgroundColor: segment.color,
@@ -159,16 +177,45 @@ const ItemRow = ({before, beforeLasting, item, most, tower}: ItemRowProps): JSX.
         </span>
     );
     return (
-        <TableRow className='relative h-13 border-0 hover:bg-foreground/4'>
+        <TableRow
+            className={cn('group relative h-13 border-0 transition-colors hover:bg-foreground/4', linked && 'row-linked')}
+            onBlur={onMark
+                ? (): void => {
+                    onMark(null);
+                }
+                : undefined}
+            onFocus={onMark
+                ? (): void => {
+                    onMark(item.slot);
+                }
+                : undefined}
+            onMouseEnter={onMark
+                ? (): void => {
+                    onMark(item.slot);
+                }
+                : undefined}
+            onMouseLeave={onMark
+                ? (): void => {
+                    onMark(null);
+                }
+                : undefined}
+        >
             {/* The name takes what the figures leave over, and is cut short before a figure is. */}
             <TableCell className='w-full max-w-0 pt-0.5 pr-0 pb-2.5 pl-0'>
-                <span className='flex items-center gap-2.5'>
+                {active && triggers > 0 && (
+                    <span
+                        aria-hidden
+                        className='pointer-events-none absolute inset-0 rounded-sm row-hit-flash'
+                        key={triggers}
+                    />
+                )}
+                <span className='relative z-10 flex items-center gap-2.5'>
                     <span
                         className='relative flex size-8 shrink-0 items-center justify-center rounded-sm socket'
                         data-rarity={item.rarity?.toLowerCase()}
                     >
                         <ItemIcon
-                            className='size-7'
+                            className='size-7 tactile-sprite group-hover:-translate-y-0.5 group-hover:scale-105'
                             item={item.item}
                         />
                         {item.stars > 0 && (
@@ -202,7 +249,7 @@ const ItemRow = ({before, beforeLasting, item, most, tower}: ItemRowProps): JSX.
                 </span>
             </TableCell>
             <TableCell className='hidden pt-0.5 pr-0 pb-2.5 pl-3 text-right align-top leading-5 text-muted-foreground tabular-nums @min-[60rem]:table-cell'>
-                {formatFull(item.counters.triggersLog ?? 0)}
+                {formatFull(triggers)}
             </TableCell>
             <TableCell className={cn('pt-0.5 pr-0 pb-2.5 pl-3 text-right align-top text-base leading-5 tabular-nums', damage > 0 ? 'font-semibold' : 'text-muted-foreground')}>
                 {formatFull(damage)}
@@ -245,7 +292,7 @@ const DOT_ROWS: readonly {key: keyof DotDamage; label: string; stat: Stat}[] = [
 ];
 
 // What each item in one tower has done so far, beside that tower.
-export const DamagePanel = ({before, beforeLasting, dots, fatigue, items, slots = [], title, total}: DamagePanelProps): JSX.Element => {
+export const DamagePanel = ({active = false, before, beforeLasting, dots, fatigue, items, marked = null, onMark, slots = [], title, total}: DamagePanelProps): JSX.Element => {
     const [sort, setSort] = useState<Sort>({descending: true, key: 'damageLog'});
     const onSort = (key: string): void => {
         // Names read best from the top; a counter is asked for its largest first.
@@ -362,11 +409,14 @@ export const DamagePanel = ({before, beforeLasting, dots, fatigue, items, slots 
                 <TableBody>
                     {sortLiveItems(items, sort).map((item) => (
                         <ItemRow
+                            active={active}
                             before={before}
                             beforeLasting={beforeLasting}
                             item={item}
                             key={item.id}
+                            marked={marked}
                             most={most}
+                            onMark={onMark}
                             tower={items}
                         />
                     ))}

@@ -10,8 +10,12 @@ import {cn} from '@/lib/utils';
 import type {SpecialSlot} from '../../../shared/live';
 
 interface CellProps {
+    active? : boolean;
     item?   : TowerItem;
+    marked? : null | number;
+    onMark? : (slot: null | number) => void;
     place   : number;
+    slotId  : number;
     special?: SpecialSlot;
 }
 
@@ -20,18 +24,22 @@ interface PouchProps {
 }
 
 interface TowerItem {
-    item   : string;
-    name   : string;
-    price? : number;
-    rarity?: null | string;
-    slot   : number;
-    stars  : number;
-    stats? : Record<string, number>;
+    counters?: Record<string, number>;
+    item     : string;
+    name     : string;
+    price?   : number;
+    rarity?  : null | string;
+    slot     : number;
+    stars    : number;
+    stats?   : Record<string, number>;
 }
 
 interface TowerProps {
+    active?  : boolean;
     items    : TowerItem[];
     label    : string;
+    marked?  : null | number;
+    onMark?  : (slot: null | number) => void;
     // An opponent's tower has slots 7 to 12, and what they paid is not shown.
     opponent?: boolean;
     slots?   : SpecialSlot[];
@@ -93,21 +101,55 @@ const Contents = ({className, item}: {className: string; item: TowerItem}): JSX.
     );
 };
 
-const Cell = ({item, place, special}: CellProps): JSX.Element => {
+const Cell = ({active = false, item, marked = null, onMark, place, slotId, special}: CellProps): JSX.Element => {
     const {data: icons = {}} = useIcons();
     const tier = item?.stars ?? 0;
     const frame = `stage:frame${String(Math.min(tier, MOST_FRAME_STARS))}`;
     const slot = special ? `slot:${special.key}` : '';
+    const triggers = item?.counters?.triggersLog ?? 0;
+    const linked = item !== undefined && marked === slotId;
     const cell = (
         <li
-            className={cn('relative flex items-center justify-center rounded-sm', FOCUS)}
+            className={cn(
+                'group relative flex items-center justify-center rounded-sm transition-transform duration-200 ease-out',
+                linked && 'z-10 cell-linked',
+                FOCUS
+            )}
+            onBlur={item && onMark
+                ? (): void => {
+                    onMark(null);
+                }
+                : undefined}
+            onFocus={item && onMark
+                ? (): void => {
+                    onMark(slotId);
+                }
+                : undefined}
+            onMouseEnter={item && onMark
+                ? (): void => {
+                    onMark(slotId);
+                }
+                : undefined}
+            onMouseLeave={item && onMark
+                ? (): void => {
+                    onMark(null);
+                }
+                : undefined}
             style={CELL}
             tabIndex={item || special ? 0 : undefined}
         >
             <span
-                className={cn('absolute inset-[7%] rounded-xs', item ? 'socket' : 'bg-well/70')}
+                className={cn('absolute inset-[7%] rounded-xs', item ? 'socket socket-aura' : 'bg-well/70')}
                 data-rarity={item?.rarity?.toLowerCase()}
-            />
+            >
+                {active && triggers > 0 && (
+                    <span
+                        aria-hidden
+                        className='pointer-events-none absolute inset-0 rounded-xs trigger-pulse'
+                        key={triggers}
+                    />
+                )}
+            </span>
             {frame in icons
                 ? (
                     <img
@@ -129,7 +171,7 @@ const Cell = ({item, place, special}: CellProps): JSX.Element => {
                 ? (
                     <span className='relative flex size-[70%] items-center justify-center'>
                         <Contents
-                            className='size-full'
+                            className='size-full tactile-sprite group-hover:-translate-y-0.5 group-hover:scale-105'
                             item={item}
                         />
                     </span>
@@ -200,7 +242,7 @@ const Pouch = ({items}: PouchProps): JSX.Element => {
 
 // A tower as the game draws it: two wide, three high, numbered left to right and top to
 // bottom, on the game's own picture of one.
-export const Tower = ({items: all, label, opponent = false, slots = []}: TowerProps): JSX.Element => {
+export const Tower = ({active = false, items: all, label, marked = null, onMark, opponent = false, slots = []}: TowerProps): JSX.Element => {
     const {data: icons = {}} = useIcons();
     const items = opponent ? all.map((item) => ({...item, price: undefined})) : all;
     const offset = opponent ? OPPONENT_OFFSET : 0;
@@ -225,14 +267,21 @@ export const Tower = ({items: all, label, opponent = false, slots = []}: TowerPr
                 className='absolute grid grid-cols-2 place-content-between place-items-center'
                 style={CELLS}
             >
-                {PLACES.map((place) => (
-                    <Cell
-                        item={items.find((item) => item.slot === place + offset)}
-                        key={place}
-                        place={place}
-                        special={slots.find((slot) => slot.slot === place + offset)}
-                    />
-                ))}
+                {PLACES.map((place) => {
+                    const slotId = place + offset;
+                    return (
+                        <Cell
+                            active={active}
+                            item={items.find((item) => item.slot === slotId)}
+                            key={place}
+                            marked={marked}
+                            onMark={onMark}
+                            place={place}
+                            slotId={slotId}
+                            special={slots.find((slot) => slot.slot === slotId)}
+                        />
+                    );
+                })}
             </ul>
             {pouch.length > 0 && <Pouch items={pouch} />}
         </div>

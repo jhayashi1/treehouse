@@ -208,7 +208,7 @@ const RunRow = ({isLive, run}: RunRowProps): JSX.Element => {
     const flawless = run.trophies === WIN_TROPHIES && run.lives === FULL_LIVES;
     return (
         <TableRow
-            className={cn('group h-13 cursor-pointer has-[a:focus-visible]:bg-muted/50', flawless && 'flawless-row')}
+            className={cn('group h-13 cursor-pointer tactile-row has-[a:focus-visible]:bg-muted/50', flawless && 'flawless-row')}
             onClick={(event) => {
                 // The link and delete controls handle their own clicks, and the build is there to be looked at.
                 if (!(event.target as Element).closest('a, button, ul')) {

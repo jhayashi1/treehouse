@@ -2,6 +2,7 @@ import type {JSX} from 'react';
 
 import {Link, Outlet, useLocation} from '@tanstack/react-router';
 import {Settings} from 'lucide-react';
+import {motion} from 'motion/react';
 
 import type {Stat} from '@/lib/symbols';
 
@@ -139,6 +140,8 @@ const StatusStrip = (): JSX.Element | null => {
     );
 };
 
+const NAV_SPRING = {damping: 34, stiffness: 480, type: 'spring'} as const;
+
 const TopRibbon = (): JSX.Element => {
     const {pathname} = useLocation();
     return (
@@ -171,24 +174,34 @@ const TopRibbon = (): JSX.Element => {
                                 className={cn(
                                     'relative flex h-full items-center gap-1.5 px-3 text-[0.8125rem] font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                                     active
-                                        ? 'bg-linear-180 from-primary/14 to-primary/3 text-[#f6d58f] after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:bg-primary after:shadow-[0_0_8px_oklch(0.79_0.145_76/65%)]'
+                                        ? 'text-[#f6d58f]'
                                         : 'text-muted-foreground hover:bg-primary/5 hover:text-foreground'
                                 )}
                                 key={item.to}
                                 search={keepFilters}
                                 to={item.to}
                             >
-                                {item.stat
-                                    ? (
-                                        <StatIcon
-                                            bare
-                                            className={cn('size-4 transition-opacity', !active && 'opacity-75')}
-                                            stat={item.stat}
-                                        />
-                                    )
-                                    : <Settings className={cn('size-3.5 shrink-0', active && 'text-primary')} />}
-                                <span>{item.label}</span>
-                                {item.badge && <item.badge />}
+                                {active && (
+                                    <motion.span
+                                        aria-hidden
+                                        className='pointer-events-none absolute inset-0 bg-linear-180 from-primary/14 to-primary/3 after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:bg-primary after:shadow-[0_0_8px_oklch(0.79_0.145_76/65%)]'
+                                        layoutId='top-nav-active'
+                                        transition={NAV_SPRING}
+                                    />
+                                )}
+                                <span className='relative z-10 flex items-center gap-1.5'>
+                                    {item.stat
+                                        ? (
+                                            <StatIcon
+                                                bare
+                                                className={cn('size-4 transition-opacity', !active && 'opacity-75')}
+                                                stat={item.stat}
+                                            />
+                                        )
+                                        : <Settings className={cn('size-3.5 shrink-0', active && 'text-primary')} />}
+                                    <span>{item.label}</span>
+                                    {item.badge && <item.badge />}
+                                </span>
                             </Link>
                         );
                     })}

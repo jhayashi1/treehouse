@@ -2,6 +2,8 @@ import type {JSX, ReactNode} from 'react';
 
 import {Link} from '@tanstack/react-router';
 import {ArrowRight} from 'lucide-react';
+import {motion} from 'motion/react';
+import {useState} from 'react';
 
 import type {LiveView} from '@/lib/live';
 
@@ -283,9 +285,12 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
     );
 };
 
+const PANEL_ENTER = {duration: 0.22, ease: [0.22, 1, 0.36, 1]} as const;
+
 // Your tower keeps the left half in every phase. Only what faces it changes.
 const Stand = ({live, sample}: FacingProps): JSX.Element => {
     const {average, before, beforeLasting, events, healthPace, outOfSight, pace, runId} = live;
+    const [marked, setMarked] = useState<null | number>(null);
     const facing = whatFaces(sample);
     const mine = sample.items.filter((item) => item.team === PLAYER);
     const theirs = sample.items.filter((item) => item.team !== PLAYER);
@@ -294,6 +299,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
     // The Oak's tower is filled with logs, which are only listed once they do something.
     const listed = theirs.filter((item) => item.slot > 0 && (!oak || Object.values(item.counters).some((value) => value > 0)));
     const fighting = facing === 'opponent';
+    const inCombat = sample.phase === 'combat';
     return (
         <Stage
             label={LABELS[facing]}
@@ -329,18 +335,24 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
             <div className='grid min-h-0 flex-[1_1_auto] grid-cols-2 grid-rows-[minmax(0,1fr)] gap-4'>
                 <div className='flex h-full min-w-0 items-start gap-2 @min-[72rem]:gap-3'>
                     <Tower
+                        active={inCombat}
                         items={mine}
                         label='Your tower'
+                        marked={fighting ? marked : null}
+                        onMark={fighting ? setMarked : undefined}
                         slots={sample.slots}
                     />
                     {fighting
                         ? (
                             <DamagePanel
+                                active={inCombat}
                                 before={before}
                                 beforeLasting={beforeLasting}
                                 dots={sample.enemy?.dots}
                                 fatigue={sample.fatigue}
                                 items={mine.filter((item) => item.slot > 0)}
+                                marked={marked}
+                                onMark={setMarked}
                                 slots={sample.slots}
                                 title='Your damage'
                                 total={damageDealt(sample).player}
@@ -350,15 +362,24 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                             runId !== null && <LastFight runId={runId} />
                         )}
                 </div>
-                <div className='flex h-full min-w-0 items-start gap-2 @min-[72rem]:gap-3'>
+                <motion.div
+                    animate={{opacity: 1, y: 0}}
+                    className='flex h-full min-w-0 items-start gap-2 @min-[72rem]:gap-3'
+                    initial={{opacity: 0, y: 6}}
+                    key={facing}
+                    transition={PANEL_ENTER}
+                >
                     {fighting && (
                         <>
                             <DamagePanel
+                                active={inCombat}
                                 before={before}
                                 beforeLasting={beforeLasting}
                                 dots={sample.player?.dots}
                                 fatigue={sample.fatigue}
                                 items={listed}
+                                marked={marked}
+                                onMark={setMarked}
                                 slots={sample.slots}
                                 title={sample.enemyName === null
                                     ? `${opponent}'s damage`
@@ -371,8 +392,11 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                                 total={damageDealt(sample).enemy}
                             />
                             <Tower
+                                active={inCombat}
                                 items={theirs}
                                 label={`${opponent}'s tower`}
+                                marked={marked}
+                                onMark={setMarked}
                                 opponent
                                 slots={sample.slots}
                             />
@@ -405,7 +429,7 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                             sample={sample}
                         />
                     )}
-                </div>
+                </motion.div>
             </div>
         </Stage>
     );

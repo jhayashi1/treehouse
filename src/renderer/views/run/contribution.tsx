@@ -1,5 +1,6 @@
 import type {JSX} from 'react';
 
+import {motion} from 'motion/react';
 import {useState} from 'react';
 
 import type {Lens} from '@/lib/run-detail';
@@ -45,6 +46,8 @@ const SEGMENTS: Record<Lens, readonly {color: string; key: string; label: string
     ],
 };
 
+const BAR_EASE = [0.22, 1, 0.36, 1] as const;
+
 export const Contribution = ({build, fights}: ContributionProps): JSX.Element => {
     const [lens, setLens] = useState<Lens>('damage');
     const ranked = rankItems(itemTotals(fights), lens);
@@ -73,20 +76,20 @@ export const Contribution = ({build, fights}: ContributionProps): JSX.Element =>
                             const bar = (
                                 <span className='flex h-2 overflow-hidden rounded-full bg-secondary'>
                                     {activeSegments.map((segment) => (
-                                        <span
+                                        <motion.span
+                                            animate={{width: `${String(percent(segment.amount, most))}%`}}
                                             className='block h-full first:rounded-l-full last:rounded-r-full'
+                                            initial={{width: 0}}
                                             key={segment.key}
-                                            style={{
-                                                backgroundColor: segment.color,
-                                                width          : `${String(percent(segment.amount, most))}%`,
-                                            }}
+                                            style={{backgroundColor: segment.color}}
+                                            transition={{duration: 0.42, ease: BAR_EASE}}
                                         />
                                     ))}
                                 </span>
                             );
                             return (
                                 <li
-                                    className='grid grid-cols-[minmax(9rem,13rem)_minmax(5rem,1fr)_4rem_4rem_minmax(8rem,17rem)] items-center gap-x-4 rounded-lg px-3 py-1.5 text-sm well'
+                                    className='group grid grid-cols-[minmax(9rem,13rem)_minmax(5rem,1fr)_4rem_4rem_minmax(8rem,17rem)] items-center gap-x-4 rounded-lg px-3 py-1.5 text-sm well tactile-row'
                                     key={total.item}
                                 >
                                     <ItemHint
@@ -96,7 +99,7 @@ export const Contribution = ({build, fights}: ContributionProps): JSX.Element =>
                                         stats={statsInRun(fights, build, total)}
                                     >
                                         <ItemIcon
-                                            className='size-7'
+                                            className='size-7 tactile-sprite'
                                             item={total.item}
                                         />
                                         <span className='truncate'>{total.name}</span>

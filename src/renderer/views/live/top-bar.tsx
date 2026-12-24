@@ -1,18 +1,29 @@
 import type {JSX, ReactNode} from 'react';
 
+import {useState} from 'react';
+
 import type {Stat} from '@/lib/symbols';
 
 import {PerkIcon} from '@/components/perk-icon';
 import {StatIcon} from '@/components/stat-icon';
 import {formatFull, MODE_LABELS, percent} from '@/lib/format';
+import {cn} from '@/lib/utils';
 
 import type {Sample} from '../../../shared/live';
 import type {Named} from '../../../shared/types';
 
 import {WIN_TROPHIES} from '../../../shared/types';
 
+interface DeltaState {
+    delta: number;
+    prev : null | number;
+    seq  : number;
+}
+
 interface FigureProps {
     children?: ReactNode;
+    // Show a brief floating delta when this count changes mid-run.
+    delta?   : boolean;
     // Said after the number, and left out in a narrow window.
     note?    : string;
     stat     : Stat;
@@ -24,17 +35,46 @@ interface TopBarProps {
     sample: Sample;
 }
 
-const Figure = ({children, note, stat, value}: FigureProps): JSX.Element => (
-    <span className='flex items-center gap-2 text-2xl leading-none font-semibold whitespace-nowrap tabular-nums'>
-        <StatIcon
-            className='size-7'
-            stat={stat}
-        />
-        {value === null ? '-' : formatFull(value)}
-        {note !== undefined && <span className='hidden text-xs font-normal text-muted-foreground @min-[56rem]:inline'>{note}</span>}
-        {children}
-    </span>
-);
+const useValueDelta = (value: null | number, enabled: boolean): {delta: number; seq: number} => {
+    const [state, setState] = useState<DeltaState>({delta: 0, prev: value, seq: 0});
+    if (value !== state.prev) {
+        const diff = enabled && value !== null && state.prev !== null ? value - state.prev : 0;
+        setState({delta: diff, prev: value, seq: diff === 0 ? state.seq : state.seq + 1});
+    }
+    return {delta: state.delta, seq: state.seq};
+};
+
+const Figure = ({children, delta = false, note, stat, value}: FigureProps): JSX.Element => {
+    const change = useValueDelta(value, delta);
+    return (
+        <span className='relative flex items-center gap-2 text-2xl leading-none font-semibold whitespace-nowrap tabular-nums'>
+            <StatIcon
+                className='size-7'
+                stat={stat}
+            />
+            <span
+                className={cn('inline-block', change.seq > 0 && 'stat-bump')}
+                key={change.seq}
+            >
+                {value === null ? '-' : formatFull(value)}
+            </span>
+            {change.seq > 0 && change.delta !== 0 && (
+                <span
+                    aria-hidden
+                    className={cn(
+                        'pointer-events-none absolute -top-2 left-8 text-xs font-bold tabular-nums float-delta',
+                        change.delta > 0 ? 'text-success' : 'text-destructive'
+                    )}
+                    key={`d:${String(change.seq)}`}
+                >
+                    {`${change.delta > 0 ? '+' : ''}${formatFull(change.delta)}`}
+                </span>
+            )}
+            {note !== undefined && <span className='hidden text-xs font-normal text-muted-foreground @min-[56rem]:inline'>{note}</span>}
+            {children}
+        </span>
+    );
+};
 
 // The run's counts on one line, the way the game keeps them along the top of its screen.
 export const TopBar = ({perk, sample}: TopBarProps): JSX.Element => {
@@ -55,20 +95,24 @@ export const TopBar = ({perk, sample}: TopBarProps): JSX.Element => {
                 {`Day ${day === null ? '-' : String(day)}`}
             </h1>
             <Figure
+                delta
                 note={`of ${String(WIN_TROPHIES)}`}
                 stat='trophies'
                 value={trophies}
             />
             <Figure
+                delta
                 stat='lives'
                 value={lives}
             />
             <Figure
+                delta
                 note={income === null ? undefined : `+${formatFull(income)} tomorrow`}
                 stat='gold'
                 value={gold}
             />
             <Figure
+                delta
                 stat='level'
                 value={level}
             >
@@ -79,7 +123,7 @@ export const TopBar = ({perk, sample}: TopBarProps): JSX.Element => {
                         role='img'
                     >
                         <span
-                            className='block h-full bg-[#e08bd8]'
+                            className='block h-full bg-[#e08bd8] transition-[width] duration-300 ease-out'
                             style={{width: `${String(percent(xp ?? 0, xpMax ?? 0))}%`}}
                         />
                     </span>
