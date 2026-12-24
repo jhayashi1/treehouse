@@ -164,6 +164,32 @@ interface SaveOnlyRun {
 
 // Each entry upgrades the database by one version. Never edit an entry once it has
 // shipped; add a new one.
+// While the reader saw no shop shelf, a purchase was recorded as an item gained and, in the
+// same reading, gold lost, and one that merged into an upgrade as that upgrade and gold
+// lost. This puts those back as purchases. A reading with more than one of either is left
+// alone, since which gold went with which item cannot be told.
+const ONLY_GOLD_LOST = `(SELECT COUNT(*) FROM events x WHERE x.run_id = events.run_id AND x.t = events.t AND x.type = 'gold') = 1
+    AND (SELECT COUNT(*) FROM events x WHERE x.run_id = events.run_id AND x.t = events.t AND x.type = 'gold' AND json_extract(x.payload, '$.gold') < 0) = 1`;
+const SAME_READING = (type: string): string => `(SELECT COUNT(*) FROM events x WHERE x.run_id = events.run_id AND x.t = events.t AND x.type = '${type}')`;
+export const REPAIR_PURCHASES = `
+    UPDATE events
+    SET type = 'buy',
+        payload = json_set(payload, '$.repaired', 1, '$.gold', (
+            SELECT json_extract(s.payload, '$.gold') FROM events s WHERE s.run_id = events.run_id AND s.t = events.t AND s.type = 'gold'))
+    WHERE type = 'gain' AND ${SAME_READING('gain')} = 1 AND ${ONLY_GOLD_LOST};
+    DELETE FROM events
+    WHERE type = 'gold' AND EXISTS (
+        SELECT 1 FROM events b WHERE b.run_id = events.run_id AND b.t = events.t AND b.type = 'buy' AND json_extract(b.payload, '$.repaired') = 1);
+    UPDATE events SET payload = json_remove(payload, '$.repaired') WHERE json_extract(payload, '$.repaired') = 1;
+    UPDATE events
+    SET type = 'buy',
+        item = (SELECT u.item FROM events u WHERE u.run_id = events.run_id AND u.t = events.t AND u.type = 'upgrade'),
+        payload = json_set(payload, '$.stars', 0, '$.name', (
+            SELECT json_extract(u.payload, '$.name') FROM events u WHERE u.run_id = events.run_id AND u.t = events.t AND u.type = 'upgrade'))
+    WHERE type = 'gold' AND json_extract(payload, '$.gold') < 0
+        AND ${SAME_READING('gold')} = 1 AND ${SAME_READING('upgrade')} = 1 AND ${SAME_READING('gain')} = 0 AND ${SAME_READING('buy')} = 0;
+`;
+
 const MIGRATIONS = [
     `
     CREATE TABLE runs (
@@ -275,6 +301,7 @@ const MIGRATIONS = [
     'UPDATE runs SET rating_before = rating_before + 100 WHERE mode = \'ranked\' AND source IN (\'live\', \'both\') AND rating_before IS NOT NULL;',
     // How long a fight ran on its own clock, which the game's speed setting stretches.
     'ALTER TABLE fights ADD COLUMN fight_ms INTEGER;',
+    REPAIR_PURCHASES,
 ];
 
 // A live run left unfinished is picked up again if the same run shows up within this long.

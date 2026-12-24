@@ -94,3 +94,8 @@ Key decisions made while building Oaken Tracker, with the reasoning behind them.
 - **Context**: The Live page showed damage a second over the last few seconds only, and recorded fights kept just their length in real time, which the game's speed setting halves.
 - **Decision**: The recorder adds up each fight's own time (`FightRecord.fightMs`, real time between readings times `speed`) and stores it in `fights.fight_ms`. `fightDps` divides a fight's damage each way by it; the Live page keeps the same clock for the fight on screen and shows the average beside the recent figure.
 - **Consequence**: Fights recorded before this have no clock and show no average.
+
+## 21. Offers are the shop's unless a shelf says otherwise, and the purchases lost to that were repaired
+- **Context**: Shop offers and a chest's choices are the same kind of object, told apart by whether they stand on a shelf (`obj_shelf`, `obj_shelfSmall`). The reader never saw a shelf, so from the day the two were split every offer was filed as a chest's choice. With no offers, a purchase was recorded as an item gained plus gold lost, no offer was logged, and the gold breakdown put item spending under "Other".
+- **Decision**: With no shelf in sight, what is offered is taken for the shop's. A migration (`REPAIR_PURCHASES` in `db.ts`) turns a gain and a gold loss that share a reading back into a purchase, and a gold loss that shares a reading with an upgrade into a purchase of that item. Readings with more than one of either are left alone.
+- **Consequence**: Until the shelves are read properly a chest's choices show as shop offers again. Offers shown during the affected runs were never recorded, so pick rates for them stay short.
