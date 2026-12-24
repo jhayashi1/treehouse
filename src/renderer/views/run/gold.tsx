@@ -363,10 +363,7 @@ const Spent = ({breakdown, children}: SpentProps): JSX.Element | null => {
         ? null
         : (
             <div className='flex flex-col gap-2 border-t border-border/50 pt-3'>
-                <div className='flex items-baseline justify-between gap-2 text-xs'>
-                    <span className='font-medium text-muted-foreground'>Where gold went</span>
-                    <span className='font-semibold tabular-nums'>{`${formatNumber(breakdown.totalSpent)} spent`}</span>
-                </div>
+                <span className='text-xs font-semibold tabular-nums'>{`${formatNumber(breakdown.totalSpent)} spent`}</span>
                 <div
                     aria-label='Gold spent breakdown'
                     className='flex h-2.5 overflow-hidden rounded-full bg-secondary'
