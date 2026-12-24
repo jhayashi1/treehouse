@@ -96,4 +96,7 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 ## Presents and chests
 
 - `obj_bluePresent`, `obj_brownPresent`, `obj_goldPresent`, `obj_pinkPresent`, `obj_presentGreen`, `obj_purplePresent`, `obj_redPresent`, `obj_tealPresent` and `obj_treasureChest` descend from `obj_itemParent`, each with an `obj_<name>Shop` offer: they are bought and held like any item. Presents come to the shop after the encounter skill "Presents!" (`obj_presents`).
-- A reward's choices are `obj_<item>Shop` instances off the shelves with a price of 0. Unverified: whether a present leaves the player's items before or after its choices appear.
+- A bought present is **not** among the player's items afterwards: no `obj_<colour>Present` instance is loaded between buying one and its choices coming up (watched for five presents). The treasure chest is different: it is held as an item in the pouch.
+- Opening a present puts up three `obj_<item>Shop` choices off the shelves, at their list prices; a single free reward has a price of 0. The choices go in the same reading the one taken arrives, as a new item, a potion, or a merged copy with more stars.
+- Presents opened in the order they were bought both times this was watched (purple, gold, gold; then brown, green), and the choices fit the present's colour. Unverified: whether the player can open them in another order. One extra set of choices followed three presents and is unexplained.
+- An opened treasure chest leaves the player's items and what was in it arrives in the same reading (two Goblets and 28 gold when watched), with no choice.

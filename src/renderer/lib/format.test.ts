@@ -108,6 +108,12 @@ describe('describeEvent for a choice', () => {
         expect(describeEvent({...choice, item: 'bluePresent', name: 'Blue Present'}).label).toBe('Took Ice Spear from Blue Present, over Mace Study');
     });
 
+    it('reads an opened chest as what was in it', () => {
+        const inside = [{key: 'goblet', name: 'Goblet', picked: true, text: null}, {key: 'goblet', name: 'Goblet', picked: true, text: null}];
+
+        expect(describeEvent({...choice, gold: 28, item: 'treasureChest', name: 'Treasure Chest', options: inside}).label).toBe('Opened Treasure Chest: Goblet, Goblet');
+    });
+
     it('lists what was offered when nothing was seen to be taken', () => {
         expect(describeEvent({...choice, options: choice.options.map((option) => ({...option, picked: false}))}).label).toBe('Offered Ice Spear, Mace Study');
     });

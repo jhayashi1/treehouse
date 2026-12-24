@@ -399,7 +399,6 @@ describe('star upgrades', () => {
 
 describe('choices from a chest or a present', () => {
     const choices = [offer(60, 'iceSpear', 0), offer(61, 'maceStudy', 0), offer(62, 'nobleSpear', 0)];
-    const present = item(900, 'bluePresent', {name: 'Blue Present', slot: -2});
     const recorded = (actions: Action[]): RunEvent[] => actions.flatMap((action) => (action.kind === 'event' && action.event.type === 'choice' ? [action.event] : []));
     const told = (event: RunEvent): string => `${event.item ?? '-'}: ${event.options.map((option) => `${option.key}${option.picked ? '*' : ''}`).join(' ')}`;
 
@@ -415,15 +414,51 @@ describe('choices from a chest or a present', () => {
         expect(recorded(actions).map(told)).toEqual(['-: iceSpear* maceStudy nobleSpear']);
     });
 
-    it('names the present that was opened for them', () => {
+    // As seen in play: a present bought off the shelf is nowhere among the player's items,
+    // and the presents open in the order they were bought.
+    it('names the present each set of choices came from, in the order they were bought', () => {
+        const presents = [offer(70, 'purplePresent', 20), offer(71, 'goldPresent', 25)];
+        const second = [offer(63, 'flaskOfExcellence', 10), offer(64, 'goldVial', 5), offer(65, 'treasureChest', 55)];
+        const third = [offer(66, 'cobaltSpear', 50), offer(67, 'doomGuide', 60)];
         const actions = play([
-            {items: [staff, present], offers: shop},
-            {items: [staff], offers: shop, rewards: choices},
-            {items: [staff, item(902, 'maceStudy')], offers: shop, rewards: []},
+            {gold: 197, items: [staff], offers: presents},
+            {gold: 177, items: [staff], offers: presents.slice(1)},
+            {gold: 152, items: [staff], offers: []},
+            {gold: 152, items: [staff], rewards: choices},
+            {gold: 152, items: [staff, item(902, 'maceStudy')], rewards: second},
+            {gold: 152, items: [staff, item(902, 'maceStudy'), item(903, 'treasureChest', {slot: -2})], rewards: third},
+            {gold: 152, items: [staff, item(902, 'maceStudy'), item(903, 'treasureChest', {slot: -2}), item(904, 'doomGuide')], rewards: []},
         ]);
 
-        expect(recorded(actions)).toMatchObject([{item: 'bluePresent', name: 'Blue Present'}]);
-        expect(recorded(actions).map(told)).toEqual(['bluePresent: iceSpear maceStudy* nobleSpear']);
+        expect(events(actions).filter((event) => event.startsWith('buy'))).toEqual(['buy:purplePresent:-20', 'buy:goldPresent:-25']);
+        expect(recorded(actions).map(told)).toEqual([
+            'purplePresent: iceSpear maceStudy* nobleSpear',
+            'goldPresent: flaskOfExcellence goldVial treasureChest*',
+            // No present was left to have opened for the third.
+            '-: cobaltSpear doomGuide*',
+        ]);
+    });
+
+    it('records an opened treasure chest with what was in it, not as a sale', () => {
+        const chest = item(905, 'treasureChest', {name: 'Treasure Chest', slot: -2});
+        const actions = play([
+            {gold: 152, items: [staff, chest]},
+            {gold: 180, items: [staff, item(906, 'goblet', {slot: -2}), item(907, 'goblet', {slot: -2})]},
+        ]);
+
+        expect(events(actions)).toEqual(['gain:goblet:0', 'gain:goblet:0', 'choice:treasureChest:28']);
+        expect(recorded(actions).map(told)).toEqual(['treasureChest: goblet* goblet*']);
+    });
+
+    it('forgets a present that was not opened by the next day', () => {
+        const actions = play([
+            {gold: 100, items: [staff], offers: [offer(72, 'goldPresent', 25)]},
+            {gold: 75, items: [staff], offers: []},
+            {day: 3, gold: 120, items: [staff], rewards: choices},
+            {day: 3, gold: 120, items: [staff, item(908, 'iceSpear')], rewards: []},
+        ]);
+
+        expect(recorded(actions).map(told)).toEqual(['-: iceSpear* maceStudy nobleSpear']);
     });
 
     it('takes a potion, or more stars on an item, for the choice as well', () => {

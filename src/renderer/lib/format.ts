@@ -210,6 +210,10 @@ export const describeEvent = (event: RunEvent): EventText => {
             const taken = event.options.find((option) => option.picked);
             const offered = event.options.filter((option) => option !== taken).map((option) => option.name).join(', ');
             const from = event.name === null ? '' : ` from ${event.name}`;
+            // A chest has no choice in it: everything inside is taken.
+            if (event.options.length > 0 && event.options.every((option) => option.picked) && event.name !== null && event.options.length > 1) {
+                return words(`Opened ${event.name}: ${event.options.map((option) => option.name).join(', ')}`);
+            }
             return words(taken
                 ? `Took ${taken.name}${from}${offered ? `, over ${offered}` : ''}`
                 : `Offered ${event.options.map((option) => option.name).join(', ')}${from}`);

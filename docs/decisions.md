@@ -143,7 +143,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 ## 30. A chest's or present's choices are recorded as they come down
 - **Context**: Presents and the treasure chest are ordinary items (`obj_itemParent`) with shop offers, so buying one was already a purchase on record. What they offer when opened was shown on the Live page and never stored, along with every other set of reward choices.
 - **Decision**: While offers stand anywhere but on a shelf, `reduce.ts` holds them as a choice. When they go, it emits one `choice` event whose options are what was offered, with the one taken marked: the offered item the player now has and did not before, as a new item, a potion, or more stars on a copy. A present or chest that left the player's items as the choices appeared is the event's item.
-- **Consequence**: Unverified against a present being opened in play; only a single free reward has been seen (it arrived as a potion in the reading its offer went). If nothing new turns up the choice is recorded with none taken. The item taken is still recorded as gained.
+- **Consequence**: If nothing new turns up the choice is recorded with none taken. The item taken is still recorded as gained.
+- **Since**: Watched with five presents in play. A held present cannot be seen, so the recorder keeps the presents bought that day in order and names each set of choices for the oldest one not yet opened; a set with no present left is unnamed. A treasure chest that leaves as items arrive is recorded as opened, with what was in it and the gold it gave, where it used to read as a sale.
 
 ## 31. A player's name has its own lettering
 - **Context**: An opponent's name sat in sentences ("Beat wakdog", "Damage by Playbert") in the same face and colour as the words around it.

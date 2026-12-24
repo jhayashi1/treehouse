@@ -130,6 +130,8 @@ interface ActiveRun {
     met         : EncounterCharacter[];
     offered     : number[];
     pendingGains: PendingGain[];
+    // The presents bought today and not yet opened, oldest first.
+    presents    : {item: string; name: string}[];
     // When the last reroll was recorded.
     rerolledAt  : number;
     // The player's items as last read outside a fight, which is how they go into the next.
@@ -142,8 +144,6 @@ interface Choosing {
     // What the player owned and held as the choices appeared, by instance id.
     had    : number[];
     options: ShopOffer[];
-    // The present or chest that was opened for them, when one was seen to go.
-    source : null | {item: string; name: string};
     stars  : Record<string, number>;
 }
 
@@ -179,8 +179,11 @@ const RESULT_WAIT_MS = 5000;
 const SWAP_SIZE = 3;
 // How long the game has to be out of a run before the run counts as left.
 const LEFT_RUN_MS = 3000;
-// Items that are opened for a choice of others: the presents and the treasure chest.
-const PRESENT = /present|chest/i;
+// A present is bought off the shelf and is then nowhere among the player's items until its
+// choices come up, so the ones bought and not yet opened are kept count of.
+const PRESENT = /present/i;
+// A treasure chest is held like any item and, opened, turns into what was in it.
+const CHEST = /chest/i;
 // Max health can move a reading after the level or the potion that raised it shows.
 const HEALTH_CAUSE_MS = 2000;
 // A ranked run takes this much rating as it starts and gives it back with the run's result.
@@ -523,24 +526,26 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         emit('health', healthCause && sample.t - healthCause.at <= HEALTH_CAUSE_MS ? healthCause : null, 0, [], {health: healthGained});
     }
 
+    let presents = sample.day === previous.day ? run.presents : [];
     // A chest or a present puts its choices up together and takes them down together once
     // one is taken. The set is recorded as it comes down, with what the player then has
     // that they did not have before: a new item or potion, or more stars on an item.
     const sameChoices = run.choosing !== null && sample.rewards.some((offer) => run.choosing?.options.some((option) => option.id === offer.id));
     if (run.choosing && !sameChoices) {
-        const {had, options, source, stars: starsBefore} = run.choosing;
+        const {had, options, stars: starsBefore} = run.choosing;
+        // Presents have opened in the order they were bought each time this was watched.
+        const [source = null] = presents;
+        presents = presents.slice(1);
         const gained = [...owned(sample), ...sample.potions].filter((thing) => !had.includes(thing.id)).map((thing) => thing.item);
         const grown = owned(sample).filter((item) => item.stars > (starsBefore[item.item] ?? item.stars)).map((item) => item.item);
         const taken = options.find((option) => gained.includes(option.item)) ?? options.find((option) => grown.includes(option.item));
         emit('choice', source, 0, options.map((option) => ({key: option.item, name: option.name, picked: option === taken, text: null})));
     }
-    const opened = owned(previous).find((item) => PRESENT.test(item.item) && !owned(sample).some((other) => other.id === item.id));
     const begun: Choosing = sameChoices && run.choosing
         ? run.choosing
         : {
             had    : [...owned(previous), ...previous.potions].map((thing) => thing.id),
             options: sample.rewards,
-            source : opened ? {item: opened.item, name: opened.name} : null,
             stars  : Object.fromEntries(owned(previous).map((item) => [item.item, item.stars])),
         };
     const choosing = sample.rewards.length === 0 ? null : begun;
@@ -566,6 +571,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     const spent = sample.phase === 'shop' ? -Math.min(unexplained, 0) : 0;
     const replacing = sample.phase === 'shop' && lost.length === 1;
     const purchases = purchasesOf(spent, swapped ? [] : leavingOffers, arrived, onOffer, replacing);
+    presents = [...presents, ...purchases.filter((purchase) => PRESENT.test(purchase.item)).map(({item, name}) => ({item, name}))];
     for (const purchase of purchases) {
         emit('buy', purchase, -purchase.price);
         unexplained += purchase.price;
@@ -609,6 +615,11 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     for (const item of lost) {
         if (pendingGains.some((gain) => gain.id === item.id)) {
             pendingGains = pendingGains.filter((gain) => gain.id !== item.id);
+        } else if (CHEST.test(item.item) && arrived.length > 0 && !inCombat) {
+            // Opened, not sold: what was in it is what arrived as it went, gold included.
+            const gold = Math.max(unexplained, 0);
+            emit('choice', item, gold, arrived.map((inside) => ({key: inside.item, name: inside.name, picked: true, text: null})));
+            unexplained -= gold;
         } else if (lost.length === 1 && unexplained > 0 && !inCombat) {
             emit('sell', item, unexplained);
             unexplained = 0;
@@ -672,6 +683,7 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
         met          : newSkills.length > 0 ? [] : met,
         offered      : [...run.offered, ...newOffers.map((offer) => offer.id)],
         pendingGains,
+        presents,
         rerolledAt   : rerolled ? sample.t : run.rerolledAt,
         rested       : inCombat || owned(sample).length === 0 ? run.rested : owned(sample),
         signature    : signatureOf(sample),
@@ -700,6 +712,7 @@ const startRun = (sample: InRun): {actions: Action[]; run: ActiveRun} => {
         met          : sample.encounter.characters,
         offered      : sample.offers.map((offer) => offer.id),
         pendingGains : [],
+        presents     : [],
         rerolledAt   : Number.NEGATIVE_INFINITY,
         rested       : sample.phase === 'combat' ? [] : owned(sample),
         signature    : signatureOf(sample),
