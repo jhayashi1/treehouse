@@ -220,7 +220,7 @@ describe('damageHistory, with more items than colors', () => {
         expect(history.series.map((series) => series.key)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', OTHER]);
         expect(history.series.slice(0, MOST_SERIES).map((series) => series.slot)).toEqual([0, 1, 2, 3, 4, 5]);
         // g and h together, with g alone on day 2.
-        expect(line(history, OTHER)).toEqual({each: [300, 5], item: null, key: OTHER, name: 'Other items', slot: null, total: [300, 305]});
+        expect(line(history, OTHER)).toEqual({each: [300, 5], item: null, key: OTHER, name: 'Other items', slot: null, starred: [null, null], total: [300, 305]});
         expect(history.rows.filter((row) => row.series === OTHER).map((row) => row.item)).toEqual(['g', 'h']);
     });
 
@@ -333,5 +333,30 @@ describe('bleed damage and alternate metrics', () => {
         expect(line(damageHistory([mixed], null, 'heal'), 'petalStaff')?.each).toEqual([50]);
         expect(line(damageHistory([mixed], null, 'triggers'), 'petalStaff')?.each).toEqual([7]);
         expect(line(damageHistory([mixed], null, 'poison'), 'petalStaff')?.each).toEqual([18]);
+    });
+});
+
+describe('damageHistory star markers', () => {
+    it('marks each day an item reaches a higher star level than before', () => {
+        const makeItem = (item: string, damage: number, stars: number): FightItem => ({
+            before  : {},
+            counters: {damageLog: damage},
+            id      : 1,
+            item,
+            name    : item.toUpperCase(),
+            slot    : 1,
+            stars,
+            stats   : {},
+            team    : 1,
+        });
+        const history = damageHistory([
+            fight(1, [], {items: [makeItem('staff', 100, 0), makeItem('spear', 50, 1)]}),
+            fight(2, [], {items: [makeItem('staff', 150, 1), makeItem('spear', 60, 1)]}),
+            fight(3, [], {items: [makeItem('staff', 200, 1)]}),
+            fight(4, [], {items: [makeItem('staff', 300, 2), makeItem('spear', 70, 0)]}),
+        ], null);
+
+        expect(line(history, 'staff')?.starred).toEqual([null, 1, null, 2]);
+        expect(line(history, 'spear')?.starred).toEqual([1, null, null, null]);
     });
 });

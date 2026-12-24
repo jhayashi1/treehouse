@@ -15,7 +15,7 @@ import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/c
 import {Switch} from '@/components/ui/switch';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {availableMetrics, chartPoints, damageHistory, dayFigures, isMarked, METRIC_LABELS} from '@/lib/damage-history';
-import {formatNumber} from '@/lib/format';
+import {formatNumber, stars} from '@/lib/format';
 import {statsInRun} from '@/lib/item-stats';
 import {cn} from '@/lib/utils';
 
@@ -57,6 +57,9 @@ const PALETTE = [
 
 const TICK = {fill: 'var(--muted-foreground)'};
 
+// Five-point star centered at (0, 0) for marking where an item gained a star.
+const STAR_PATH = 'M0 -11.5L2.88 -3.96L10.94 -3.56L4.66 1.52L6.76 9.3L0 4.9L-6.76 9.3L-4.66 1.52L-10.94 -3.56L-2.88 -3.96Z';
+
 const colorOf = (slot: null | number): string => (slot === null ? 'var(--muted-foreground)' : PALETTE[slot % PALETTE.length]);
 
 const DayTooltip = ({active, history, label, view}: DayTooltipProps): JSX.Element | null => {
@@ -69,25 +72,31 @@ const DayTooltip = ({active, history, label, view}: DayTooltipProps): JSX.Elemen
         return null;
     }
     const colors = new Map(history.series.map((line) => [line.key, colorOf(line.slot)]));
+    const dayIndex = history.days.indexOf(day);
+    const starredByKey = new Map(history.series.map((line) => [line.key, line.starred[dayIndex] ?? null]));
     return (
         <div className='min-w-40 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl'>
             <p className='mb-1 font-medium'>{`Day ${String(day)}`}</p>
             <ul className='flex flex-col gap-1'>
-                {figures.map((figure) => (
-                    <li
-                        className='flex items-center justify-between gap-4'
-                        key={figure.key}
-                    >
-                        <span className='flex items-center gap-1.5 text-muted-foreground'>
-                            <span
-                                className='size-2 shrink-0 rounded-full'
-                                style={{backgroundColor: colors.get(figure.key)}}
-                            />
-                            {figure.name}
-                        </span>
-                        <span className='font-mono font-medium tabular-nums'>{formatNumber(figure.value)}</span>
-                    </li>
-                ))}
+                {figures.map((figure) => {
+                    const starred = starredByKey.get(figure.key) ?? null;
+                    return (
+                        <li
+                            className='flex items-center justify-between gap-4'
+                            key={figure.key}
+                        >
+                            <span className='flex items-center gap-1.5 text-muted-foreground'>
+                                <span
+                                    className='size-2 shrink-0 rounded-full'
+                                    style={{backgroundColor: colors.get(figure.key)}}
+                                />
+                                {figure.name}
+                                {starred !== null && <span className='text-gold'>{stars(starred)}</span>}
+                            </span>
+                            <span className='font-mono font-medium tabular-nums'>{formatNumber(figure.value)}</span>
+                        </li>
+                    );
+                })}
             </ul>
         </div>
     );
@@ -203,8 +212,30 @@ export const DamageChart = ({build, fights}: DamageChartProps): JSX.Element | nu
                                 connectNulls={false}
                                 dataKey={`done:${line.key}`}
                                 dot={({cx, cy, index}: DotProps) => {
-                                    if (index === undefined || !isMarked(line[view], index) || cx === undefined || cy === undefined) {
+                                    if (index === undefined || cx === undefined || cy === undefined) {
                                         return <g key={`${line.key}-${String(index ?? -1)}`} />;
+                                    }
+                                    const starred = line.starred[index] ?? null;
+                                    if (starred !== null) {
+                                        return (
+                                            <g
+                                                key={`${line.key}-${String(index)}`}
+                                                opacity={dimmed ? 0.25 : 1}
+                                                transform={`translate(${String(cx)}, ${String(cy)})`}
+                                            >
+                                                <title>{`${line.name} ${stars(starred)}`}</title>
+                                                <path
+                                                    d={STAR_PATH}
+                                                    fill='var(--gold)'
+                                                    stroke='var(--card)'
+                                                    strokeLinejoin='round'
+                                                    strokeWidth={1.5}
+                                                />
+                                            </g>
+                                        );
+                                    }
+                                    if (!isMarked(line[view], index)) {
+                                        return <g key={`${line.key}-${String(index)}`} />;
                                     }
                                     return (
                                         <circle

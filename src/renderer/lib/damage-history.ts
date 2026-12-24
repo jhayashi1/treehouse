@@ -47,9 +47,11 @@ export interface DamageSeries {
     key  : string;
     name : string;
     // Which of the colors is the item's, counted from 0. Null for the other items.
-    slot : null | number;
+    slot   : null | number;
+    // The new star count on each day the item reached a higher star level than before, or null.
+    starred: (null | number)[];
     // The damage so far on each of the days, from the item's first fight to its last.
-    total: (null | number)[];
+    total  : (null | number)[];
 }
 
 export type DamageView = 'each' | 'total';
@@ -95,12 +97,13 @@ interface Bout {
 type BoutItem = Pick<FightItem, 'counters' | 'item' | 'name' | 'slot' | 'stars' | 'team'>;
 
 interface Kind {
-    days    : Map<number, number>;
-    fights  : number;
-    finished: number;
-    item    : string;
-    name    : string;
-    stars   : number;
+    days      : Map<number, number>;
+    fights    : number;
+    finished  : number;
+    item      : string;
+    name      : string;
+    stars     : number;
+    starsByDay: Map<number, number>;
 }
 
 const PLAYER = 1;
@@ -156,11 +159,12 @@ const kindsOf = (bouts: Bout[], metric: HistoryMetric, includeBleed: boolean): K
     for (const bout of bouts) {
         const seen = new Set<string>();
         for (const item of bout.items) {
-            const kind = kinds.get(item.item) ?? {days: new Map<number, number>(), fights: 0, finished: 0, item: item.item, name: item.name, stars: 0};
+            const kind = kinds.get(item.item) ?? {days: new Map<number, number>(), fights: 0, finished: 0, item: item.item, name: item.name, stars: 0, starsByDay: new Map<number, number>()};
             const value = valueOf(item.counters, metric, includeBleed);
             kind.days.set(bout.day, (kind.days.get(bout.day) ?? 0) + value);
             kind.name = item.name;
             kind.stars = Math.max(kind.stars, item.stars);
+            kind.starsByDay.set(bout.day, Math.max(kind.starsByDay.get(bout.day) ?? 0, item.stars));
             if (!bout.live) {
                 kind.finished += value;
                 // Two copies in one fight are still one fight for the item.
@@ -181,6 +185,20 @@ const running = (each: (null | number)[]): (null | number)[] => {
     return each.map((_value, index) => (first === -1 || index < first || index > last
         ? null
         : each.slice(0, index + 1).reduce<number>((sum, value) => sum + (value ?? 0), 0)));
+};
+
+// The star level reached on each day the item exceeded its highest star count so far,
+// or null on every other day.
+const starredOn = (kind: Kind, days: number[]): (null | number)[] => {
+    let best = 0;
+    return days.map((day) => {
+        const level = kind.starsByDay.get(day) ?? 0;
+        if (level > best) {
+            best = level;
+            return level;
+        }
+        return null;
+    });
 };
 
 const sumOf = (kind: Kind, upTo = Number.POSITIVE_INFINITY): number => [...kind.days].reduce((sum, [day, damage]) => sum + (day <= upTo ? damage : 0), 0);
@@ -237,7 +255,15 @@ export const damageHistory = (
     const colored = kinds
         .filter((kind) => slots.has(kind.item))
         .toSorted((a, b) => (slots.get(a.item) ?? 0) - (slots.get(b.item) ?? 0))
-        .map((kind): DamageSeries => ({each: eachOf(kind), item: kind.item, key: kind.item, name: kind.name, slot: slots.get(kind.item) ?? null, total: running(eachOf(kind))}));
+        .map((kind): DamageSeries => ({
+            each   : eachOf(kind),
+            item   : kind.item,
+            key    : kind.item,
+            name   : kind.name,
+            slot   : slots.get(kind.item) ?? null,
+            starred: starredOn(kind, days),
+            total  : running(eachOf(kind)),
+        }));
     const others = kinds.filter((kind) => !slots.has(kind.item)).map(eachOf);
     const otherEach = days.map((_day, index) => (others.some((each) => each[index] !== null)
         ? others.reduce((sum, each) => sum + (each[index] ?? 0), 0)
@@ -261,7 +287,7 @@ export const damageHistory = (
             .toSorted((a, b) => b.total - a.total || a.name.localeCompare(b.name) || a.item.localeCompare(b.item)),
         series: others.length === 0
             ? colored
-            : [...colored, {each: otherEach, item: null, key: OTHER, name: 'Other items', slot: null, total: running(otherEach)}],
+            : [...colored, {each: otherEach, item: null, key: OTHER, name: 'Other items', slot: null, starred: days.map(() => null), total: running(otherEach)}],
     };
 };
 
