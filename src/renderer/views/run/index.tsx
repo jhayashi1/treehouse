@@ -320,6 +320,7 @@ export const RunDetail = (): JSX.Element => {
                             {build}
                             <Gold
                                 events={events}
+                                fights={fights}
                                 gold={gold}
                                 run={run}
                             />

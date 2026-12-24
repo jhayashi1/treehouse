@@ -39,6 +39,13 @@ export interface HealthGain {
     inFight: boolean;
 }
 
+// What one of the player's items made of something, as in the gold it logged in combat.
+export interface ItemAmount {
+    amount: number;
+    item  : string;
+    name  : string;
+}
+
 export interface ItemTotal {
     counters: Record<string, number>;
     fights  : number;
@@ -110,6 +117,13 @@ export const itemTotals = (fights: FightRecord[]): ItemTotal[] => {
     }
     return [...totals.values()];
 };
+
+// What each of the player's tower items logged under one of the game's counters across
+// these fights, most first.
+export const itemAmounts = (fights: FightRecord[], counter: string): ItemAmount[] => itemTotals(fights)
+    .map(({counters, item, name}) => ({amount: counters[counter] ?? 0, item, name}))
+    .filter(({amount}) => amount > 0)
+    .toSorted((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 
 const LENS_COUNTERS: Record<Lens, string[]> = {
     damage  : ['damageLog', 'bleedDamageLog', 'shockDmgLog'],

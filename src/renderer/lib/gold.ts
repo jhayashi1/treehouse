@@ -1,5 +1,8 @@
-import type {RunEvent, RunEventType} from '../../shared/live';
+import type {FightRecord, RunEvent, RunEventType} from '../../shared/live';
 import type {RunSummary} from '../../shared/types';
+import type {ItemAmount} from './run-detail';
+
+import {itemAmounts} from './run-detail';
 
 // Works out where a run's gold went from the events recorded while it was played.
 
@@ -8,6 +11,14 @@ export const SPENDING = ['items', 'rerolls', 'levels', 'other'] as const;
 
 export const EARNING = ['income', 'sold', 'other'] as const;
 
+// Gold the player's items made in combat, where the recorder logs no events.
+export interface CombatGold {
+    // The part of it that is in the run's total.
+    amount: number;
+    // What each item logged, most first. Together they can come to more than the amount.
+    items : ItemAmount[];
+}
+
 export interface DayGold extends GoldFlow {
     day: number;
 }
@@ -15,6 +26,7 @@ export interface DayGold extends GoldFlow {
 export type Earning = typeof EARNING[number];
 
 export interface GoldBreakdown extends GoldFlow {
+    combat     : CombatGold;
     days       : DayGold[];
     totalEarned: number;
     totalSpent : number;
@@ -79,22 +91,32 @@ const seenByReading = (events: RunEvent[]): {gained: number; spent: number} => {
     };
 };
 
-// The whole run and each of its days. Gold that moved with no event to explain it, during
-// a fight or between two readings, is kept apart as unaccounted and is part of the totals,
-// so the parts always add up to them.
-export const goldBreakdown = (events: RunEvent[], recorded: Pick<RunSummary, 'goldGained' | 'goldSpent'>): GoldBreakdown => {
+// The whole run and each of its days. Gold that moved with no event to explain it, between
+// two readings, is kept apart as unaccounted and is part of the totals, so the parts always
+// add up to them.
+// Gold made during combat has no events either, but the items that made it logged it. It is
+// named from what would otherwise be unaccounted first, then from the other gains, since the
+// last of it can land just after the combat and be recorded as one. It never counts for more
+// than those two hold, so the total stays the run's own.
+export const goldBreakdown = (events: RunEvent[], fights: FightRecord[], recorded: Pick<RunSummary, 'goldGained' | 'goldSpent'>): GoldBreakdown => {
     const flow = goldFlow(events);
     const seen = seenByReading(events);
-    const unaccounted = {
+    const unexplained = {
         earned: Math.max((recorded.goldGained ?? 0) - seen.gained, 0),
         spent : Math.max((recorded.goldSpent ?? 0) - seen.spent, 0),
     };
+    const items = itemAmounts(fights, 'goldLog');
+    const logged = sum(items.map((item) => item.amount));
+    const fromUnexplained = Math.min(logged, unexplained.earned);
+    const fromOther = Math.min(logged - fromUnexplained, flow.earned.other);
     return {
-        ...flow,
+        combat     : {amount: fromUnexplained + fromOther, items},
         days       : goldByDay(events),
-        totalEarned: sumGold(flow.earned) + unaccounted.earned,
-        totalSpent : sumGold(flow.spent) + unaccounted.spent,
-        unaccounted,
+        earned     : {...flow.earned, other: flow.earned.other - fromOther},
+        spent      : flow.spent,
+        totalEarned: sumGold(flow.earned) + unexplained.earned,
+        totalSpent : sumGold(flow.spent) + unexplained.spent,
+        unaccounted: {earned: unexplained.earned - fromUnexplained, spent: unexplained.spent},
     };
 };
 

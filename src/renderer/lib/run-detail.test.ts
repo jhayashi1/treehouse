@@ -3,7 +3,7 @@ import {describe, expect, it} from 'vitest';
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
 import type {Lens} from './run-detail';
 
-import {dayRows, fightDamage, fightDps, goldSeries, itemTotals, rankItems} from './run-detail';
+import {dayRows, fightDamage, fightDps, goldSeries, itemAmounts, itemTotals, rankItems} from './run-detail';
 
 const event = (day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
     day,
@@ -119,6 +119,17 @@ describe('itemTotals', () => {
 
         expect(totals.map((total) => total.item)).toEqual(['wasps', 'airBlast']);
         expect(totals[0]).toMatchObject({counters: {damageLog: 400, triggersLog: 10}, fights: 2, stars: 1});
+    });
+});
+
+describe('itemAmounts', () => {
+    it('adds up one counter for each of the player\'s tower items, leaving out those with none', () => {
+        const amounts = itemAmounts([
+            fight(1, 'win', [fightItem('hook', {goldLog: 18}), fightItem('midasDiary', {goldLog: 40}), fightItem('wasps', {damageLog: 100})]),
+            fight(2, 'win', [fightItem('hook', {goldLog: 30}), fightItem('hook', {goldLog: 500}, {team: 2}), fightItem('goblet', {goldLog: 60}, {slot: -2})]),
+        ], 'goldLog');
+
+        expect(amounts).toEqual([{amount: 48, item: 'hook', name: 'hook'}, {amount: 40, item: 'midasDiary', name: 'midasDiary'}]);
     });
 });
 
