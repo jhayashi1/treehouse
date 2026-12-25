@@ -59,3 +59,7 @@ bun run start
 - **App data**: Stored under `%APPDATA%\treehouse` (`tracker.db`, `settings.json`, and extracted `icons.json`) for both dev and packaged builds (automatically migrated from `%APPDATA%\oaken-tracker` on first launch).
 - **App icons**: Located in `build/icon.png` (window icon) and `build/icon.ico` (Windows executable and NSIS installer).
 - **Releases**: Trigger the **Release** GitHub Actions workflow to run lint/types/tests and then `semantic-release`, which increments the version from Conventional Commits, generates release notes containing all commit messages, commits and tags `package.json`, and publishes the Windows installer and `latest.yml`.
+
+## Disclaimer
+
+Treehouse is an unofficial, fan-made companion app and is not affiliated with, endorsed by, or connected to **Oaken Tower** or its developers in any way.
