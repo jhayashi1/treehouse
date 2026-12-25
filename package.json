@@ -25,6 +25,7 @@
         "shots": "tsx --experimental-sqlite --no-warnings=ExperimentalWarning scripts/shots.ts"
     },
     "author": "jhayashi1",
+    "license": "MIT",
     "dependencies": {
         "electron-updater": "6.8.11",
         "koffi": "3.5.1",
