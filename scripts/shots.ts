@@ -104,7 +104,7 @@ const item = (id: number, key: string, slot: number, overrides: Partial<LiveItem
 
 const offer = (id: number, key: string, price: number, sale = 0): ShopOffer => ({frozen: false, id, item: key, name: NAMES[key], price, rarity: RARITIES[key] ?? 'Common', sale});
 
-const staff = item(100, 'petalStaff', 1);
+const staff = item(100, 'petalStaff', 1, {addedTypes: ['elven', 'frosty']});
 const shield = item(101, 'sturdyShield', 2);
 const blade = item(102, 'nobleSpear', 3);
 const tome = item(103, 'huntersTome', -2);
@@ -290,6 +290,12 @@ const hoverEncounter = async (page: Page): Promise<void> => {
     await page.getByRole('tooltip').waitFor();
 };
 
+// Opens the tooltip of the first item in your tower.
+const hoverItem = async (page: Page): Promise<void> => {
+    await page.getByRole('group', {name: 'Your tower'}).getByRole('listitem').first().hover();
+    await page.getByRole('tooltip').waitFor();
+};
+
 const press = (name: string, role: 'button' | 'radio' | 'switch' | 'tab' = 'button') => async (page: Page): Promise<void> => {
     await page.getByRole(role, {name}).first().click();
 };
@@ -432,6 +438,7 @@ const runRoute = `/runs/${String(liveRunId)}`;
 const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '01-live-shop', route: '/live'},
     {name: '01-live-shop-hp', route: '/live', steps: press('HP', 'radio')},
+    {name: '01-live-shop-item-types', route: '/live', steps: hoverItem},
     {live: withCopies, name: '01-live-shop-star', route: '/live'},
     {live: before(midFight, 2000), name: '02-live-fight', route: '/live', steps: replay([midFight])},
     {live: lateFight, name: '02-live-fight-late', route: '/live'},

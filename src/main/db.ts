@@ -780,7 +780,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             'INSERT INTO fight_items (fight_id, team, slot, item, stars, counters, stats) VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
         for (const item of fight.items) {
-            insertFightItem.run(inserted.lastInsertRowid, item.team, item.slot, item.item, item.stars, JSON.stringify(item.counters), JSON.stringify({before: item.before, beforeLasting: item.beforeLasting, lasting: item.lasting, stats: item.stats}));
+            insertFightItem.run(inserted.lastInsertRowid, item.team, item.slot, item.item, item.stars, JSON.stringify(item.counters), JSON.stringify({addedTypes: item.addedTypes, before: item.before, beforeLasting: item.beforeLasting, lasting: item.lasting, stats: item.stats}));
         }
     };
 
@@ -859,7 +859,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
                 fatigue   : fight.fatigue ?? 0,
                 ...fight.fight_ms === null ? {} : {fightMs: fight.fight_ms},
                 items     : (itemsByFight.get(fight.id) ?? []).map((row, index): FightItem => ({
-                    ...(row.stats === null ? {before: {}, stats: {}} : JSON.parse(row.stats) as Pick<FightItem, 'before' | 'lasting' | 'stats'>),
+                    ...(row.stats === null ? {before: {}, stats: {}} : JSON.parse(row.stats) as Pick<FightItem, 'addedTypes' | 'before' | 'beforeLasting' | 'lasting' | 'stats'>),
                     counters: JSON.parse(row.counters) as Record<string, number>,
                     id      : index,
                     item    : row.item,

@@ -300,6 +300,7 @@ export const RunDetail = (): JSX.Element => {
     const build = (
         <Build
             events={events}
+            fights={fights}
             run={run}
         />
     );

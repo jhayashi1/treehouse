@@ -1,9 +1,9 @@
 import {describe, expect, it} from 'vitest';
 
 import type {FightItem, FightRecord} from '../../shared/live';
-import type {BuildItem} from '../../shared/types';
+import type {BuildItem, RunItem} from '../../shared/types';
 
-import {ownStats, statsInRun} from './item-stats';
+import {ownStats, statsInRun, withAddedTypes} from './item-stats';
 
 const item = (key: string, stars: number, stats: Record<string, number>, overrides: Partial<FightItem> = {}): FightItem => ({
     before  : stats,
@@ -41,6 +41,20 @@ describe('ownStats', () => {
 
     it('gives the stats as they stood for a record that does not tell the two apart', () => {
         expect(ownStats({stats: {damage: 185}})).toEqual({damage: 185});
+    });
+});
+
+describe('withAddedTypes', () => {
+    const built = (key: string, slot: number): RunItem => ({item: key, name: key, price: 0, rarity: null, slot, stars: 0, stats: {}});
+
+    it('takes the types of the same item in the same slot of the last fight', () => {
+        const fights = [
+            fight(1, [item('staff', 0, {}, {addedTypes: ['storm']})]),
+            fight(2, [item('staff', 0, {}, {addedTypes: ['elven']}), item('bow', 0, {}, {addedTypes: ['frosty'], slot: 2, team: 2})]),
+        ];
+
+        expect(withAddedTypes([built('staff', 1), built('bow', 2), built('staff', 3)], fights).map((entry) => entry.addedTypes))
+            .toEqual([['elven'], undefined, undefined]);
     });
 });
 

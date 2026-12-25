@@ -7,3 +7,11 @@
 - [x] Add Live stage scenery crossfade, quiet panel transitions, and subtle scene-tuned ambient motes canvas
 - [x] Add `NumberTicker` on `RunDetail` facts, smooth bar sweeps (`StatTile`, `Contribution`, `WinRate`), staggered page settle, and smooth `Day by day` accordion animation
 - [x] Run `bun run types`, `bun run lint`, `bun run test`, `bun run build`, `bun run shots` (including heights 640 / 820 / 1040), visually inspect PNGs, and commit + push via `/git-commit-push`
+
+# Plan: Keep the types added to items
+
+- [x] Read `extraTypes` as `LiveItem.addedTypes`
+- [x] Store them with combats and snapshots, and use them to tell what an essence was used on
+- [x] Show them in item tooltips and on the final build
+- [x] Tests, docs, checks and screenshots
+- [ ] Confirm with `bun run probe` in a running game after using an essence

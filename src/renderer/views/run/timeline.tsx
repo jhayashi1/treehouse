@@ -210,6 +210,7 @@ const Side = ({color, dots, fatigue, items, marked, onMark, owner}: SideProps): 
                                 {/* The picture's column is there without the game's pictures too, so that the figures stay under the name. */}
                                 <span className='grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2'>
                                     <ItemHint
+                                        addedTypes={item.addedTypes}
                                         before={item.before}
                                         className='col-span-2 grid grid-cols-subgrid'
                                         name={item.name}

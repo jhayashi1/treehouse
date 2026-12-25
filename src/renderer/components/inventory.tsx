@@ -8,6 +8,8 @@ import {useIcons} from '@/lib/queries';
 import {cn} from '@/lib/utils';
 
 export interface InventoryItem {
+    // The types it was given on top of its own.
+    addedTypes?: string[];
     // The stats it began a combat with, for a tower as a combat ended.
     before?: Record<string, number>;
     // Game object name without the obj_ prefix, e.g. huntersTome.

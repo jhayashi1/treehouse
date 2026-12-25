@@ -24,14 +24,15 @@ interface PouchProps {
 }
 
 interface TowerItem {
-    counters?: Record<string, number>;
-    item     : string;
-    name     : string;
-    price?   : number;
-    rarity?  : null | string;
-    slot     : number;
-    stars    : number;
-    stats?   : Record<string, number>;
+    addedTypes?: string[];
+    counters?  : Record<string, number>;
+    item       : string;
+    name       : string;
+    price?     : number;
+    rarity?    : null | string;
+    slot       : number;
+    stars      : number;
+    stats?     : Record<string, number>;
 }
 
 interface TowerProps {

@@ -60,11 +60,18 @@ export interface GameObjects {
 export const OBJECT_PARENT = 28;
 const MAX_LINEAGE = 16;
 const PACK_PREFIX = 'obj_type';
+const TYPE_PREFIX = 'spr_type';
 
 // The key a pack goes by everywhere in the app: obj_typeMoon -> moon. Null for an object
 // that is not named like a pack.
 export const packKey = (objectName: string): null | string => (objectName.startsWith(PACK_PREFIX)
     ? objectName.slice(PACK_PREFIX.length).toLowerCase()
+    : null);
+
+// An item's type goes by the same key as the pack of that name: spr_typeElven -> elven.
+// Null for a sprite that is not named like a type.
+export const typeKey = (spriteName: string): null | string => (spriteName.startsWith(TYPE_PREFIX)
+    ? spriteName.slice(TYPE_PREFIX.length).toLowerCase()
     : null);
 
 // Each entry of the OBJT chunk starts with a pointer to its name and holds its parent's index.
@@ -85,6 +92,24 @@ export const readObjects = (dataWinPath: string): GameObjects => {
         return objectsAt && stringsAt
             ? parseObjects(readChunk(file, objectsAt), readChunk(file, stringsAt))
             : {names: [], parents: []};
+    } finally {
+        closeSync(file);
+    }
+};
+
+// Every sprite's name, by sprite index. Each entry of the SPRT chunk starts with a pointer to it.
+export const readSpriteNames = (dataWinPath: string): string[] => {
+    const file = openSync(dataWinPath, 'r');
+    try {
+        const chunks = locateChunks(file);
+        const spritesAt = chunks.get('SPRT');
+        const stringsAt = chunks.get('STRG');
+        if (!spritesAt || !stringsAt) {
+            return [];
+        }
+        const sprites = readChunk(file, spritesAt);
+        const strings = readChunk(file, stringsAt);
+        return entryPointers(sprites).map((entry) => stringAt(strings, sprites.data.readUInt32LE(entry - sprites.start)));
     } finally {
         closeSync(file);
     }

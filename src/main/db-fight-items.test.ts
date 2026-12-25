@@ -47,6 +47,17 @@ describe('fight items', () => {
         db.close();
     });
 
+    it('keeps the types an item was given', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'casual', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);
+        db.addFight(runId, fight([item({addedTypes: ['elven', 'frosty']}), item({id: 2})]));
+
+        const [stored] = db.runFights(runId);
+        expect(stored.items[0].addedTypes).toEqual(['elven', 'frosty']);
+        expect(stored.items[1]).not.toHaveProperty('addedTypes');
+        db.close();
+    });
+
     it('keeps how long a fight ran on its own clock, when that was recorded', () => {
         const db = openDatabase(':memory:');
         const runId = db.startRun({day: 1, mode: 'casual', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);

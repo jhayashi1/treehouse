@@ -107,6 +107,8 @@ export interface SnapshotData {
 }
 
 export interface SnapshotItem {
+    // Missing in snapshots stored before it was kept.
+    addedTypes?: string[];
     id   : number;
     item : string;
     slot : number;
@@ -285,13 +287,15 @@ const progressOf = (run: ActiveRun, sample: InRun): RunProgress => ({
     trophies      : sample.trophies,
 });
 
+const typesOf = (item: LiveItem): string => (item.addedTypes ?? []).join('+');
+
 // What makes one moment of a run different from the last, outside of a fight. A fight is
 // a single moment here: its changes are kept in the fight record instead.
 const signatureOf = (sample: InRun): string => {
     if (sample.phase === 'combat') {
         return `combat|${String(sample.day)}`;
     }
-    const items = owned(sample).map((item) => `${String(item.id)}:${String(item.slot)}:${String(item.stars)}`).join(',');
+    const items = owned(sample).map((item) => `${String(item.id)}:${String(item.slot)}:${String(item.stars)}:${typesOf(item)}`).join(',');
     const offers = sample.offers.map((offer) => String(offer.id)).join(',');
     return [sample.phase, sample.day, sample.gold, sample.lives, sample.trophies, items, offers].join('|');
 };
@@ -299,7 +303,7 @@ const signatureOf = (sample: InRun): string => {
 const snapshotOf = (sample: InRun): RunSnapshot => ({
     data: {
         income  : sample.income,
-        items   : owned(sample).map(({id, item, slot, stars}) => ({id, item, slot, stars})),
+        items   : owned(sample).map(({addedTypes, id, item, slot, stars}) => ({addedTypes, id, item, slot, stars})),
         level   : sample.level,
         lives   : sample.lives,
         luck    : sample.luck,
@@ -318,10 +322,11 @@ const snapshotOf = (sample: InRun): RunSnapshot => ({
 
 // An item's stats before the fight are the ones it rested at, so that what it gains as
 // combat starts counts. One not seen until the fight has only its first reading in it.
-const toFightItem = ({counters, id, item, lasting, name, slot, stars, stats, team}: LiveItem, rested: LiveItem[]): FightItem => {
+const toFightItem = ({addedTypes, counters, id, item, lasting, name, slot, stars, stats, team}: LiveItem, rested: LiveItem[]): FightItem => {
     const earlier = rested.find((candidate) => candidate.id === id);
     const beforeLasting = team === 1 ? earlier?.lasting ?? lasting : undefined;
     return {
+        addedTypes,
         before: earlier?.stats ?? stats,
         ...beforeLasting ? {beforeLasting} : {},
         counters,
@@ -348,9 +353,10 @@ const mergeCounters = (known: FightItem[], current: LiveItem[], addNew: boolean,
             // Once the fight is over the game puts some stats back, so the last reading in it stands.
             byId.set(item.id, {
                 ...existing,
-                counters: {...existing.counters, ...Object.fromEntries(raised)},
-                lasting : addNew ? item.lasting : existing.lasting,
-                stats   : addNew ? item.stats : existing.stats,
+                addedTypes: addNew ? item.addedTypes : existing.addedTypes,
+                counters  : {...existing.counters, ...Object.fromEntries(raised)},
+                lasting   : addNew ? item.lasting : existing.lasting,
+                stats     : addNew ? item.stats : existing.stats,
             });
         } else if (addNew) {
             byId.set(item.id, toFightItem(item, rested));
@@ -663,11 +669,12 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
     if (!inCombat && previous.phase !== 'combat' && (sample.phase === 'shop' || sample.items.length > 0)) {
         const currentPotionIds = new Set(sample.potions.map((potion) => potion.id));
         const used = previous.potions.filter((before) => !currentPotionIds.has(before.id));
-        // A potion poured on an item changes that item's stats in the reading it is gone
-        // from. With one potion used and one item changed, that item is what it was used on.
+        // A potion poured on an item changes that item's stats or types in the reading it is
+        // gone from. With one potion used and one item changed, that item is what it was used on.
         const changed = owned(sample).filter((item) => {
             const before = owned(previous).find((earlier) => earlier.id === item.id);
-            return before !== undefined && ITEM_STATS.some((stat) => (before.stats[stat] ?? 0) !== (item.stats[stat] ?? 0));
+            return before !== undefined
+                && (typesOf(before) !== typesOf(item) || ITEM_STATS.some((stat) => (before.stats[stat] ?? 0) !== (item.stats[stat] ?? 0)));
         });
         const on = used.length === 1 && changed.length === 1 ? {item: changed[0].item, name: changed[0].name} : undefined;
         for (const potion of used) {

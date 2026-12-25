@@ -2,7 +2,7 @@ import {dirname, join} from 'node:path';
 
 import type {ModuleInfo, ProcessMemory, Region} from './win32';
 
-import {readObjects} from './datawin';
+import {readObjects, readSpriteNames} from './datawin';
 import {readCString, readVarMap} from './gm';
 import {pointerBytes, scan} from './scan';
 import {readPointer} from './win32';
@@ -22,6 +22,7 @@ export interface Calibration {
     objectParents : number[];
     // Variable name -> slot.
     slots         : Map<string, number>;
+    spriteNames   : string[];
 }
 
 const FIRST_SLOT = 100_000;
@@ -212,7 +213,8 @@ export const calibrate = (memory: ProcessMemory, module: ModuleInfo, heap: Regio
     }
 
     const gameDir = dirname(module.path);
-    const objects = readObjects(join(gameDir, 'data.win'));
+    const dataWin = join(gameDir, 'data.win');
+    const objects = readObjects(dataWin);
     const calibration: Calibration = {
         gameDir,
         globalsMap,
@@ -222,6 +224,7 @@ export const calibrate = (memory: ProcessMemory, module: ModuleInfo, heap: Regio
         objectNames  : objects.names,
         objectParents: objects.parents,
         slots,
+        spriteNames  : readSpriteNames(dataWin),
     };
     resolveRuntimeNames(memory, heap, calibration);
     return calibration;

@@ -42,6 +42,9 @@ export interface EncounterSkill {
 }
 
 export interface FightItem {
+    // The types the item had been given as the fight ended. Missing for fights recorded
+    // before they were kept.
+    addedTypes?   : string[];
     // The item's stats before the fight, so that what it gains as combat starts counts.
     // Empty for fights recorded before these were kept.
     before        : Record<string, number>;
@@ -114,6 +117,9 @@ export interface HpBar {
 }
 
 export interface LiveItem {
+    // The types given to the item on top of its own, as by an essence, e.g. elven. Missing in
+    // readings captured before it was read.
+    addedTypes?: string[];
     // The item's stats as printed on it, before anything it has gained. Only the stats the
     // game keeps a printed value for.
     base    : Record<string, number>;
