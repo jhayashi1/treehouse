@@ -25,7 +25,6 @@ import {WinRate} from '@/components/win-rate';
 import {isFiltered, toRunFilter, useFilters} from '@/lib/filters';
 import {formatNumber, percent, plural} from '@/lib/format';
 import {HIGHLIGHT_RUNS, itemHighlights, itemsInLens, sortItems} from '@/lib/items';
-import {onLanternMove} from '@/lib/lantern';
 import {useItemStats, useRuns} from '@/lib/queries';
 import {nextSort} from '@/lib/sort';
 import {cn} from '@/lib/utils';
@@ -268,17 +267,16 @@ const COLUMNS: Column[] = [
 const Highlight = ({featured = false, label, onOpen, stat, value}: HighlightProps): JSX.Element => (
     <button
         className={cn(
-            'group flex min-w-0 items-center gap-3.5 rounded-md p-3.5 text-left transition-colors outline-none lantern-card hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent',
+            'group flex min-w-0 items-center gap-3.5 rounded-md p-3.5 text-left transition-colors outline-none hover:border-[var(--border-strong)] hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring active:bg-accent',
             featured ? 'surface-featured' : 'surface'
         )}
         onClick={() => {
             onOpen(stat.item);
         }}
-        onPointerMove={onLanternMove}
         type='button'
     >
         <span
-            className='flex size-12 shrink-0 items-center justify-center rounded-md socket socket-aura'
+            className='flex size-12 shrink-0 items-center justify-center rounded-md socket'
             data-rarity={stat.rarity?.toLowerCase()}
         >
             <ItemIcon
@@ -287,7 +285,7 @@ const Highlight = ({featured = false, label, onOpen, stat, value}: HighlightProp
             />
         </span>
         <span className='min-w-0'>
-            <span className='block truncate text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase'>{label}</span>
+            <span className='block truncate text-xs font-medium text-muted-foreground'>{label}</span>
             <span className='mt-0.5 block truncate text-sm font-semibold tabular-nums'>
                 {stat.name}
                 <span className='mx-2 font-normal text-muted-foreground'>|</span>
@@ -371,7 +369,7 @@ const ItemRow = ({all, columns, onOpen, stat}: ItemRowProps): JSX.Element => (
                 className={cn('text-center tabular-nums', column.roomy && all && 'max-xl:hidden')}
                 key={column.key}
             >
-                {column.cell(stat) ?? <span className='text-muted-foreground/50'>-</span>}
+                {column.cell(stat) ?? <span className='text-muted-foreground'>-</span>}
             </TableCell>
         ))}
     </TableRow>

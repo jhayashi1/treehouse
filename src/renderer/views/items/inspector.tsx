@@ -41,7 +41,7 @@ const RECENT_RUNS = 6;
 
 const Group = ({children, title}: GroupProps): JSX.Element => (
     <section>
-        <h3 className='text-xs font-medium tracking-wider text-muted-foreground uppercase'>{title}</h3>
+        <h3 className='text-xs font-medium text-muted-foreground'>{title}</h3>
         <div className='mt-2'>{children}</div>
     </section>
 );
@@ -185,7 +185,7 @@ export const Inspector = ({item, onChange, stats}: InspectorProps): JSX.Element 
                     <div className='min-w-0'>
                         {stat?.rarity && (
                             <span
-                                className='mb-1 inline-block rounded-[3px] px-1.5 py-0.5 text-[0.625rem] leading-none font-semibold tracking-wider uppercase socket'
+                                className='mb-1 inline-block rounded-[3px] px-1.5 py-0.5 text-[0.6875rem] leading-none font-semibold socket'
                                 data-rarity={stat.rarity.toLowerCase()}
                             >
                                 {stat.rarity}

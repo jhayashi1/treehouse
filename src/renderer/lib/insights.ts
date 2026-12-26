@@ -15,8 +15,8 @@ export type GroupSortKey = 'avgTrophies' | 'losses' | 'name' | 'runs' | 'winRate
 
 const KINDS: GroupKind[] = ['encounters', 'packs'];
 
-// One run says too little to be called the best at anything.
-const HIGHLIGHT_RUNS = 2;
+// Fewer runs say too little to be called the best at anything.
+const HIGHLIGHT_RUNS = 5;
 
 // The tab that is open is kept in the address, so that Back returns to it.
 export const readGroupKind = ({tab}: Record<string, unknown>): {tab?: GroupKind} => ({tab: KINDS.find((kind) => kind === tab)});

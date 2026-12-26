@@ -24,7 +24,8 @@ export interface ItemsView {
     name?: string;
 }
 
-export const HIGHLIGHT_RUNS = 2;
+// Fewer runs say too little to be called the best at anything.
+export const HIGHLIGHT_RUNS = 5;
 const LENSES: ItemLens[] = ['build', 'combat'];
 const PARTNERS = 4;
 
@@ -67,8 +68,8 @@ export const sortItems = (stats: ItemStat[], sort: Sort<ItemSortKey>): ItemStat[
     return (sort.descending ? -order : order) || b.runs - a.runs || a.name.localeCompare(b.name);
 });
 
-// The best win rate is taken among items with at least so many runs, so that one lucky run
-// does not win it.
+// The best win rate is taken among items with at least so many runs, so that a few lucky
+// runs do not win it.
 export const itemHighlights = (stats: ItemStat[], fewestRuns = HIGHLIGHT_RUNS): ItemHighlights => {
     const first = (candidates: ItemStat[], key: ItemSortKey): ItemStat | null => sortItems(candidates, {descending: true, key}).at(0) ?? null;
     return {

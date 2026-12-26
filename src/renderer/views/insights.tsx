@@ -16,7 +16,6 @@ import {PerkLabel} from '@/components/perk-icon';
 import {RunFilters} from '@/components/run-filters';
 import {SortHeader} from '@/components/sort-header';
 import {StatIcon} from '@/components/stat-icon';
-import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Toolbar} from '@/components/toolbar';
 import {Button} from '@/components/ui/button';
@@ -25,7 +24,7 @@ import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/c
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs';
 import {WinRate} from '@/components/win-rate';
 import {isFiltered, keepFilters, toRunFilter, useFilters} from '@/lib/filters';
-import {percent, plural, winRateColor} from '@/lib/format';
+import {plural} from '@/lib/format';
 import {groupHighlights, sortGroups} from '@/lib/insights';
 import {useInsights} from '@/lib/queries';
 import {nextSort} from '@/lib/sort';
@@ -50,33 +49,29 @@ interface HighlightsProps<Row extends GroupStat> {
     rows: Row[];
 }
 
-const NO_RECORD = 'Needs two runs with the same one';
 const PAGE_ENTER = {duration: 0.22, ease: [0.22, 1, 0.36, 1]} as const;
 const TAB_SPRING = {damping: 34, stiffness: 500, type: 'spring'} as const;
 
 const Highlights = <Row extends GroupStat>({name, rows}: HighlightsProps<Row>): JSX.Element => {
     const {played, trophies, winning} = groupHighlights(rows);
-    const rate = winning ? Math.round(percent(winning.wins, winning.runs)) : 0;
+    const best = [
+        {label: 'best win rate', note: winning && `${String(winning.wins)} of ${String(winning.runs)} won`, row: winning},
+        {label: 'most played', note: played && plural(played.runs, 'run'), row: played},
+        {label: 'most trophies', note: trophies && `${trophies.avgTrophies.toFixed(1)} on average`, row: trophies},
+    ];
     return (
-        <div className='grid grid-cols-3 gap-3'>
-            <StatTile
-                accent={winning ? winRateColor(rate) : undefined}
-                hint={winning ? `Won ${String(winning.wins)} of ${plural(winning.runs, 'run')}, ${String(rate)}%` : NO_RECORD}
-                label='Best win rate'
-                value={winning ? name(winning) : '-'}
-            />
-            <StatTile
-                hint={played ? `${plural(played.runs, 'run')}, ${played.avgTrophies.toFixed(1)} trophies on average` : undefined}
-                label='Most played'
-                value={played ? name(played) : '-'}
-            />
-            <StatTile
-                hint={trophies ? `${trophies.avgTrophies.toFixed(1)} on average over ${plural(trophies.runs, 'run')}` : NO_RECORD}
-                icon={<StatIcon stat='trophies' />}
-                label='Most trophies'
-                value={trophies ? name(trophies) : '-'}
-            />
-        </div>
+        <dl className='flex flex-wrap items-center gap-x-9 gap-y-2 border-b border-border/70 pb-4'>
+            {best.map(({label, note, row}) => row && (
+                <div
+                    className='flex items-center gap-2 text-[0.8125rem] text-muted-foreground tabular-nums'
+                    key={label}
+                >
+                    <dt className='order-2'>{label}</dt>
+                    <dd className='order-1 text-xl leading-none font-bold tracking-tight text-foreground'>{name(row)}</dd>
+                    <dd className='order-3'>{`(${String(note)})`}</dd>
+                </div>
+            ))}
+        </dl>
     );
 };
 

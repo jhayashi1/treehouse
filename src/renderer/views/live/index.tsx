@@ -218,68 +218,21 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
         );
     }
 
-    const left = Math.max(0, WIN_TROPHIES - (sample.trophies ?? 0));
     return (
         <Panel title={outOfSight ? `Preparing for day ${String(sample.day ?? '-')}` : 'Between rounds'}>
             <div className='flex flex-col gap-3'>
-                <p className='text-sm text-muted-foreground'>
-                    {outOfSight
-                        ? 'Your tower is from a moment ago. It catches up when the combat starts.'
-                        : 'The shop or your next opponent shows up here.'}
-                </p>
-                <div className='grid grid-cols-2 gap-2.5'>
-                    <StatCell
-                        icon={(
-                            <StatIcon
-                                bare
-                                className='size-4'
-                                stat='trophies'
-                            />
-                        )}
-                        label='Trophies'
-                        note={left === 0 ? 'Run won' : `${plural(left, 'win')} to go`}
-                        value={`${formatOptional(sample.trophies)} / ${String(WIN_TROPHIES)}`}
-                    />
-                    <StatCell
-                        icon={(
-                            <StatIcon
-                                bare
-                                className='size-4'
-                                stat='gold'
-                            />
-                        )}
-                        label='Income tomorrow'
-                        note={sample.gold !== null ? `${formatFull(sample.gold)} gold on hand` : undefined}
-                        value={sample.income !== null ? `+${formatFull(sample.income)}` : '-'}
-                    />
-                    {avgEnemyRating !== null && (
-                        <StatCell
-                            icon={(
-                                <StatIcon
-                                    bare
-                                    className='size-4'
-                                    stat='damage'
-                                />
-                            )}
-                            label='Average opponent rating'
-                            value={formatFull(avgEnemyRating)}
+                {!outOfSight && <p className='text-sm text-muted-foreground'>The shop or your next opponent shows up here.</p>}
+                {avgEnemyRating !== null && (
+                    <p className='flex items-center gap-2 text-sm text-muted-foreground'>
+                        <StatIcon
+                            bare
+                            className='size-5'
+                            stat='damage'
                         />
-                    )}
-                    {sample.maxHp !== null && (
-                        <StatCell
-                            icon={(
-                                <StatIcon
-                                    bare
-                                    className='size-4'
-                                    stat='maxhp'
-                                />
-                            )}
-                            label='Max health'
-                            note={sample.luck !== null && sample.luck > 0 ? `Luck ${formatFull(sample.luck)}` : undefined}
-                            value={formatFull(sample.maxHp)}
-                        />
-                    )}
-                </div>
+                        <span className='text-lg leading-6 font-semibold text-foreground tabular-nums'>{formatFull(avgEnemyRating)}</span>
+                        average opponent rating
+                    </p>
+                )}
             </div>
         </Panel>
     );

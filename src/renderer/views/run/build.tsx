@@ -24,7 +24,7 @@ interface FactProps {
 
 const Fact = ({children, label}: FactProps): JSX.Element => (
     <div>
-        <dt className='mb-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase'>{label}</dt>
+        <dt className='mb-1.5 text-xs font-medium text-muted-foreground'>{label}</dt>
         <dd className='text-sm'>{children}</dd>
     </div>
 );

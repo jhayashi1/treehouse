@@ -70,19 +70,19 @@ describe('sortItems', () => {
 });
 
 describe('itemHighlights', () => {
-    it('does not call an item the best on one run', () => {
+    it('does not call an item the best on a few runs', () => {
         const {damage, played, winning} = itemHighlights([once, often, better, offered]);
 
-        expect([damage?.item, played?.item, winning?.item]).toEqual(['often', 'often', 'better']);
-        expect(itemHighlights([once])).toMatchObject({damage: null, winning: null});
+        expect([damage?.item, played?.item, winning?.item]).toEqual(['often', 'often', 'often']);
+        expect(itemHighlights([once, better])).toMatchObject({damage: null, winning: null});
     });
 
     it('takes the best win rate among items with as many runs as asked for', () => {
         const proven = stat('proven', {runs: 6, wins: 3});
         const lucky = stat('lucky', {runs: 2, wins: 2});
 
-        expect(itemHighlights([proven, lucky]).winning?.item).toBe('lucky');
-        expect(itemHighlights([proven, lucky], 5).winning?.item).toBe('proven');
+        expect(itemHighlights([proven, lucky]).winning?.item).toBe('proven');
+        expect(itemHighlights([proven, lucky], 2).winning?.item).toBe('lucky');
         expect(itemHighlights([proven, lucky], 9).winning).toBeNull();
     });
 });

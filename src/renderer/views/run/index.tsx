@@ -13,7 +13,6 @@ import {StatIcon} from '@/components/stat-icon';
 import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Button} from '@/components/ui/button';
-import {NumberTicker} from '@/components/ui/number-ticker';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Switch} from '@/components/ui/switch';
 import {keepFilters} from '@/lib/filters';
@@ -139,13 +138,6 @@ const TrophyRack = ({trophies}: {trophies: number}): JSX.Element => (
 );
 
 const PAGE_ENTER = {duration: 0.22, ease: [0.22, 1, 0.36, 1]} as const;
-const TICKER_LIMIT = 10_000;
-
-const ticked = (value: null | number): JSX.Element | string => (
-    value !== null && Math.abs(value) < TICKER_LIMIT
-        ? <NumberTicker value={value} />
-        : formatOptional(value)
-);
 
 const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
     const won = fights.filter((fight) => fight.result === 'win').length;
@@ -175,33 +167,28 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                 progress={percent(run.trophies ?? 0, WIN_TROPHIES)}
                 value={run.trophies === null
                     ? `- / ${String(WIN_TROPHIES)}`
-                    : (
-                        <>
-                            <NumberTicker value={run.trophies} />
-                            {` / ${String(WIN_TROPHIES)}`}
-                        </>
-                    )}
+                    : `${String(run.trophies)} / ${String(WIN_TROPHIES)}`}
             />
             <StatTile
                 icon={<StatIcon stat='lives' />}
                 label='Lives left'
-                value={ticked(run.lives)}
+                value={formatOptional(run.lives)}
             />
             <StatTile
                 hint={dayHint}
                 icon={<StatIcon stat='day' />}
                 label='Last day'
-                value={ticked(run.finalDay)}
+                value={formatOptional(run.finalDay)}
             />
             <StatTile
                 icon={<StatIcon stat='level' />}
                 label='Level'
-                value={ticked(run.level)}
+                value={formatOptional(run.level)}
             />
             <StatTile
                 icon={<StatIcon stat='maxhp' />}
                 label='Max health'
-                value={ticked(run.maxHp)}
+                value={formatOptional(run.maxHp)}
             />
             {recorded
                 ? (
@@ -209,7 +196,7 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                         hint={`${formatOptional(run.goldSpent)} spent, ${plural(rerolls, 'reroll')}`}
                         icon={<StatIcon stat='gold' />}
                         label='Gold gained'
-                        value={ticked(run.goldGained)}
+                        value={formatOptional(run.goldGained)}
                     />
                 )
                 : (
@@ -217,7 +204,7 @@ const RunFacts = ({fights, rerolls, run}: FactsProps): JSX.Element => {
                         hint='Gold each day'
                         icon={<StatIcon stat='income' />}
                         label='Income'
-                        value={ticked(run.income)}
+                        value={formatOptional(run.income)}
                     />
                 )}
         </div>

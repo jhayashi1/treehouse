@@ -19,10 +19,12 @@ describe('sortGroups', () => {
 });
 
 describe('groupHighlights', () => {
-    it('needs two runs for a best, but not for the most played', () => {
-        const {played, trophies, winning} = groupHighlights(rows);
+    it('needs five runs for a best, but not for the most played', () => {
+        const proven = {...rows[0], key: 'proven', runs: 5, wins: 3};
+        const lucky = {...rows[0], avgTrophies: 10, key: 'lucky', runs: 4, wins: 4};
+        const {trophies, winning} = groupHighlights([lucky, proven]);
 
-        expect([played?.key, trophies?.key, winning?.key]).toEqual(['rareFind', 'darkness', 'darkness']);
-        expect(groupHighlights([rows[0]])).toMatchObject({played: rows[0], trophies: null, winning: null});
+        expect([trophies?.key, winning?.key]).toEqual(['proven', 'proven']);
+        expect(groupHighlights([lucky])).toMatchObject({played: lucky, trophies: null, winning: null});
     });
 });
