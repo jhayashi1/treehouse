@@ -4,8 +4,9 @@ import type {DotDamage, Sample} from '../../shared/live';
 import type {LiveState} from '../../shared/types';
 import type {DamagePace} from './stage';
 
+import {ARTILLERY_COUNTER} from '../../shared/artillery';
 import {lastingBefore, statsBefore} from './gains';
-import {damageDealt, damagePace, fightDots, fightFatigue, healthPace, isOak, isOutOfSight, recentReadings} from './stage';
+import {damageDealt, damagePace, fightBolts, fightDots, fightFatigue, healthPace, isOak, isOutOfSight, recentReadings} from './stage';
 
 // The latest reading of the running game, pushed from the main process a few times a second.
 
@@ -41,6 +42,7 @@ let fatigue = 0;
 let fightMs = 0;
 let average: DamagePace | null = null;
 let dots: {enemy: DotDamage; player: DotDamage} = {enemy: ZERO_DOTS, player: ZERO_DOTS};
+let bolts: ReadonlyMap<number, number> = new Map();
 let oakBaseline: null | OakBaseline = null;
 const listeners = new Set<() => void>();
 
@@ -119,9 +121,16 @@ const publish = (next: LiveState): void => {
         fatigue,
         player: sample.player && {...sample.player, dots: dots.player},
     };
+    bolts = fightBolts(bolts, seen, withDots);
     const resolved = withDots && outOfSight
         ? {...withDots, items: seen.items, slots: seen.slots}
-        : withDots;
+        : withDots && {
+            ...withDots,
+            items: withDots.items.map((item) => {
+                const fired = bolts.get(item.id);
+                return fired === undefined ? item : {...item, counters: {...item.counters, [ARTILLERY_COUNTER]: fired}};
+            }),
+        };
     state = {
         ...next,
         average,

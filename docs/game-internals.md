@@ -120,6 +120,10 @@ Watched through two runs, 24 combats, on v0.6.5.6, beside what the reader alread
 
 - `obj_slotArtillery` has only a `Create_0` event and no damage counter (`attachedSlot`, `team`, `name`, `text`, `counter`, `day_counter`). Across `oakenTower.exe`, no counter tracks Artillery Slot damage.
 - A ranged item (`ranged === 1` on the item instance) in an Artillery Slot spawns transient `obj_artilleryProjectile` bolts (2 bolts, 10 base damage each) when it triggers. On impact, their damage — including any bonus damage from enemy Bleed stacks — is added directly to `totalDamage` without incrementing the item's `damageLog` or the enemy HP bar's `totalBleedDmg`. Verified across six combats of a live run (same 5 items had 0 uncredited damage before the slot, then 1,940 / 1,456 / 5,660 / 5,084 / 8,282 / 7,738 uncredited once Coldshot sat on it).
+- Each bolt does 10 damage plus one for every Bleed stack on the tower it hits. In the two recorded combats with a shooter and no Bleed the uncredited damage is exactly 10 a bolt (22 bolts 220, 32 bolts 320). In the six with Bleed it is within a few percent of 10 plus the stacks 0.5 to 1 s after each trigger, on the combat's own clock, which is the bolts' flight.
+- Bolts are not the only damage the game leaves unlogged: combats with Crimson Amulet, Rainbow Rod or Warhorn and no Artillery Slot have some too, from sources not identified.
+- `totalDamage` goes on counting hits that land on a tower already at 0. In one combat it rose by 8,402 in the last reading while the opponent had 1,545 health left.
+- `spr_iconBow` is the symbol the app uses for this damage. What the game uses it for is not verified.
 
 ## Shop
 

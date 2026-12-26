@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample, SpecialSlot} from '../../shared/live';
 
-import {artilleryItems, barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightFatigue, healthPace, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
+import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightBolts, fightFatigue, healthPace, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from './stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -240,27 +240,35 @@ describe('fightFatigue', () => {
     });
 });
 
-describe('artilleryItems', () => {
-    const slot = (key: string, place: number, team = 1): SpecialSlot => ({key, name: key, slot: place, team, text: null});
+describe('fightBolts', () => {
+    const slots: SpecialSlot[] = [{key: 'artillery', name: 'Artillery Slot', slot: 1, team: 1, text: null}];
+    const bow = (counters: Record<string, number>): LiveItem => ({...item(1, 'arcaneBow'), counters, ranged: true});
+    const foe = {...item(7, 'stake'), team: 2};
+    const at = (phase: Sample['phase'], totalDamage: number, counters: Record<string, number>, items = [bow(counters), foe]): Sample => reading(0, 1000, 1000, {items, phase, slots, totalDamage});
 
-    it('finds ranged items sitting on an Artillery Slot', () => {
-        const coldshot = {...item(5, 'coldshot'), ranged: true};
-        const spear = {...item(3, 'iceSpear'), ranged: false};
-        const staff = item(1, 'petalStaff');
+    it('holds the highest figure while hits are logged before they land', () => {
+        const first = at('combat', 60, {damageLog: 20, triggersLog: 2});
+        const second = at('combat', 60, {damageLog: 40, triggersLog: 4});
+        const bolts = fightBolts(new Map(), null, first);
 
-        expect(artilleryItems([coldshot, spear, staff], [slot('artillery', 5), slot('night', 3)])).toEqual([coldshot]);
+        expect([...bolts.values()]).toEqual([40]);
+        expect([...fightBolts(bolts, first, second).values()]).toEqual([40]);
     });
 
-    it('ignores non-ranged items and items without the ranged flag on an Artillery Slot', () => {
-        const spear = {...item(5, 'iceSpear'), ranged: false};
-        const legacy = item(2, 'coldshot');
+    it('counts the first reading after combat and then stands until the towers are gone', () => {
+        const last = at('combat', 60, {damageLog: 20, triggersLog: 2});
+        const ended = at('between', 100, {damageLog: 20, triggersLog: 4});
+        const cleared = at('between', 100, {damageLog: 0, triggersLog: 4});
+        const bolts = fightBolts(new Map(), last, ended);
 
-        expect(artilleryItems([spear, legacy], [slot('artillery', 5), slot('artillery', 2)])).toEqual([]);
+        expect([...bolts.values()]).toEqual([80]);
+        expect(fightBolts(bolts, ended, cleared)).toBe(bolts);
+        expect(fightBolts(bolts, cleared, at('shop', 0, {}, [bow({})])).size).toBe(0);
     });
 
-    it('matches opponent items on slots 7 to 12 independently of the player tower', () => {
-        const enemyBow = {...item(9, 'regularBow'), ranged: true, team: 2};
+    it('starts again with a new combat', () => {
+        const over = at('between', 100, {damageLog: 20, triggersLog: 4});
 
-        expect(artilleryItems([enemyBow], [slot('artillery', 5, 1), slot('artillery', 9, 2)])).toEqual([enemyBow]);
+        expect(fightBolts(new Map([[1, 80]]), over, at('combat', 0, {})).size).toBe(0);
     });
 });

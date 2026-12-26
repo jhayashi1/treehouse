@@ -1,5 +1,6 @@
 // The figures the game draws its own symbol for, with the word each symbol stands in for.
 export const STAT_LABELS = {
+    artillery  : 'Artillery',
     bleed      : 'Bleed',
     bleedDamage: 'Bleed damage',
     burn       : 'Burn',

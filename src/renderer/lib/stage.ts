@@ -1,6 +1,7 @@
-import type {DotDamage, FightRecord, HpBar, LiveItem, RunEvent, Sample, SpecialSlot} from '../../shared/live';
+import type {DotDamage, FightRecord, HpBar, LiveItem, RunEvent, Sample} from '../../shared/live';
 import type {GoldPoint} from '../../shared/types';
 
+import {ARTILLERY_COUNTER, artilleryShooters, creditBolts} from '../../shared/artillery';
 import {fatigueAtEnd} from '../../shared/fatigue';
 import {percent, plural} from './format';
 
@@ -136,6 +137,7 @@ const BAR_PARTS: readonly {color: string; key: string; label: string}[] = [
     {color: 'oklch(0.72 0.17 50)', key: 'damageLog', label: 'Damage'},
     {color: 'oklch(0.64 0.21 25)', key: 'bleedDamageLog', label: 'Bleed damage'},
     {color: 'var(--violet)', key: 'shockDmgLog', label: 'Shock damage'},
+    {color: 'oklch(0.86 0.05 70)', key: ARTILLERY_COUNTER, label: 'Artillery'},
     {color: 'var(--chart-1)', key: 'shieldLog', label: 'Shield'},
     {color: 'var(--gold)', key: 'healLog', label: 'Healing'},
     {color: 'var(--success)', key: 'maxhpLog', label: 'Max HP gained'},
@@ -152,14 +154,6 @@ export const barTotal = (counters: Record<string, number>): number => barSegment
     .reduce((sum, segment) => sum + segment.value, 0);
 
 export const dotTotal = (dots?: DotDamage): number => (dots ? dots.bleed + dots.burn + dots.poison + dots.shock : 0);
-
-// Ranged items currently sitting on an Artillery Slot. Their extra bolts (and any bleed
-// those bolts trigger) are added to totalDamage without being logged on the item or the
-// enemy's HP bar, so they land in "Other damage".
-export const artilleryItems = (items: LiveItem[], slots: SpecialSlot[]): LiveItem[] => {
-    const active = new Set(slots.filter((slot) => slot.key === 'artillery').map((slot) => slot.slot));
-    return items.filter((item) => item.ranged === true && active.has(item.slot));
-};
 
 const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
 
@@ -204,6 +198,28 @@ export const fightFatigue = (held: number, previous: null | Sample, next: null |
     }
     const ended = previous?.phase === 'combat' && next.phase !== 'combat';
     return Math.max(held, next.fatigue, ended ? fatigueAtEnd(held, previous, next) : 0);
+};
+
+// The damage each item's artillery bolts have done in the fight, by instance id. The highest
+// figure seen stands while the fight is on screen. The totals can still move in the first
+// reading after combat; later ones are left alone, as the game clears its counters then.
+export const fightBolts = (held: ReadonlyMap<number, number>, previous: null | Sample, next: null | Sample): ReadonlyMap<number, number> => {
+    if (!next?.inRun || (next.phase !== 'combat' && !next.items.some((item) => item.team !== 1))) {
+        return new Map();
+    }
+    const known = isNewFight(previous, next) ? new Map<number, number>() : held;
+    if (next.phase !== 'combat' && previous?.phase !== 'combat') {
+        return known;
+    }
+    const credited = creditBolts(next.items, artilleryShooters(next), {
+        enemyDots       : next.enemy?.dots,
+        playerDots      : next.player?.dots,
+        totalDamage     : next.totalDamage,
+        totalDamageEnemy: next.totalDamageEnemy,
+    });
+    return new Map(credited
+        .map(({counters, id}): [number, number] => [id, Math.max(known.get(id) ?? 0, counters[ARTILLERY_COUNTER] ?? 0)])
+        .filter(([, bolts]) => bolts > 0));
 };
 
 // What is on record for the run, followed by what has happened since it was last read.

@@ -250,3 +250,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: Items and Insights named a best win rate from two runs, so two lucky runs read as 100% and led the page.
 - **Decision**: The best win rate on Items, and the best win rate and most trophies on Insights, are taken among those with at least five runs (`HIGHLIGHT_RUNS`). The minimum chosen on Items still wins over it. Insights shows its three on one line, and leaves out one that nothing qualifies for.
 - **Consequence**: The tables still list every item and group with its figures, however few its runs.
+
+## 52. Artillery bolts are credited to the item that fires them
+- **Context**: The game adds the bolts of an Artillery Slot to a side's total and logs them on no item, so most of a bow's damage read as "Other damage" (19,597 of 30,846 in one combat).
+- **Decision**: What a side's total holds beyond everything logged is credited to its shooters as a counter of the app's own, `artilleryLog` (`src/shared/artillery.ts`), shared by triggers when there are several. It is never more than the bolts could have done: two a trigger, each 10 and one for every Bleed stack applied. The rest stays "Other damage". It has its own symbol and row, as Bleed does, and is not added to the item's damage figure, which stays the game's.
+- **Consequence**: Rests on eight recorded combats, two without Bleed, where it is exact. Combats recorded before this have no such counter. Unlogged damage from another source in the same combat is credited to the bolts up to that limit.

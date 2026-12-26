@@ -1,6 +1,7 @@
 import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightPace, FightRecord, FightResult, HpBar, LiveItem, Opponent, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
 import type {RunMode} from '../../shared/types';
 
+import {artilleryShooters, creditBolts} from '../../shared/artillery';
 import {characterSkills} from '../../shared/encounters';
 import {fatigueAtEnd} from '../../shared/fatigue';
 import {ITEM_STATS} from '../../shared/live';
@@ -477,6 +478,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
         };
         const enemy = sample.enemy ?? fight.enemy;
         const player = sample.player ?? fight.player;
+        const enemyDots = mergeDots(fight.enemyDots, sample.enemy?.dots);
         const playerDots = mergeDots(fight.playerDots, sample.player?.dots);
         const fatigue = Math.max(fight.fatigue, sample.fatigue);
         // The fight's own clock runs with the game's speed.
@@ -488,13 +490,17 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
                 ...fight,
                 endedAt  : null,
                 enemy,
-                enemyDots: mergeDots(fight.enemyDots, sample.enemy?.dots),
+                enemyDots,
                 enemyName: sample.enemyName ?? fight.enemyName,
                 fatigue,
                 fightMs,
-                items    : mergeCounters(fight.items, sample.items, true, run.rested),
-                opponent : sample.opponent ?? fight.opponent,
-                pace     : appendPace(fight.pace, fightMs, totalDamage, totalDamageEnemy, player, enemy, playerDots, fatigue, false),
+                items    : creditBolts(
+                    mergeCounters(fight.items, sample.items, true, run.rested),
+                    artilleryShooters(sample),
+                    {enemyDots, playerDots, totalDamage, totalDamageEnemy}
+                ),
+                opponent: sample.opponent ?? fight.opponent,
+                pace    : appendPace(fight.pace, fightMs, totalDamage, totalDamageEnemy, player, enemy, playerDots, fatigue, false),
                 player,
                 playerDots,
                 totalDamage,
@@ -515,6 +521,7 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
     const endedAt = previous.endedAt ?? sample.t;
     const enemy = justEnded ? lastBlow(previous.enemy, sample.enemy) : previous.enemy;
     const player = justEnded ? lastBlow(previous.player, sample.player) : previous.player;
+    const enemyDots = mergeDots(previous.enemyDots, sample.enemy?.dots);
     const playerDots = mergeDots(previous.playerDots, sample.player?.dots);
     // The game's own count goes with the combat, at most a reading later. The hits that
     // landed after the last reading in combat are told from the health both sides lost.
@@ -525,10 +532,14 @@ const stepFight = (run: ActiveRun, sample: InRun): {fight: ActiveFight | null; j
         ...previous,
         endedAt,
         enemy,
-        enemyDots: mergeDots(previous.enemyDots, sample.enemy?.dots),
+        enemyDots,
         fatigue,
-        items    : mergeCounters(previous.items, sample.items, false),
-        pace     : justEnded
+        items: creditBolts(
+            mergeCounters(previous.items, sample.items, false),
+            artilleryShooters(sample),
+            {enemyDots, playerDots, totalDamage, totalDamageEnemy}
+        ),
+        pace: justEnded
             ? appendPace(previous.pace, previous.fightMs, totalDamage, totalDamageEnemy, player, enemy, playerDots, fatigue, true)
             : previous.pace,
         player,

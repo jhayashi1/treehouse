@@ -1,7 +1,9 @@
 import type {LucideIcon} from 'lucide-react';
 import type {JSX} from 'react';
 
-import {BatteryCharging, ChevronsDown,
+import {BatteryCharging,
+    BowArrow,
+    ChevronsDown,
     ChevronsUp,
     CloudLightning,
     Clover,
@@ -52,6 +54,7 @@ interface StatIconProps {
 }
 
 const FALLBACKS: Record<Stat, Fallback> = {
+    artillery  : {icon: BowArrow, tint: 'text-muted-foreground'},
     bleed      : {icon: Droplets, tint: 'text-destructive'},
     bleedDamage: {icon: Droplet, tint: 'text-destructive'},
     burn       : {icon: Flame, tint: 'text-chart-2'},

@@ -306,7 +306,6 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                                 items={mine.filter((item) => item.slot > 0)}
                                 marked={marked}
                                 onMark={setMarked}
-                                slots={sample.slots}
                                 title='Your damage'
                                 total={damageDealt(sample).player}
                             />
@@ -333,7 +332,6 @@ const Stand = ({live, sample}: FacingProps): JSX.Element => {
                                 items={listed}
                                 marked={marked}
                                 onMark={setMarked}
-                                slots={sample.slots}
                                 title={sample.enemyName === null
                                     ? `${opponent}'s damage`
                                     : (

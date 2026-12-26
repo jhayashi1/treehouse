@@ -35,6 +35,7 @@ const SEGMENTS: Record<Lens, readonly {color: string; key: string; label: string
         {color: 'oklch(0.72 0.17 50)', key: 'damageLog', label: 'Damage'},
         {color: 'oklch(0.64 0.21 25)', key: 'bleedDamageLog', label: 'Bleed damage'},
         {color: 'var(--violet)', key: 'shockDmgLog', label: 'Shock damage'},
+        {color: 'oklch(0.86 0.05 70)', key: 'artilleryLog', label: 'Artillery'},
     ],
     shield: [
         {color: 'var(--chart-1)', key: 'shieldLog', label: 'Shield'},

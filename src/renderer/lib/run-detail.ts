@@ -129,7 +129,7 @@ export const itemAmounts = (fights: FightRecord[], counter: string): ItemAmount[
     .toSorted((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
 
 const LENS_COUNTERS: Record<Lens, string[]> = {
-    damage  : ['damageLog', 'bleedDamageLog', 'shockDmgLog'],
+    damage  : ['damageLog', 'bleedDamageLog', 'shockDmgLog', 'artilleryLog'],
     shield  : ['shieldLog', 'healLog', 'maxhpLog'],
     triggers: ['triggersLog'],
 };

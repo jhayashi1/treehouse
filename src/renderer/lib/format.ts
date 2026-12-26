@@ -46,6 +46,7 @@ export const MODE_LABELS: Record<RunMode, string> = {
 
 // The game's combat-log counters, in the words its own log uses.
 const COUNTER_LABELS: Record<string, string> = {
+    artilleryLog  : 'Artillery',
     bleedDamageLog: 'Bleed damage',
     bleedLog      : 'Bleed',
     burnLog       : 'Burn',
@@ -65,6 +66,7 @@ const COUNTER_LABELS: Record<string, string> = {
 };
 
 const COUNTER_STATS: Record<string, Stat | undefined> = {
+    artilleryLog  : 'artillery',
     bleedDamageLog: 'bleedDamage',
     bleedLog      : 'bleed',
     burnLog       : 'burn',

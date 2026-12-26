@@ -115,13 +115,13 @@ export const MOST_SERIES = 6;
 export const OTHER = 'other items';
 
 // Which item counters feed each chart metric. Damage includes both direct damage and
-// bleed damage credited to the item.
+// bleed damage credited to the item, and its artillery bolts.
 const METRIC_COUNTERS: Record<HistoryMetric, readonly string[]> = {
     bleed   : ['bleedLog'],
     burn    : ['burnLog'],
     cleansed: ['cleansedLog'],
     crits   : ['critsLog'],
-    damage  : ['damageLog', 'bleedDamageLog'],
+    damage  : ['damageLog', 'bleedDamageLog', 'artilleryLog'],
     gold    : ['goldLog'],
     heal    : ['healLog'],
     maxhp   : ['maxhpLog'],

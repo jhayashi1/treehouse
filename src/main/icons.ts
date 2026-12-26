@@ -64,7 +64,7 @@ const SPRITE_PREFIX = /^spr_/;
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 14;
+const CACHE_VERSION = 15;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -77,6 +77,7 @@ const SLOT_FRAME_SIZE = 140;
 // no sprite of its own, takes the shock cloud with a plus). The keys hold a
 // colon, which no item key can; so do perk:perk24, pack:arcane and slot:night.
 export const SYMBOL_SPRITES: Record<string, string> = {
+    'ui:artillery'  : 'spr_iconBow',
     'ui:bleed'      : 'spr_iconBleed',
     'ui:bleedDamage': 'spr_iconBleedDmg',
     'ui:burn'       : 'spr_iconBurn',
