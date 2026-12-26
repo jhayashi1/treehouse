@@ -1,17 +1,19 @@
 import type {JSX, ReactNode} from 'react';
 
-import {Area, AreaChart, CartesianGrid, ReferenceDot, useXAxisScale, useYAxisScale, XAxis, YAxis} from 'recharts';
+import {useState} from 'react';
+import {Area, AreaChart, Bar, BarChart, BarStack, CartesianGrid, ReferenceDot, useXAxisScale, useYAxisScale, XAxis, YAxis} from 'recharts';
 
 import type {ChartConfig} from '@/components/ui/chart';
-import type {CombatGold, DayIncome, GoldBreakdown, Spending} from '@/lib/gold';
+import type {CombatGold, DayGold, DayIncome, GoldBreakdown, Spending} from '@/lib/gold';
 import type {GoldSeries, GoldSeriesPoint, ItemAmount} from '@/lib/run-detail';
 
 import {ItemIcon} from '@/components/item-icon';
 import {Section} from '@/components/section';
+import {Segmented} from '@/components/segmented';
 import {ChartContainer, ChartTooltip} from '@/components/ui/chart';
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {formatFull, formatNumber, percent} from '@/lib/format';
-import {goldBreakdown, incomeByDay, SPENDING} from '@/lib/gold';
+import {goldBreakdown, incomeByDay, purchasesOn, SPENDING, sumGold} from '@/lib/gold';
 import {useIcons} from '@/lib/queries';
 import {roundedStep} from '@/lib/rounded-step';
 import {goldSeries} from '@/lib/run-detail';
@@ -56,10 +58,27 @@ interface ReadingProps {
     point? : GoldSeriesPoint;
 }
 
+interface SpendingChartProps {
+    days  : DayGold[];
+    events: RunEvent[];
+}
+
+interface SpendingReadingProps {
+    day?  : DayGold;
+    events: RunEvent[];
+}
+
 interface SpentProps {
     breakdown: GoldBreakdown;
     children?: ReactNode;
 }
+
+type View = 'held' | 'spent';
+
+const VIEWS: {label: string; value: View}[] = [
+    {label: 'Held', value: 'held'},
+    {label: 'Spent', value: 'spent'},
+];
 
 const GOLD = 'var(--chart-4)';
 const INCOME = 'var(--chart-1)';
@@ -81,11 +100,16 @@ const BAR_GAP = 2;
 const BAR_LEAST = 2;
 
 const SPEND_STYLE: Record<Spending, {color: string; label: string}> = {
-    items  : {color: 'var(--chart-4)', label: 'Items'},
-    levels : {color: 'var(--violet)', label: 'Levels'},
-    other  : {color: 'var(--chart-5)', label: 'Other'},
-    rerolls: {color: 'var(--chart-2)', label: 'Rerolls'},
+    items   : {color: 'var(--chart-4)', label: 'Items'},
+    levels  : {color: 'var(--violet)', label: 'Levels'},
+    other   : {color: 'var(--chart-1)', label: 'Other'},
+    rerolls : {color: 'var(--chart-5)', label: 'Rerolls'},
+    upgrades: {color: 'var(--chart-3)', label: 'Upgrades'},
 };
+
+// The widest a day's spending bar is drawn, in pixels, and how round its top is.
+const SPEND_BAR = 40;
+const SPEND_ROUND = 4;
 
 // An upright bar that is square at its foot and, when it is the top of its column, round there.
 const column = (left: number, top: number, foot: number, round: number): string => {
@@ -280,6 +304,112 @@ const GoldChart = ({income, series}: ChartProps): JSX.Element => {
     );
 };
 
+// What the pointer is over: what the day's gold went on, and the items it bought.
+const SpendingReading = ({day, events}: SpendingReadingProps): JSX.Element | null => {
+    if (!day) {
+        return null;
+    }
+    return (
+        <div className='min-w-40 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl'>
+            <p className='mb-1 flex justify-between gap-4 font-medium'>
+                {`Day ${String(day.day)}`}
+                <span className='font-mono tabular-nums'>{formatFull(sumGold(day.spent))}</span>
+            </p>
+            <ul className='flex flex-col gap-1'>
+                {SPENDING.filter((kind) => day.spent[kind] > 0).map((kind) => (
+                    <li key={kind}>
+                        <span className='flex items-center justify-between gap-4'>
+                            <span className='flex items-center gap-1.5 text-muted-foreground'>
+                                <span
+                                    className='size-2 shrink-0 rounded-full'
+                                    style={{backgroundColor: SPEND_STYLE[kind].color}}
+                                />
+                                {SPEND_STYLE[kind].label}
+                            </span>
+                            <span className='font-mono font-medium tabular-nums'>{formatFull(day.spent[kind])}</span>
+                        </span>
+                        {kind === 'items' && (
+                            <ul className='mt-1 flex flex-col gap-0.5 pl-3.5'>
+                                {purchasesOn(events, day.day).map((purchase) => (
+                                    <li
+                                        className='flex items-center justify-between gap-4 text-muted-foreground'
+                                        key={purchase.item}
+                                    >
+                                        <span className='flex items-center gap-1.5'>
+                                            <ItemIcon
+                                                className='size-4'
+                                                item={purchase.item}
+                                            />
+                                            {purchase.count > 1 ? `${purchase.name} \u00d7${String(purchase.count)}` : purchase.name}
+                                        </span>
+                                        <span className='font-mono tabular-nums'>{formatFull(purchase.cost)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+};
+
+// Each day's spending as one bar, in a color for each thing the gold went on. The breakdown
+// under the chart names the colors.
+const SpendingChart = ({days, events}: SpendingChartProps): JSX.Element => (
+    <ChartContainer
+        className='aspect-auto min-h-52 w-full flex-1'
+        config={SPEND_STYLE}
+    >
+        <BarChart
+            accessibilityLayer
+            barCategoryGap='20%'
+            data={days}
+            margin={{bottom: 0, left: 0, right: 16, top: 12}}
+        >
+            <CartesianGrid vertical={false} />
+            <XAxis
+                axisLine={false}
+                dataKey='day'
+                minTickGap={16}
+                tick={TICK}
+                tickFormatter={(day: number) => `Day ${String(day)}`}
+                tickLine={false}
+            />
+            <YAxis
+                axisLine={false}
+                tick={TICK}
+                tickFormatter={(value: number) => formatNumber(value)}
+                tickLine={false}
+                width={40}
+            />
+            <ChartTooltip
+                content={({active, payload}) => (
+                    <SpendingReading
+                        day={active ? payload[0]?.payload as DayGold | undefined : undefined}
+                        events={events}
+                    />
+                )}
+                cursor={{fill: 'var(--foreground)', fillOpacity: 0.05, stroke: 'none'}}
+            />
+            <BarStack radius={[SPEND_ROUND, SPEND_ROUND, 0, 0]}>
+                {SPENDING.map((kind) => (
+                    <Bar
+                        dataKey={(day: DayGold) => day.spent[kind]}
+                        fill={SPEND_STYLE[kind].color}
+                        isAnimationActive={false}
+                        key={kind}
+                        maxBarSize={SPEND_BAR}
+                        name={SPEND_STYLE[kind].label}
+                        stroke='var(--card)'
+                        strokeWidth={1}
+                    />
+                ))}
+            </BarStack>
+        </BarChart>
+    </ChartContainer>
+);
+
 // One item's picture and the gold it made in combat. Its name is the tooltip, and stands in
 // for the picture when the game's pictures cannot be had.
 const Maker = ({alone, amount, item, name}: MakerProps): JSX.Element => {
@@ -402,18 +532,21 @@ const Spent = ({breakdown, children}: SpentProps): JSX.Element | null => {
 };
 
 export const Gold = ({events, fights, gold, run}: GoldProps): JSX.Element => {
+    const [chosen, setChosen] = useState<View>('held');
     const series = goldSeries(gold);
     const breakdown = goldBreakdown(events, fights, run);
     const drawn = series.points.length > 1;
     // A day's income is drawn where the day begins, so only for the days on the chart.
     const income = incomeByDay(events, fights).filter((day) => drawn && series.points.some((point) => point.day === day.day));
     const {peak} = series;
+    const hasSpending = sumGold(breakdown.spent) > 0;
+    const view = hasSpending ? chosen : 'held';
     return (
         <Section
             action={(
                 <div className='flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums'>
-                    <Legend income={income} />
-                    {peak && (
+                    {view === 'held' && <Legend income={income} />}
+                    {view === 'held' && peak && (
                         <dl className='flex gap-1'>
                             <dt>Peak</dt>
                             <dd>
@@ -422,19 +555,34 @@ export const Gold = ({events, fights, gold, run}: GoldProps): JSX.Element => {
                             </dd>
                         </dl>
                     )}
+                    {hasSpending && (
+                        <Segmented
+                            label='Gold chart'
+                            onChange={setChosen}
+                            options={VIEWS}
+                            tone='amber'
+                            value={view}
+                        />
+                    )}
                 </div>
             )}
             className='flex flex-col [&>:last-child]:flex [&>:last-child]:flex-1 [&>:last-child]:flex-col [&>:last-child]:gap-4'
             title='Gold'
         >
-            {drawn
+            {view === 'spent' && (
+                <SpendingChart
+                    days={breakdown.days}
+                    events={events}
+                />
+            )}
+            {view === 'held' && (drawn
                 ? (
                     <GoldChart
                         income={income}
                         series={series}
                     />
                 )
-                : <p className='text-sm text-muted-foreground'>Not enough of this run was recorded to draw its gold.</p>}
+                : <p className='text-sm text-muted-foreground'>Not enough of this run was recorded to draw its gold.</p>)}
             <Spent breakdown={breakdown}>
                 <Earned breakdown={breakdown} />
             </Spent>

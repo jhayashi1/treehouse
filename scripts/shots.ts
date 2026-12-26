@@ -300,6 +300,12 @@ const press = (name: string, role: 'button' | 'radio' | 'switch' | 'tab' = 'butt
     await page.getByRole(role, {name}).first().click();
 };
 
+// The gold spent each day, with the pointer on the last of them.
+const showSpending = async (page: Page): Promise<void> => {
+    await press('Spent', 'radio')(page);
+    await page.locator('.recharts-bar-rectangle path').last().hover();
+};
+
 const midFight = liveAt((sample) => sample.phase === 'combat' && sample.day === 2);
 
 // The same fight a little earlier, when both sides had more health.
@@ -459,6 +465,7 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '04-runs-filtered', route: '/runs?result=win&source=save&search=dream'},
     {name: '04-runs-no-match', route: '/runs?search=nothing%20like%20this'},
     {height: 1500, name: '05-run-recorded', route: `${runRoute}?day=2`},
+    {height: 900, name: '05-run-spent', route: runRoute, steps: showSpending},
     {height: 1500, name: '05-run-shield', route: runRoute, steps: press('Shield and healing', 'radio')},
     {height: 1500, name: '05-run-triggers', route: runRoute, steps: press('Triggers', 'radio')},
     {endlessFrom: 3, height: 1500, name: '05-run-endless', route: runRoute},
@@ -479,6 +486,7 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
 ] : [
     {name: 'real-runs', route: '/runs'},
     {height: 2700, name: 'real-run', route: `${runRoute}?day=2`},
+    {height: 1000, name: 'real-run-spent', route: runRoute, steps: showSpending},
     {name: 'real-items', route: '/items'},
     {name: 'real-insights', route: '/insights'},
 ];

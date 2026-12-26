@@ -6,8 +6,9 @@ import {itemAmounts} from './run-detail';
 
 // Works out where a run's gold went from the events recorded while it was played.
 
-// What gold was spent on, in the order the parts are always shown.
-export const SPENDING = ['items', 'rerolls', 'levels', 'other'] as const;
+// What gold was spent on, in the order the parts are always shown. The order keeps colors
+// that look alike from standing side by side.
+export const SPENDING = ['items', 'upgrades', 'levels', 'rerolls', 'other'] as const;
 
 export const EARNING = ['income', 'sold', 'other'] as const;
 
@@ -48,6 +49,14 @@ export interface GoldFlow {
     spent : Record<Spending, number>;
 }
 
+// What was paid for one kind of item in a day.
+export interface Purchase {
+    cost : number;
+    count: number;
+    item : string;
+    name : string;
+}
+
 export interface RerollCounts {
     free: number;
     paid: number;
@@ -56,9 +65,8 @@ export interface RerollCounts {
 export type Spending = typeof SPENDING[number];
 
 // Experience shows as a level only in the moment it reaches one, and that event carries
-// the gold paid in that moment. Gold that left with nothing to show for it, a paid upgrade
-// included, is "other".
-const SPENT_ON: Partial<Record<RunEventType, Spending>> = {buy: 'items', level: 'levels', reroll: 'rerolls'};
+// the gold paid in that moment. Gold that left with nothing to show for it is "other".
+const SPENT_ON: Partial<Record<RunEventType, Spending>> = {buy: 'items', level: 'levels', reroll: 'rerolls', upgrade: 'upgrades'};
 
 const EARNED_FROM: Partial<Record<RunEventType, Earning>> = {income: 'income', sell: 'sold'};
 
@@ -69,7 +77,7 @@ export const sumGold = (amounts: Record<string, number>): number => sum(Object.v
 // Every event counts at its own amount. An item dropped onto an occupied slot is recorded
 // as a purchase at full price and a sale, so neither is taken off the other here.
 export const goldFlow = (events: RunEvent[]): GoldFlow => {
-    const flow: GoldFlow = {earned: {income: 0, other: 0, sold: 0}, spent: {items: 0, levels: 0, other: 0, rerolls: 0}};
+    const flow: GoldFlow = {earned: {income: 0, other: 0, sold: 0}, spent: {items: 0, levels: 0, other: 0, rerolls: 0, upgrades: 0}};
     for (const event of events) {
         if (event.gold > 0) {
             flow.earned[EARNED_FROM[event.type] ?? 'other'] += event.gold;
@@ -141,6 +149,18 @@ export const incomeByDay = (events: RunEvent[], fights: FightRecord[]): DayIncom
             fromItems: Math.min(sum(itemAmounts(fights.filter((fight) => fight.day === day - 1), 'incomeLog').map((item) => item.amount)), amount),
             paid     : amount,
         }));
+};
+
+// The items bought on a day, dearest first, with copies of one item taken together.
+export const purchasesOn = (events: RunEvent[], day: number): Purchase[] => {
+    const bought = new Map<string, Purchase>();
+    for (const event of events) {
+        if (event.day === day && event.type === 'buy' && event.gold < 0 && event.item !== null) {
+            const {cost, count} = bought.get(event.item) ?? {cost: 0, count: 0};
+            bought.set(event.item, {cost: cost - event.gold, count: count + 1, item: event.item, name: event.name ?? event.item});
+        }
+    }
+    return [...bought.values()].sort((a, b) => b.cost - a.cost || a.name.localeCompare(b.name));
 };
 
 // The purchases that cost the most, dearest first.

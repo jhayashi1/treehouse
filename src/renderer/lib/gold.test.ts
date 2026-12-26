@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightItem, FightRecord, RunEvent, RunEventType} from '../../shared/live';
 
-import {countRerolls, goldBreakdown, goldFlow, incomeByDay, sumGold, topPurchases} from './gold';
+import {countRerolls, goldBreakdown, goldFlow, incomeByDay, purchasesOn, sumGold, topPurchases} from './gold';
 
 // One event of a reading. Events that share t came from the same reading of the game.
 const event = (t: number, day: number, type: RunEventType, gold: number, item: null | string = null): RunEvent => ({
@@ -73,17 +73,32 @@ const RUN = [
 
 describe('goldFlow', () => {
     it('sorts what was spent into items, rerolls, levels and the rest', () => {
-        expect(goldFlow(RUN).spent).toEqual({items: 75, levels: 20, other: 4, rerolls: 3});
+        expect(goldFlow(RUN).spent).toEqual({items: 75, levels: 20, other: 4, rerolls: 3, upgrades: 0});
     });
 
     it('keeps what selling brought back apart from income and other gains', () => {
         expect(goldFlow(RUN).earned).toEqual({income: 45, other: 6, sold: 7});
     });
 
-    it('counts a paid upgrade with the rest, and one that cost nothing not at all', () => {
+    it('counts a paid upgrade on its own, and one that cost nothing not at all', () => {
         const flow = goldFlow([event(1, 3, 'upgrade', -10, 'petalStaff'), event(2, 3, 'upgrade', 0, 'petalStaff')]);
 
-        expect(flow.spent).toEqual({items: 0, levels: 0, other: 10, rerolls: 0});
+        expect(flow.spent).toEqual({items: 0, levels: 0, other: 0, rerolls: 0, upgrades: 10});
+    });
+});
+
+describe('purchasesOn', () => {
+    it('takes copies of an item together, dearest first, and leaves other days and spending out', () => {
+        const events = [
+            ...RUN,
+            event(12, 2, 'buy', -15, 'boneClub'),
+            event(13, 2, 'buy', -15, 'boneClub'),
+        ];
+
+        expect(purchasesOn(events, 2)).toEqual([
+            {cost: 30, count: 2, item: 'boneClub', name: 'boneClub'},
+            {cost: 25, count: 1, item: 'nobleSpear', name: 'nobleSpear'},
+        ]);
     });
 });
 
@@ -139,7 +154,7 @@ describe('goldBreakdown', () => {
             combat     : {amount: 0, items: []},
             days       : [],
             earned     : {income: 0, other: 0, sold: 0},
-            spent      : {items: 0, levels: 0, other: 0, rerolls: 0},
+            spent      : {items: 0, levels: 0, other: 0, rerolls: 0, upgrades: 0},
             totalEarned: 0,
             totalSpent : 0,
             unaccounted: {earned: 0, spent: 0},
