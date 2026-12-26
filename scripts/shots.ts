@@ -466,6 +466,8 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: '04-runs-no-match', route: '/runs?search=nothing%20like%20this'},
     {height: 1500, name: '05-run-recorded', route: `${runRoute}?day=2`},
     {height: 900, name: '05-run-spent', route: runRoute, steps: showSpending},
+    {height: 1100, name: '05-run-items', route: runRoute, steps: press('Items', 'radio')},
+    {height: 1100, name: '05-run-day-before', route: runRoute, steps: press('Day before')},
     {height: 1500, name: '05-run-shield', route: runRoute, steps: press('Shield and healing', 'radio')},
     {height: 1500, name: '05-run-triggers', route: runRoute, steps: press('Triggers', 'radio')},
     {endlessFrom: 3, height: 1500, name: '05-run-endless', route: runRoute},
@@ -487,6 +489,8 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {name: 'real-runs', route: '/runs'},
     {height: 2700, name: 'real-run', route: `${runRoute}?day=2`},
     {height: 1000, name: 'real-run-spent', route: runRoute, steps: showSpending},
+    {height: 1400, name: 'real-run-items', route: runRoute, steps: press('Items', 'radio')},
+    {height: 1400, name: 'real-run-day', route: runRoute, steps: press('Day before')},
     {name: 'real-items', route: '/items'},
     {name: 'real-insights', route: '/insights'},
 ];

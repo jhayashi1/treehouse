@@ -88,6 +88,10 @@ export const runDetail = (db: Database, catalog: Catalog, runId: number): null |
     }
     const fights = db.runFights(runId);
     return {
+        builds: db.runBuilds(runId).map(({day, items}) => ({
+            day,
+            items: items.map((item) => ({...item, name: catalog.item(item.item), rarity: catalog.rarity(item.item)})),
+        })),
         // Items take their current name from the game's files; anything else keeps the name
         // it was recorded with, such as the level reached.
         events: markPicked(db.runEvents(runId).map((event) => describeOptions(catalog, event)), parseList(stored.run.encounters))

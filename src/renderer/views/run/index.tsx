@@ -15,6 +15,7 @@ import {EmptyState, ErrorState} from '@/components/state';
 import {Button} from '@/components/ui/button';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Switch} from '@/components/ui/switch';
+import {buildDays} from '@/lib/build-history';
 import {keepFilters} from '@/lib/filters';
 import {formatDate, formatNumber, formatOptional, MODE_LABELS, percent, plural, runResult} from '@/lib/format';
 import {countRerolls} from '@/lib/gold';
@@ -29,6 +30,7 @@ import {Contribution} from './contribution';
 import {DamageChart} from './damage-chart';
 import {DpsChart} from './dps-chart';
 import {Gold} from './gold';
+import {History} from './history';
 import {Timeline} from './timeline';
 
 interface DeleteActionProps {
@@ -281,11 +283,13 @@ export const RunDetail = (): JSX.Element => {
     const events = upTo(detail.data.events, withEndless);
     const fights = upTo(detail.data.fights, withEndless);
     const gold = upTo(detail.data.gold, withEndless);
+    const days = buildDays(upTo(detail.data.builds, withEndless), events, fights);
     const recorded = run.source !== 'save';
     const rerollCounts = countRerolls(upTo(detail.data.events, false));
     const rerolls = rerollCounts.free + rerollCounts.paid;
     const build = (
         <Build
+            days={days}
             events={events}
             fights={fights}
             run={run}
@@ -357,6 +361,14 @@ export const RunDetail = (): JSX.Element => {
                                 run={run}
                             />
                         </div>
+                        {days.length > 0 && (
+                            <History
+                                build={run.items}
+                                days={days}
+                                events={events}
+                                fights={fights}
+                            />
+                        )}
                         {fights.length > 0 && (
                             <Contribution
                                 build={run.items}

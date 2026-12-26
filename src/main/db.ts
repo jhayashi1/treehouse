@@ -1,7 +1,7 @@
 import {DatabaseSync} from 'node:sqlite';
 
 import type {DotDamage, EncounterChoice, FightItem, FightPace, FightRecord, FightResult, RunEvent, RunEventType, Sample} from '../shared/live';
-import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch} from '../shared/types';
+import type {BuildItem, GoldPoint, RunFilter, RunMode, RunSource, SaveMatch, SnapshotItem} from '../shared/types';
 import type {ReadingChunk} from './recorder/readings';
 import type {RunEnd, RunProgress, RunSnapshot, RunStart} from './recorder/reduce';
 
@@ -45,6 +45,8 @@ export interface Database {
     // The size on disk of every run's stored readings.
     readingBytes    : () => number;
     rememberItemName: (item: string, name: string) => void;
+    // What the player owned at the end of each day, earliest day first.
+    runBuilds       : (runId: number) => {day: number; items: SnapshotItem[]}[];
     runEvents       : (runId: number) => RunEvent[];
     runFights       : (runId: number) => FightRecord[];
     runGold         : (runId: number) => GoldPoint[];
@@ -985,6 +987,23 @@ export const openDatabase = (file: string, readOnly = false): Database => {
             .run(item, name);
     };
 
+    // A window over the game can hide the items for a moment, so a day's last snapshot with
+    // items in it speaks for the day, and one without any only when the day has no other.
+    const runBuilds = (runId: number): {day: number; items: SnapshotItem[]}[] => {
+        const rows = db.prepare(`
+            SELECT day, json_extract(data, '$.items') AS items
+            FROM snapshots
+            WHERE id IN (
+                SELECT COALESCE(MAX(CASE WHEN json_array_length(data, '$.items') > 0 THEN id END), MAX(id))
+                FROM snapshots
+                WHERE run_id = ?
+                GROUP BY day
+            )
+            ORDER BY day
+        `).all(runId) as unknown as {day: number; items: string}[];
+        return rows.map(({day, items}) => ({day, items: JSON.parse(items) as SnapshotItem[]}));
+    };
+
     const runSnapshots = (runId: number): RunSnapshot[] => {
         const rows = db.prepare('SELECT t, day, phase, gold, data FROM snapshots WHERE run_id = ? ORDER BY id').all(runId) as unknown as SnapshotRow[];
         return rows.map(({data, ...row}) => ({...row, data: JSON.parse(data) as RunSnapshot['data']}));
@@ -1034,6 +1053,7 @@ export const openDatabase = (file: string, readOnly = false): Database => {
         markEndless,
         readingBytes,
         rememberItemName,
+        runBuilds,
         runEvents,
         runFights,
         runGold,

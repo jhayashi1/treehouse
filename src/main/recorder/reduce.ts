@@ -1,5 +1,5 @@
 import type {DotDamage, EncounterCharacter, EncounterChoice, EncounterSkill, FightItem, FightPace, FightRecord, FightResult, HpBar, LiveItem, Opponent, RunEvent, RunEventType, Sample, ShopOffer} from '../../shared/live';
-import type {RunMode} from '../../shared/types';
+import type {RunMode, SnapshotItem} from '../../shared/types';
 
 import {artilleryShooters, creditBolts} from '../../shared/artillery';
 import {characterSkills} from '../../shared/encounters';
@@ -105,15 +105,6 @@ export interface SnapshotData {
     trophies?: number;
     xp?      : null | number;
     xpMax?   : null | number;
-}
-
-export interface SnapshotItem {
-    // Missing in snapshots stored before it was kept.
-    addedTypes?: string[];
-    id   : number;
-    item : string;
-    slot : number;
-    stars: number;
 }
 
 interface ActiveFight {

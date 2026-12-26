@@ -52,6 +52,30 @@ const picks = (events: RunEvent[]): string[][] => events
     .map((event) => event.options.filter((choice) => choice.picked).map((choice) => choice.key));
 
 describe('runDetail', () => {
+    it('gives the build each day closed with, passing over a reading that hid the items', () => {
+        const db = openDatabase(':memory:');
+        const runId = db.startRun({day: 1, mode: 'ranked', packs: [], perk: null, rating: null, startedAt: 0, trophies: 0}, null);
+        const snapshot = (day: number, t: number, items: string[]): void => {
+            db.addSnapshot(runId, {
+                data : {items: items.map((item, index) => ({id: index, item, slot: index + 1, stars: 0})), lives: 10, offers: [], rolls: 0},
+                day,
+                gold : 0,
+                phase: 'shop',
+                t,
+            });
+        };
+        snapshot(1, 0, []);
+        snapshot(2, 1000, ['hook']);
+        snapshot(2, 2000, ['hook', 'talon']);
+        snapshot(2, 3000, []);
+
+        const builds = runDetail(db, catalog, runId)?.builds.map(({day, items}) => ({day, items: items.map(({name, slot}) => ({name, slot}))}));
+        expect(builds).toEqual([
+            {day: 1, items: []},
+            {day: 2, items: [{name: 'Hook', slot: 1}, {name: 'Talon', slot: 2}]},
+        ]);
+    });
+
     it('marks the skill taken in each encounter once the game\'s own record is known', () => {
         const db = openDatabase(':memory:');
         const runId = db.startRun({day: 1, mode: 'ranked', packs: [], perk: win.perk, rating: null, startedAt: Date.now() - 60_000, trophies: 0}, null);

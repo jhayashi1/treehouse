@@ -533,6 +533,12 @@ const Day = ({allFights, build, fights, onToggle, open, opponents, row}: DayProp
                         exit={{height: 0, opacity: 0}}
                         id={panel}
                         initial={{height: 0, opacity: 0}}
+                        // A day opened from further up the page has its height only now.
+                        onAnimationComplete={() => {
+                            if (open) {
+                                document.getElementById(panel)?.closest('li')?.scrollIntoView({block: 'nearest'});
+                            }
+                        }}
                         transition={{duration: 0.22, ease: ACCORDION_EASE}}
                     >
                         <div className='grid grid-cols-3 gap-6 border-t px-4 py-3.5'>

@@ -15,3 +15,12 @@
 - [x] Show them in item tooltips and on the final build
 - [x] Tests, docs, checks and screenshots
 - [ ] Confirm with `bun run probe` in a running game after using an essence
+
+# Plan: How the build changed over a run
+
+- [x] Return each day's build from the stored snapshots (`RunDetail.builds`), tested against real SQL
+- [x] Shape it for the views in `lib/build-history.ts`: new places, items gained and sold, lanes, a day's changes
+- [x] `Build history` section with a Towers and an Items view
+- [x] Step through the days in the final build's panel
+- [x] Types, lint, tests, build, screenshots with sample data and recorded runs
+- [x] Docs

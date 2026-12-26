@@ -31,7 +31,8 @@ interface EmptyCellProps {
 }
 
 interface InventoryProps {
-    // Small cells without their numbers, for a tower beside what its items did.
+    // Small cells without their numbers, for a tower beside what its items did. They are as
+    // large as --cell says, where the page sets it.
     compact?: boolean;
     items   : InventoryItem[];
     // What the tower is called for screen readers.
@@ -40,6 +41,8 @@ interface InventoryProps {
     marked? : null | number;
     // Told the slot of the item pointed at or focused, and null once it no longer is.
     onMark? : (slot: null | number) => void;
+    // The slots whose item is new there, or has gained a star.
+    settled?: ReadonlySet<number>;
 }
 
 interface ItemCellProps extends Pick<InventoryProps, 'onMark'> {
@@ -47,6 +50,7 @@ interface ItemCellProps extends Pick<InventoryProps, 'onMark'> {
     marked? : boolean;
     // The cell's place in the tower, 1 to 6.
     place?  : number;
+    settled?: boolean;
     size    : CellSize;
 }
 
@@ -59,14 +63,14 @@ const STARS = 'text-xs leading-none text-gold';
 // A small cell has no room under the picture, so its stars lie over the picture's foot.
 const SIZES: Record<CellSize, {cell: string; icon: string; name: string; stars: string}> = {
     pouch: {cell: 'size-12 rounded-xl', icon: 'size-8', name: 'text-[0.625rem]', stars: STARS},
-    small: {cell: 'size-8 rounded-md', icon: 'size-6', name: 'text-[0.5rem]', stars: 'absolute inset-x-0 -bottom-0.5 text-center text-[0.5625rem] leading-none text-gold [text-shadow:0_0_3px_#000,0_0_2px_#000]'},
+    small: {cell: 'size-(--cell,2rem) rounded-md', icon: 'size-[calc(var(--cell,2rem)*0.75)]', name: 'text-[0.5rem]', stars: 'absolute inset-x-0 -bottom-0.5 text-center text-[length:calc(var(--cell,2rem)*0.28)] leading-none text-gold [text-shadow:0_0_3px_#000,0_0_2px_#000]'},
     tower: {cell: 'size-16 rounded-xl @md:size-20', icon: 'size-11 @md:size-14', name: 'text-xs', stars: STARS},
 };
 
 const CELL = 'relative outline-none focus-visible:ring-2 focus-visible:ring-ring data-marked:ring-2 data-marked:ring-primary';
 const PLACE = 'absolute top-1 left-1.5 text-[0.625rem] leading-none text-muted-foreground';
 
-const ItemCell = ({item, marked = false, onMark, place, size}: ItemCellProps): JSX.Element => {
+const ItemCell = ({item, marked = false, onMark, place, settled = false, size}: ItemCellProps): JSX.Element => {
     const {data: icons} = useIcons();
     const pictured = icons !== undefined && item.item in icons;
     const {cell, icon, name, stars: starred} = SIZES[size];
@@ -77,7 +81,7 @@ const ItemCell = ({item, marked = false, onMark, place, size}: ItemCellProps): J
             <TooltipTrigger asChild>
                 <li
                     className={cn(cell, CELL, 'socket flex flex-col items-center justify-center')}
-                    data-marked={marked || undefined}
+                    data-marked={marked || settled || undefined}
                     data-rarity={item.rarity?.toLowerCase()}
                     onBlur={unmark}
                     onFocus={mark}
@@ -103,6 +107,7 @@ const ItemCell = ({item, marked = false, onMark, place, size}: ItemCellProps): J
                     <span className={pictured ? 'sr-only' : cn(name, 'line-clamp-2 px-1 text-center leading-tight wrap-anywhere')}>
                         {item.name}
                     </span>
+                    {settled && <span className='sr-only'>, new</span>}
                     {item.stars > 0 && <span className={starred}>{stars(item.stars)}</span>}
                 </li>
             </TooltipTrigger>
@@ -114,13 +119,13 @@ const ItemCell = ({item, marked = false, onMark, place, size}: ItemCellProps): J
 };
 
 const EmptyCell = ({compact, place}: EmptyCellProps): JSX.Element => (
-    <li className={cn('well flex items-center justify-center border-dashed text-xs text-muted-foreground/60', compact ? 'size-8 rounded-md' : 'size-16 rounded-xl @md:size-20')}>
+    <li className={cn('well flex items-center justify-center border-dashed text-xs text-muted-foreground/60', compact ? 'size-(--cell,2rem) rounded-md' : 'size-16 rounded-xl @md:size-20')}>
         {!compact && <span aria-hidden>{place}</span>}
         <span className='sr-only'>{`Slot ${String(place)}, empty`}</span>
     </li>
 );
 
-export const Inventory = ({compact = false, items, label, marked, onMark}: InventoryProps): JSX.Element => {
+export const Inventory = ({compact = false, items, label, marked, onMark, settled}: InventoryProps): JSX.Element => {
     const pouch = items.filter((item) => item.slot <= 0);
     return (
         <div className='flex w-fit shrink-0 flex-col gap-4'>
@@ -138,6 +143,7 @@ export const Inventory = ({compact = false, items, label, marked, onMark}: Inven
                                 marked={item.slot === marked}
                                 onMark={onMark}
                                 place={compact ? undefined : place}
+                                settled={settled?.has(item.slot)}
                                 size={compact ? 'small' : 'tower'}
                             />
                         )

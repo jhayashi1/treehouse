@@ -39,7 +39,7 @@ flowchart LR
 - **Views**:
   - `views/live/`: Staged game view (towers, health bars + DPS, multi-color stacked combat bars, gain chips, shop/chest/encounter panels, end-screen & between-rounds summary panels, and viewport-sized day strip).
   - `views/runs.tsx`: Filterable run history with inline delete.
-  - `views/run/`: Run Detail with build tower, log-scale Gold balance + spending breakdown, item contribution bars, log-scale multi-metric `<Stat> by day` chart, and expandable day-by-day timeline with item gains and potion usage.
+  - `views/run/`: Run Detail with a build tower that steps through the days, Build history (towers by day, items as bars over the days), log-scale Gold balance + spending breakdown, item contribution bars, log-scale multi-metric `<Stat> by day` chart, and expandable day-by-day timeline with item gains and potion usage.
   - `views/items/` & `views/insights.tsx`: Aggregated item, perk, pack, and encounter analytics.
   - `views/settings.tsx`: Live capture toggle, file path shortcuts, diagnostics, and auto-update controls.
 

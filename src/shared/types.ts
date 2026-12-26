@@ -51,6 +51,17 @@ export interface BuildItem {
     stats: Record<string, number>;
 }
 
+// What the player owned as a day closed.
+export interface DayBuild {
+    day  : number;
+    items: DayItem[];
+}
+
+export interface DayItem extends SnapshotItem {
+    name  : string;
+    rarity: null | string;
+}
+
 // One encounter skill, as far as the game's text file describes it.
 export interface EncounterInfo extends Named {
     // The name of the character who offers the skill.
@@ -132,6 +143,8 @@ export interface OpponentText {
 }
 
 export interface RunDetail {
+    // One for each day on record, earliest first.
+    builds   : DayBuild[];
     events   : RunEvent[];
     fights   : FightRecord[];
     gold     : GoldPoint[];
@@ -201,6 +214,17 @@ export interface SaveMatch {
     perk      : null | string;
     playedOn  : string;
     trophies  : number;
+}
+
+// One of the player's items as a snapshot of the run holds it.
+export interface SnapshotItem {
+    // Missing in snapshots stored before it was kept.
+    addedTypes?: string[];
+    id         : number;
+    item       : string;
+    // Positive slots are the tower, negative slots are the pouch.
+    slot       : number;
+    stars      : number;
 }
 
 export interface UpdateState {
