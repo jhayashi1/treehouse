@@ -25,6 +25,20 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
 | `0xB8` | Object index (`uint32`) | Index into `data.win` `OBJT` table |
 | `0xEC` / `0xF0` | `x`, `y` (`float32`) | Screen draw position (used to distinguish shelf offers from chest rewards and map special slots) |
 
+## Window and room layout
+
+- The game's window has the class `YYGameMakerYY`. It was borderless and filled a 1920x1080 screen at 100% scaling when measured; other display settings have not been looked at.
+- The game is laid out in 1366x768: the default window size in `data.win` (`GEN8`, 60 and 64 bytes into the chunk's data) and the size of every room read, `rm_game` and `rm_gameShop` among them. An instance's `x`, `y` are in that space, so in a 16:9 window a point is scaled by the window's width / 1366. Unverified: what a window of another shape does.
+- The `ROOM` chunk of `data.win` holds what is placed in each room. An instance was found as four 32-bit integers in a row: `x`, `y`, object index, instance id. These are starting places, and some objects start off screen (`obj_inventory` at y 857).
+- The tower's slots are not in quite the same place in the shop as in a combat:
+
+| Room | Player's columns (x) | Opponent's columns (x) | Rows (y) |
+| --- | --- | --- | --- |
+| `rm_game` (combat) | 165, 305 | 1060, 1200 | 237, 377, 517 |
+| `rm_gameShop` | 159, 299 | none | 238, 378, 517 to 519 |
+
+- The shelves, `obj_reroll`, `obj_freeze` and the sign that leaves the shop were not among the objects found in `rm_gameShop`.
+
 ## Object Hierarchies
 
 | Parent Object | What it represents |
