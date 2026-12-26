@@ -184,7 +184,7 @@ const TopRibbon = (): JSX.Element => {
                                 {active && (
                                     <motion.span
                                         aria-hidden
-                                        className='pointer-events-none absolute inset-0 bg-linear-180 from-primary/14 to-primary/3 after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:bg-primary after:shadow-[0_0_8px_oklch(0.79_0.145_76/65%)]'
+                                        className='pointer-events-none absolute inset-0 bg-linear-180 from-primary/14 to-primary/3 after:absolute after:inset-x-2 after:bottom-0 after:h-[2px] after:bg-primary'
                                         layoutId='top-nav-active'
                                         transition={NAV_SPRING}
                                     />

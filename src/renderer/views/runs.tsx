@@ -18,9 +18,7 @@ import {StatIcon} from '@/components/stat-icon';
 import {StatTile} from '@/components/stat-tile';
 import {EmptyState, ErrorState} from '@/components/state';
 import {Toolbar} from '@/components/toolbar';
-import {BlurFade} from '@/components/ui/blur-fade';
 import {Button} from '@/components/ui/button';
-import {NumberTicker} from '@/components/ui/number-ticker';
 import {Skeleton} from '@/components/ui/skeleton';
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table';
 import {isFiltered, keepFilters, toRunFilter, useFilters} from '@/lib/filters';
@@ -99,7 +97,7 @@ const Totals = ({runs}: RunsProps): JSX.Element => {
                 glow
                 hint={open === 0 ? undefined : `+${String(open)} ${recording ? 'being recorded now' : 'left unfinished'}`}
                 label='Finished runs'
-                value={<NumberTicker value={finished} />}
+                value={finished}
             />
             <StatTile
                 accent={finished === 0 ? undefined : winRateColor(winRate)}
@@ -109,30 +107,20 @@ const Totals = ({runs}: RunsProps): JSX.Element => {
                 progress={winRate}
                 value={finished === 0
                     ? '-'
-                    : (
-                        <>
-                            <NumberTicker value={winRate} />
-                            %
-                        </>
-                    )}
+                    : `${String(winRate)}%`}
             />
             <StatTile
                 accent='var(--gold)'
                 glow
                 icon={<StatIcon stat='trophies' />}
                 label='Average trophies'
-                value={(
-                    <NumberTicker
-                        decimalPlaces={1}
-                        value={trophies}
-                    />
-                )}
+                value={trophies.toFixed(1)}
             />
             <StatTile
                 glow
                 icon={<StatIcon stat='lives' />}
                 label='Flawless wins'
-                value={<NumberTicker value={flawless} />}
+                value={flawless}
             />
         </div>
     );
@@ -474,16 +462,13 @@ export const Runs = (): JSX.Element => {
             actions={form.length > 0 && <RecentForm form={form} />}
             title='Runs'
         >
-            <BlurFade
-                className='flex flex-col gap-5'
-                duration={0.25}
-            >
+            <div className='flex flex-col gap-5'>
                 <Totals runs={runs.data} />
                 <div className='flex flex-col gap-3'>
                     <RunsToolbar runs={runs.data} />
                     <RunTable runs={runs.data} />
                 </div>
-            </BlurFade>
+            </div>
         </Page>
     );
 };

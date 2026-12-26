@@ -140,7 +140,7 @@ const Cell = ({active = false, item, marked = null, onMark, place, slotId, speci
             tabIndex={item || special ? 0 : undefined}
         >
             <span
-                className={cn('absolute inset-[7%] rounded-xs', item ? 'socket socket-aura' : 'bg-well/70')}
+                className={cn('absolute inset-[7%] rounded-xs', item ? 'socket' : 'bg-well/70')}
                 data-rarity={item?.rarity?.toLowerCase()}
             >
                 {active && triggers > 0 && (

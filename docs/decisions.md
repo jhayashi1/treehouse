@@ -53,7 +53,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 
 ## 12. The Live page never scrolls
 - **Context**: The day cards were sized from the window's height as if a fight's panels were never taller than its towers. A long damage list (six items plus status and fatigue rows) made the page taller than the window and a scrollbar appeared.
-- **Decision**: The Live layout is `h-full overflow-hidden`. Height is given up in order: the day strip first (`flex-shrink: 1000`, down to a shorter card), then the towers (`stage-measure` in `styles.css` sets `--t` from the page's height as well as its width), and only then does a panel scroll within itself, with no scrollbar drawn.
+- **Decision**: The Live layout is `h-full overflow-hidden`. Height is given up in order: the day strip first (`flex-shrink: 1000`, down to a shorter card), then the towers (`stage-measure` in `styles.css` sets `--t` from the page's height as well as its width), and only then does a panel scroll within itself, with no scrollbar drawn. The foot of a panel fades out while more of it is below (`fade-more` in `styles.css`), so a cut list does not look complete.
 - **Consequence**: Day cards can change height between a shop and a fight with a long damage list. The day strip still scrolls sideways on a long run.
 
 ## 13. A ranked run's starting rating has the stake added back
@@ -235,3 +235,13 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: Essences, Rainbow Rod, Fairy Orb and others give an item types it does not have by itself. The reader did not read them, so an essence showed only as "Used Elven Essence": not on what, and nothing on the item. A potion's target (decision 23) was told by changed stats alone, and an essence changes none.
 - **Decision**: The reader takes `extraTypes` as `LiveItem.addedTypes`, keyed like packs (`elven`). It is kept with each item of a combat (in the JSON of `fight_items.stats`) and of a snapshot, both without a migration, and a type gained makes a new snapshot. The item whose types changed as a potion went is what it was used on. An item's tooltip shows its added types on the packs' plates; the final build takes them from the last combat, since the game's own record has none.
 - **Consequence**: Combats, snapshots and raw readings from before this have none, and they cannot be recovered. An item's own types are not read.
+
+## 49. Green is you and red is the opponent, on every page
+- **Context**: The Live page drew the two sides in the game's green and red, an opened day of a run used blue and orange dots beside green and red health bars, and the same blue and orange stood for items in the chart above it.
+- **Decision**: `--yours` and `--theirs` in `styles.css` are the game's own health colors and the only colors for the two sides, on every page. The chart colors tell items and kinds of figure apart, never the sides.
+- **Consequence**: Green and red also mean a win and a loss, so a side is always named beside its color.
+
+## 50. Decoration that moves is kept for what has just happened
+- **Context**: A light that followed the pointer over tiles that do nothing, glows behind headings, figures that counted up from zero and rims that never stopped breathing competed with the game's art and with the signs that mean something.
+- **Decision**: They are gone. A figure is shown at its value at once. Motion stays where it reports an event: an item triggering, a row being hit, a figure changing, the scenery changing with the phase.
+- **Consequence**: An offer that completes a star is marked by its size, its fill and a still amber rim.

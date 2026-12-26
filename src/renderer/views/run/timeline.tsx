@@ -97,7 +97,7 @@ const ACCORDION_EASE = [0.22, 1, 0.36, 1] as const;
 const Column = ({children, end, title}: ColumnProps): JSX.Element => (
     <div className='min-w-0'>
         <div className='flex items-center justify-between gap-2'>
-            <h4 className='flex items-center gap-1.5 text-xs font-medium tracking-wider text-muted-foreground uppercase'>{title}</h4>
+            <h4 className='flex items-center gap-1.5 text-xs font-medium text-muted-foreground'>{title}</h4>
             {end}
         </div>
         <div className='mt-2'>{children}</div>
@@ -137,7 +137,7 @@ const HealthBar = ({below, dps, hp, maxHp, name, theirs = false}: HealthBarProps
                 <span
                     className='h-full rounded-full'
                     style={{
-                        backgroundColor: theirs ? 'var(--destructive)' : 'var(--success)',
+                        backgroundColor: theirs ? 'var(--theirs)' : 'var(--yours)',
                         width          : `${String(fill)}%`,
                     }}
                 />
@@ -160,7 +160,7 @@ const Side = ({color, dots, fatigue, items, marked, onMark, owner}: SideProps): 
     return (
         <Column
             end={items.length > 0 && (
-                <span className='flex shrink-0 items-center gap-3 text-[0.6875rem] font-medium tracking-wider text-muted-foreground uppercase'>
+                <span className='flex shrink-0 items-center gap-3 text-xs font-medium text-muted-foreground'>
                     <span className='flex w-12 justify-end'>
                         <StatIcon
                             className='size-4'
@@ -362,7 +362,7 @@ const Fight = ({fight, opponents}: FightProps): JSX.Element => {
                 : (
                     <div className='grid grid-cols-2 gap-6'>
                         <Side
-                            color='var(--chart-1)'
+                            color='var(--yours)'
                             dots={fight.enemyDots}
                             fatigue={fight.fatigue}
                             items={mine}
@@ -371,7 +371,7 @@ const Fight = ({fight, opponents}: FightProps): JSX.Element => {
                             owner='Damage by your items'
                         />
                         <Side
-                            color='var(--chart-2)'
+                            color='var(--theirs)'
                             dots={fight.playerDots}
                             fatigue={fight.fatigue}
                             items={theirs}

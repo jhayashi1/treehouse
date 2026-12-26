@@ -9,14 +9,6 @@
     --font-display: 'Sitka Display', 'Sitka Heading', 'Sitka Text', Georgia, serif;
     --font-heading: var(--font-display);
     --font-sans: 'Geist Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
     --color-chart-5: var(--chart-5);
     --color-chart-4: var(--chart-4);
     --color-chart-3: var(--chart-3);
@@ -24,6 +16,7 @@
     --color-chart-1: var(--chart-1);
     --color-ring: var(--ring);
     --color-input: var(--input);
+    --color-field: var(--field);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
     --color-success: var(--success);
@@ -83,11 +76,16 @@
     --border: oklch(0.85 0.05 72 / 11%);
     --border-strong: oklch(0.84 0.09 76 / 24%);
     --input: oklch(0.85 0.05 72 / 15%);
+    /* The edge of something to type in or choose from: 3 to 1 against the page and a card. */
+    --field: oklch(0.85 0.05 72 / 45%);
     --ring: oklch(0.79 0.145 76 / 60%);
+    /* You and the opponent, on every page. The game's own health colors. */
+    --yours: #7fae45;
+    --theirs: #d0413a;
     /*
      * Chart series, in this fixed order. Checked for colorblind separation and contrast
-     * against the card surface (#1b1712). A series keeps its color everywhere:
-     * 1 your side, 2 the opponent, 3 shields and healing, 4 gold. Violet is for triggers.
+     * against the card surface (#1b1712). They tell items and kinds of figure apart, never
+     * the two sides: those are --yours and --theirs. Violet is for triggers.
      */
     --chart-1: #338ced;
     --chart-2: #e76624;
@@ -96,14 +94,6 @@
     --chart-5: #e24d8b;
     --violet: #8f6fe8;
     --radius: 0.375rem;
-    --sidebar: oklch(0.132 0.012 46);
-    --sidebar-foreground: oklch(0.955 0.015 80);
-    --sidebar-primary: oklch(0.79 0.145 76);
-    --sidebar-primary-foreground: oklch(0.19 0.03 70);
-    --sidebar-accent: oklch(0.21 0.017 50);
-    --sidebar-accent-foreground: oklch(0.955 0.015 80);
-    --sidebar-border: oklch(0.84 0.09 76 / 14%);
-    --sidebar-ring: oklch(0.79 0.145 76 / 60%);
 }
 
 /* Electron window drag regions for the custom title bar. */
@@ -144,13 +134,26 @@
     box-shadow: inset 0 2px 5px oklch(0 0 0 / 35%);
 }
 
-/* Atmospheric vignetted backdrop behind page headers, echoing the game's misty sky. */
-@utility hero-banner {
-    background-image:
-        radial-gradient(620px 180px at 14% 0%, oklch(0.79 0.145 76 / 11%), transparent 70%),
-        radial-gradient(500px 160px at 86% 10%, oklch(0.6 0.06 235 / 8%), transparent 75%),
-        linear-gradient(180deg, oklch(0.21 0.018 50 / 75%) 0%, oklch(0.165 0.014 48 / 45%) 78%, transparent 100%);
+/* The band a page's title stands on, a step lighter than the page. */
+@utility page-header {
+    background-color: oklch(0.18 0.016 49);
     border-bottom: 1px solid oklch(0.79 0.145 76 / 14%);
+}
+
+/*
+ * Fades out the foot of a scrolled panel for as long as more of it is below. The fade follows
+ * the panel's own scroll position, so a panel that fits, which has none, is drawn whole.
+ */
+@property --more-below {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+@utility fade-more {
+    mask-image: linear-gradient(to top, transparent, #000 var(--more-below));
+    animation: more-below linear both;
+    animation-timeline: scroll(self);
 }
 
 /* Subtle gold left-edge wash and hover sheen for flawless 10/10 10-life wins. */
@@ -165,48 +168,6 @@
     &:hover {
         background-position: -40% 0, 0 0;
         box-shadow: inset 2px 0 0 oklch(0.84 0.15 78 / 95%);
-    }
-}
-
-/* Warm amber lantern spotlight following --mx / --my on walnut plaques and shop cards. */
-@utility lantern-card {
-    position: relative;
-    overflow: hidden;
-    &::before {
-        content: '';
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 260ms ease;
-        background: radial-gradient(
-            220px circle at var(--mx, 50%) var(--my, 50%),
-            oklch(0.79 0.145 76 / 11%),
-            oklch(0.79 0.145 76 / 3%) 45%,
-            transparent 72%
-        );
-    }
-    &::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        padding: 1px;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 260ms ease;
-        background: radial-gradient(
-            170px circle at var(--mx, 50%) var(--my, 50%),
-            oklch(0.84 0.14 78 / 42%),
-            transparent 70%
-        );
-        -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-        -webkit-mask-composite: xor;
-        mask-composite: exclude;
-    }
-    &:hover::before,
-    &:hover::after {
-        opacity: 1;
     }
 }
 
@@ -225,29 +186,6 @@
 
 @utility tactile-sprite {
     transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease;
-}
-
-/* Breathing amber rim and gentle sheen sweep for a 3-of-3 shop star upgrade. */
-@utility upgrade-offer {
-    animation: upgrade-breath 3.4s ease-in-out infinite;
-}
-
-@utility upgrade-sheen {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    overflow: hidden;
-    border-radius: inherit;
-    &::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        left: 0;
-        width: 36%;
-        background: linear-gradient(90deg, transparent, oklch(0.86 0.13 82 / 11%), transparent);
-        animation: sheen-sweep 5s ease-in-out infinite;
-    }
 }
 
 /* Live combat kinetic feedback: tower trigger pulse, row hit flash, and bidirectional linking. */
@@ -358,15 +296,6 @@
     }
 }
 
-/* Soft breathing rarity aura reserved for top-tier sockets on focal surfaces. */
-@utility socket-aura {
-    &[data-rarity='legendary'],
-    &[data-rarity='forged'],
-    &[data-rarity='cursed'] {
-        animation: socket-breathe 4.4s ease-in-out infinite;
-    }
-}
-
 /*
  * Lettering as the game draws it on its plates: its own typeface, which is Sitka and ships
  * with Windows, in cream with a dark outline. The outline is painted behind the letters so
@@ -395,7 +324,7 @@
 /*
  * The Live page is staged in front of the game's own scenery, so its surfaces take the browns
  * of the game's panels. Only surfaces change: text sizes, amber, focus rings and tooltips are
- * the app's. The two health colors are the game's, and always come with their number.
+ * the app's. Red is lighter here, to stay readable in small figures on the lighter browns.
  */
 @utility stage-colors {
     --background: #261c18;
@@ -404,8 +333,7 @@
     --secondary: #3a2d28;
     --accent: #4d3f39;
     --muted-foreground: #cfbaa2;
-    --yours: #7fae45;
-    --theirs: #d0413a;
+    --destructive: oklch(0.78 0.12 25);
 }
 
 /*
@@ -444,7 +372,6 @@
     }
     body {
         @apply bg-background text-foreground antialiased;
-        background-image: radial-gradient(900px 320px at 55% -120px, oklch(0.79 0.145 76 / 8%), transparent 70%);
         position: relative;
     }
     body::before {
@@ -464,33 +391,13 @@
     }
 }
 
-@keyframes upgrade-breath {
+@keyframes more-below {
     0%,
+    85% {
+        --more-below: 2.5rem;
+    }
     100% {
-        box-shadow: inset 3px 0 0 var(--primary), 0 0 0 1px oklch(0.79 0.145 76 / 18%);
-    }
-    50% {
-        box-shadow: inset 3px 0 0 var(--gold), 0 0 16px -4px oklch(0.79 0.145 76 / 38%), 0 0 0 1px oklch(0.79 0.145 76 / 40%);
-    }
-}
-
-@keyframes sheen-sweep {
-    0% {
-        transform: translateX(-140%) skewX(-22deg);
-    }
-    34%,
-    100% {
-        transform: translateX(280%) skewX(-22deg);
-    }
-}
-
-@keyframes socket-breathe {
-    0%,
-    100% {
-        box-shadow: 0 0 0 1px color-mix(in srgb, var(--rarity) 40%, transparent), inset 0 0 6px color-mix(in srgb, var(--rarity) 12%, transparent);
-    }
-    50% {
-        box-shadow: 0 0 11px -2px color-mix(in srgb, var(--rarity) 50%, transparent), inset 0 0 12px color-mix(in srgb, var(--rarity) 22%, transparent);
+        --more-below: 0px;
     }
 }
 

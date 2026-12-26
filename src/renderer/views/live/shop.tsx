@@ -4,7 +4,6 @@ import {ItemIcon} from '@/components/item-icon';
 import {Pill} from '@/components/pill';
 import {StatIcon} from '@/components/stat-icon';
 import {formatFull, plural, stars} from '@/lib/format';
-import {onLanternMove} from '@/lib/lantern';
 import {useItemStats} from '@/lib/queries';
 import {plainCopies, starsFromNextCopy} from '@/lib/stage';
 import {cn} from '@/lib/utils';
@@ -71,19 +70,12 @@ const Offer = ({gold, items, offer}: OfferProps): JSX.Element => {
     return (
         <li
             className={cn(
-                'group flex min-h-16 items-center gap-1.5 @min-[56rem]:gap-2.5 rounded-md bg-secondary/60 px-2 py-1.5 lantern-card transition-colors',
-                makes !== null && 'col-span-full min-h-20 bg-accent shadow-[inset_3px_0_var(--primary)] upgrade-offer'
+                'group flex min-h-16 items-center gap-1.5 @min-[56rem]:gap-2.5 rounded-md bg-secondary/60 px-2 py-1.5 transition-colors',
+                makes !== null && 'col-span-full min-h-20 bg-accent shadow-[inset_3px_0_var(--primary)] ring-1 ring-primary/40'
             )}
-            onPointerMove={onLanternMove}
         >
-            {makes !== null && (
-                <span
-                    aria-hidden
-                    className='upgrade-sheen'
-                />
-            )}
             <span
-                className={cn('flex shrink-0 items-center justify-center rounded-sm socket socket-aura', makes === null ? 'size-8 @min-[56rem]:size-10 @min-[72rem]:size-12' : 'size-14')}
+                className={cn('flex shrink-0 items-center justify-center rounded-sm socket', makes === null ? 'size-8 @min-[56rem]:size-10 @min-[72rem]:size-12' : 'size-14')}
                 data-rarity={offer.rarity?.toLowerCase()}
             >
                 <ItemIcon

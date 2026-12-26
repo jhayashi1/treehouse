@@ -24,7 +24,7 @@ interface DpsTooltipProps {
 const TICK = {fill: 'var(--muted-foreground)'};
 
 const CONFIG: ChartConfig = {
-    dealt: {color: 'var(--success)', label: 'You'},
+    dealt: {color: 'var(--yours)', label: 'You'},
 };
 
 const VERBS: Record<FightResult, string> = {
@@ -48,7 +48,7 @@ const DpsTooltip = ({active, payload}: DpsTooltipProps): JSX.Element | null => {
                 <span className='flex items-center gap-1.5 text-muted-foreground'>
                     <span
                         className='size-2 shrink-0 rounded-full'
-                        style={{backgroundColor: 'var(--success)'}}
+                        style={{backgroundColor: 'var(--yours)'}}
                     />
                     DPS
                 </span>
@@ -92,9 +92,9 @@ export const DpsChart = ({fights}: DpsChartProps): JSX.Element | null => {
                     <ChartTooltip content={<DpsTooltip />} />
                     <Line
                         dataKey='dealt'
-                        dot={{fill: 'var(--success)', r: 3.5, stroke: 'var(--card)', strokeWidth: 1.5}}
+                        dot={{fill: 'var(--yours)', r: 3.5, stroke: 'var(--card)', strokeWidth: 1.5}}
                         isAnimationActive={false}
-                        stroke='var(--success)'
+                        stroke='var(--yours)'
                         strokeWidth={2}
                         type='monotone'
                     />

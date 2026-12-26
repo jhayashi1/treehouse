@@ -151,7 +151,7 @@ export const Inventory = ({compact = false, items, label, marked, onMark}: Inven
             </ul>
             {pouch.length > 0 && (
                 <div className='border-t pt-3'>
-                    <p className='text-xs font-medium tracking-wider text-muted-foreground uppercase'>{`Pouch (${String(pouch.length)})`}</p>
+                    <p className='text-xs font-medium text-muted-foreground'>{`Pouch (${String(pouch.length)})`}</p>
                     {/* Pouch items have no positions and can share a slot number, so they are keyed by order. */}
                     <ul className='mt-2 flex max-w-34 flex-wrap gap-2'>
                         {pouch.map((item, index) => (

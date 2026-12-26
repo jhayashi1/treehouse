@@ -216,7 +216,7 @@ export const Stage = ({children, label, scene}: StageProps): JSX.Element => {
 };
 
 export const Panel = ({children, end, title}: PanelProps): JSX.Element => (
-    <section className='max-h-full min-w-0 flex-1 overflow-y-auto rounded-md bg-card/95 p-2.5 [scrollbar-width:none] @min-[56rem]:p-3'>
+    <section className='max-h-full min-w-0 flex-1 overflow-y-auto rounded-md bg-card/95 fade-more p-2.5 [scrollbar-width:none] @min-[56rem]:p-3'>
         <div className='flex min-h-8 items-center justify-between gap-3'>
             <h2 className='truncate text-base font-semibold'>{title}</h2>
             {end}

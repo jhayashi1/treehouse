@@ -15,7 +15,7 @@ interface PageProps {
 
 export const Page = ({actions, before, children, subtitle, tags, title}: PageProps): JSX.Element => (
     <div className='flex h-full flex-col'>
-        <header className={cn('hero-banner flex justify-between gap-6 px-6 pt-5 pb-4', subtitle ? 'items-end' : 'items-center')}>
+        <header className={cn('page-header flex justify-between gap-6 px-6 pt-5 pb-4', subtitle ? 'items-end' : 'items-center')}>
             <div className='min-w-0'>
                 <div className='flex flex-wrap items-center gap-2.5'>
                     {before}

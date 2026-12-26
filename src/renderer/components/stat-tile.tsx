@@ -1,8 +1,5 @@
 import type {JSX, ReactNode} from 'react';
 
-import {motion} from 'motion/react';
-
-import {onLanternMove} from '@/lib/lantern';
 import {cn} from '@/lib/utils';
 
 interface StatTileProps {
@@ -18,15 +15,12 @@ interface StatTileProps {
     value    : ReactNode;
 }
 
-const BAR_EASE = [0.22, 1, 0.36, 1] as const;
-
 // One labelled number. The label is always written out; an icon beside it is decoration.
 export const StatTile = ({accent, glow = false, hint, icon, label, progress, value}: StatTileProps): JSX.Element => (
     <div
-        className={cn('h-full min-w-0 rounded-md p-3.5 lantern-card', glow ? 'surface-featured' : 'surface')}
-        onPointerMove={onLanternMove}
+        className={cn('h-full min-w-0 rounded-md p-3.5', glow ? 'surface-featured' : 'surface')}
     >
-        <p className='flex h-4 items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wider text-muted-foreground uppercase'>
+        <p className='flex h-4 items-center gap-1.5 text-xs font-medium text-muted-foreground'>
             {icon && (
                 <span
                     aria-hidden
@@ -45,12 +39,9 @@ export const StatTile = ({accent, glow = false, hint, icon, label, progress, val
         </div>
         {progress !== undefined && (
             <div className='mt-2.5 h-1.5 overflow-hidden rounded-[2px] well'>
-                <motion.div
-                    animate={{width: `${String(Math.min(Math.max(progress, 0), 100))}%`}}
+                <div
                     className='h-full rounded-[2px]'
-                    initial={{width: 0}}
-                    style={{backgroundColor: accent ?? 'var(--primary)'}}
-                    transition={{duration: 0.45, ease: BAR_EASE}}
+                    style={{backgroundColor: accent ?? 'var(--primary)', width: `${String(Math.min(Math.max(progress, 0), 100))}%`}}
                 />
             </div>
         )}
