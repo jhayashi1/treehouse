@@ -26,7 +26,8 @@ export const Page = ({actions, before, children, subtitle, tags, title}: PagePro
             </div>
             {actions}
         </header>
-        <div className='min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-6'>
+        {/* Positioned, so that text hidden for screen readers is laid out in here and not past the window's end. */}
+        <div className='relative min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-6'>
             {children}
         </div>
     </div>
