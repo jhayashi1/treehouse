@@ -16,13 +16,13 @@ See also:
   - `bun run lint` — ESLint (includes `perfectionist` sorting and aligned `key-spacing`)
   - `bun run test` — Vitest (`vitest run`)
   - `bun run build` — production main/preload/renderer build into `out/`
-  - `bun run shots` (or `bun run shots --only=<prefix>`) — headless Chromium screenshots in `out/shots` and `out/shots/narrow`
+  - `bun run shots` (or `bun run shots --only=<prefix>`) — headless Chromium screenshots at 1304, 1024 and 1920 wide, in `out/shots`, `out/shots/narrow` and `out/shots/wide`
 
 ## Non-Negotiable Rules & Lessons Learned
 
 ### 1. Never launch the Electron app window unasked
 - Do **not** run `bun run start` or `bun run preview` or open any window on the user's machine unless explicitly asked (the user may be mid-run in Oaken Tower).
-- Verify UI changes by running `bun run build` followed by `bun run shots` and reading the rendered PNGs in `out/shots` and `out/shots/narrow`. Check the overflow report printed by `shots.ts`.
+- Verify UI changes by running `bun run build` followed by `bun run shots` and reading the rendered PNGs (see 13). Check the overflow report printed by `shots.ts`.
 
 ### 2. Never run `koffi` native scripts under Bun
 - Running scripts that load `koffi` (Win32 `ReadProcessMemory`) with `bun` crashes with a panic in `napi_reference_unref` during finalization.
@@ -79,3 +79,10 @@ See also:
 ### 12. Another player's account id stays in the game
 - The game's record of the opponent (`enemyString`) carries that player's Steam id. Only `src/reader/opponent.ts` reads the record, one named field at a time. Never spread it, pass it through, log it, or put a real one in a fixture, a document or a commit message.
 - The game has that record a shop before the combat. An opponent is shown only once the game has shown them (`docs/decisions.md` 42).
+
+### 13. A screen is checked at every width, on real runs, and shown
+- Read the pictures of a changed screen at all three widths: 1024, 1304 and 1920. Nothing cut off at the narrow one, no empty third at the wide one. A size capped in pixels is the usual cause of the second.
+- The sample run is three days long. For anything that grows with a run, also take the pictures from recorded ones: `bun run shots <tracker.db> --run=<id> --only=real-run`. Use the longest run, the one with the fullest pouch and a short one. The file is opened read-only, so the real database will do.
+- Before building on a rule about recorded data, count over every run on record how often it holds, and look at each exception.
+- When a picture shows a fault, measure it with and without the fix. If the first measurement finds nothing, the measurement is wrong until the fault is explained. A new check has to be seen failing once.
+- Finish by showing the user the picture of the finished screen from their own run, taken after the last change, and say which widths and runs were looked at and what was not.

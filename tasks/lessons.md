@@ -75,3 +75,24 @@
 ## A positioned wrapper moves everything placed inside it
 - **What happened**: The damage list's name wrapper was made `relative z-10` to sit above the new hit flash. The figures under the name are placed against the row, so they slid down onto the damage bar and were cut to the name's column.
 - **Rule**: Before adding `relative` to an element, look for `absolute` children placed against something further out. To put a decoration behind content, give the row `isolate` and the decoration `-z-10`.
+
+## Hidden text can make the whole window scroll
+- **What happened**: Screen-reader text (`sr-only`) inside the build history's scrolling table is positioned absolutely, and nothing around it was positioned. It was laid out against the page, so the app's frame could be scrolled by up to 215 pixels and the top bar slid out of sight. The overflow report did not show it. Once there was a check for it, it also found an older case: the label of an empty tower slot let an opened day scroll the frame by over 1,000 pixels.
+- **Rule**: An element that scrolls gets `relative`. The page's own scroll area has it, which holds everything on a page.
+- **Rule**: `bun run shots` now fails when the frame can be scrolled. See AGENTS.md 13.
+
+## The pictures stopped short of the user's window
+- **What happened**: The build history was checked at 1304 and 1024 and called done. The user's window is 1920 wide, where a width capped in pixels left a quarter of the section empty, and they had to send a screenshot to say so.
+- **Rule**: Check a layout at the width it is used at, not only the ones the script happened to have. `bun run shots` now takes 1920 as well. See AGENTS.md 13.
+
+## A mockup and a guess both had the data wrong
+- **What happened**: The approved mockup counted a star that was paid for as another copy. Then a fix for merges assumed the copies lost and the item gained share a reading; a count over the database found none that did, and the real gap was 0.3 to 0.7 s.
+- **Rule**: Count over every recorded run before writing the rule, not after, and tell the user where the result differs from the mockup they approved.
+
+## The first measurement measured the wrong thing
+- **What happened**: A picture showed the top bar pushed up. The first check read the document's own scroll height and said 0 with and without the fix, because it was `body` that could be scrolled. Trusting it would have dismissed a real fault.
+- **Rule**: When a measurement disagrees with a picture, doubt the measurement. A fix is proven by a figure that is wrong without it and right with it.
+
+## Throwaway scripts were rewritten every time
+- **What happened**: Pictures at another width or of another run each needed an edited copy of `shots.ts` and a copy of the database. Several failed on slips in the copy, two on opening one database at once, and an empty `python` call hung for two minutes.
+- **Rule**: The second time a script needs the same change, build it in as an option.

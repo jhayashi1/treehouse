@@ -4,11 +4,14 @@ import type {Page} from 'playwright-core';
 // in a headless browser and fed by the real main-process code: the save file is imported
 // into a throwaway in-memory database, and a short scripted run is recorded on top so the
 // screens that need a live recording have one. Nothing is written to your real stats.
-// Each picture is taken at the window's usual width and again, under out/shots/narrow, at
-// the narrowest the window goes; anything that runs off the side is reported.
+// Each picture is taken at the window's usual width, under out/shots/narrow at the narrowest
+// the window goes, and under out/shots/wide maximized on a common screen. Anything that runs
+// off the side is reported, and an app frame that can be scrolled is an error.
 //   bun run build && bun run shots        pictures land in out/shots
 //   bun run shots --only=04               only the pictures whose names start with 04
 //   bun run shots --height=640            in a window that tall, into out/shots/h640
+//   bun run shots <database file>         pictures of recorded runs, the file only being read
+//   bun run shots <file> --run=40         of that run, not the latest finished one
 import {existsSync, mkdirSync, readFileSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
@@ -42,7 +45,7 @@ interface Shot {
 
 const RENDERER = join(import.meta.dirname, '..', 'out', 'renderer');
 const VERSION = '0.6.5.2';
-const WIDTHS = [{folder: '', width: 1304}, {folder: 'narrow', width: 1024}];
+const WIDTHS = [{folder: '', width: 1304}, {folder: 'narrow', width: 1024}, {folder: 'wide', width: 1920}];
 
 const MIME: Record<string, string> = {
     '.css'  : 'text/css',
@@ -233,9 +236,10 @@ const args = process.argv.slice(2);
 const databaseFile = args.find((arg) => !arg.startsWith('--')) as string | undefined;
 const only = args.find((arg) => arg.startsWith('--only='))?.slice('--only='.length) ?? '';
 const asked = args.find((arg) => arg.startsWith('--height='))?.slice('--height='.length);
+const askedRun = args.find((arg) => arg.startsWith('--run='))?.slice('--run='.length);
 const HEIGHT = asked === undefined ? 820 : Number(asked);
 const OUTPUT = join(import.meta.dirname, '..', 'out', 'shots', asked === undefined ? '' : `h${asked}`);
-const db = openDatabase(databaseFile ?? ':memory:');
+const db = openDatabase(databaseFile ?? ':memory:', databaseFile !== undefined);
 const observedNames = db.itemNames();
 const gameDir = findGameDir();
 const saveFile = savePath();
@@ -255,7 +259,7 @@ const icons = gameDir ? await extractIcons(join(gameDir, 'data.win')) : {};
 const runs = db.listRuns({}).map((stored) => toSummary(catalog, stored));
 const liveRunId = databaseFile === undefined
     ? recorder.runId()
-    : runs.find((run) => run.source !== 'save' && run.complete)?.id ?? null;
+    : runs.find((run) => (askedRun === undefined ? run.source !== 'save' && run.complete : run.id === Number(askedRun)))?.id ?? null;
 const saveRun = runs.find((run) => run.source === 'save');
 const lastSample = samples[samples.length - 1];
 const status = {detail: 'Reading the running game', gameDir, state: 'attached', version: VERSION} as const;
@@ -553,6 +557,16 @@ const findOverflow = (): string[] => [...document.querySelectorAll('main, main *
     .filter((element) => element.scrollWidth > element.clientWidth + 1 && ['auto', 'scroll'].includes(getComputedStyle(element).overflowX))
     .map((element) => `${element.getAttribute('data-slot') ?? element.className.slice(0, 40)} needs ${String(element.scrollWidth)} of ${String(element.clientWidth)}`);
 
+// Runs inside the page: how far the frame around the page can be scrolled, which should be
+// nowhere. Hidden text laid out past its end is enough to let it.
+const findLooseFrame = (): number => {
+    let loose = 0;
+    for (let element = document.querySelector('main')?.parentElement; element; element = element.parentElement) {
+        loose = Math.max(loose, element.scrollHeight - element.clientHeight);
+    }
+    return loose;
+};
+
 const server = createServer((request, response) => {
     // The browser asks for an icon the app does not have.
     if (request.url === '/favicon.ico') {
@@ -599,6 +613,10 @@ const shoot = async (shot: Shot, folder: string, width: number): Promise<void> =
     await page.screenshot({path: join(OUTPUT, `${name}.png`)});
     if (rendered) {
         const overflow = await page.evaluate(findOverflow);
+        const loose = await page.evaluate(findLooseFrame);
+        if (loose > 0) {
+            problems.push(`${name}: the app's frame can be scrolled by ${String(loose)}`);
+        }
         console.log([`${name}: "${await page.locator('h1').innerText()}"`, ...overflow].join('\n    '));
     } else {
         problems.push(`${name}: the screen did not render`);
@@ -606,12 +624,12 @@ const shoot = async (shot: Shot, folder: string, width: number): Promise<void> =
     await page.close();
 };
 
-for (const {folder, width} of WIDTHS) {
+await Promise.all(WIDTHS.map(async ({folder, width}) => {
     mkdirSync(join(OUTPUT, folder), {recursive: true});
     for (const shot of SHOTS.filter(({name}) => name.startsWith(only))) {
         await shoot(shot, folder, width);
     }
-}
+}));
 
 await browser.close();
 server.close();

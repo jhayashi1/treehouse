@@ -49,7 +49,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 
 ## 11. Headless screenshot verification (`bun run shots`)
 - **Context**: Launching Electron windows repeatedly interrupts the user and cannot catch layout/overflow regressions cleanly.
-- **Decision**: Serve the built renderer locally and drive headless Edge/Chromium via Playwright (`scripts/shots.ts`) backed by the real main-process SQLite/views code at both wide (`1304px`) and narrow (`1024px`) viewports, logging page errors and horizontal overflow.
+- **Decision**: Serve the built renderer locally and drive headless Edge/Chromium via Playwright (`scripts/shots.ts`) backed by the real main-process SQLite/views code at the usual (`1304px`), narrow (`1024px`) and maximized (`1920px`) widths, logging page errors, horizontal overflow and a frame that can be scrolled. Given a database file it pictures recorded runs instead, reading the file only.
 
 ## 12. The Live page never scrolls
 - **Context**: The day cards were sized from the window's height as if a fight's panels were never taller than its towers. A long damage list (six items plus status and fatigue rows) made the page taller than the window and a scrollbar appeared.
