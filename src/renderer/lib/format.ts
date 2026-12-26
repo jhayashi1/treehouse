@@ -78,6 +78,7 @@ const COUNTER_STATS: Record<string, Stat | undefined> = {
     maxhpLog      : 'maxhp',
     poisonLog     : 'poison',
     shieldLog     : 'shield',
+    shockDmgLog   : 'shockDamage',
     shockLog      : 'shock',
 };
 

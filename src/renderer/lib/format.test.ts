@@ -19,11 +19,11 @@ describe('describeCounter', () => {
     it('gives a counter its word and the symbol the game has for it', () => {
         expect(describeCounter('critsLog')).toEqual({label: 'Crits', name: 'critsLog', stat: 'crit'});
         expect(describeCounter('bleedDamageLog')).toEqual({label: 'Bleed damage', name: 'bleedDamageLog', stat: 'bleedDamage'});
+        expect(describeCounter('shockDmgLog')).toEqual({label: 'Shock damage', name: 'shockDmgLog', stat: 'shockDamage'});
     });
 
     it('leaves a counter the game has no symbol for as its word', () => {
         expect(describeCounter('triggersLog')).toEqual({label: 'Triggers', name: 'triggersLog', stat: null});
-        expect(describeCounter('shockDmgLog').stat).toBeNull();
     });
 
     it('falls back to the game\'s own name for a counter it does not know', () => {

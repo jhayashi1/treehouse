@@ -64,7 +64,7 @@ const SPRITE_PREFIX = /^spr_/;
 const QOI_HEADER = 12;
 // Raised whenever the set of pictures changes, so that a cache made by an older version
 // of the app is cut again.
-const CACHE_VERSION = 13;
+const CACHE_VERSION = 14;
 // A special slot's frame is drawn around a whole tower cell, not at icon size, so it is
 // kept as large as the game has it (140 px). Its key is slot:night, slot:time and so on.
 const SLOT_FRAME_PREFIX = 'slot:';
@@ -73,7 +73,8 @@ const SLOT_FRAME_SIZE = 140;
 // The sprites of the counters along the top of the game's screen (obj_lifeCounter,
 // obj_trophyCounter, obj_dayCounter), of the coin beside the gold earned in a fight, and of
 // the symbols the game draws beside an item's figures (its spr_icon family, named after
-// what each one stands for; triggers shares spr_iconMulticast). The keys hold a
+// what each one stands for; triggers shares spr_iconMulticast, and shock damage, which has
+// no sprite of its own, takes the shock cloud with a plus). The keys hold a
 // colon, which no item key can; so do perk:perk24, pack:arcane and slot:night.
 export const SYMBOL_SPRITES: Record<string, string> = {
     'ui:bleed'      : 'spr_iconBleed',
@@ -102,6 +103,7 @@ export const SYMBOL_SPRITES: Record<string, string> = {
     'ui:reroll'     : 'spr_iconRoll',
     'ui:shield'     : 'spr_iconShield',
     'ui:shock'      : 'spr_iconShock',
+    'ui:shockDamage': 'spr_iconShock2',
     'ui:slow'       : 'spr_iconSlow',
     'ui:stars'      : 'spr_star',
     'ui:triggers'   : 'spr_iconMulticast',

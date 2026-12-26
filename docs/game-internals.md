@@ -8,6 +8,7 @@ Empirical facts verified against **Oaken Tower** (`0.6.5.2`–`0.6.5.6`, GameMak
   - Compiled with GameMaker YYC, so variable names live as NUL-terminated C strings inside the executable image (not in a `VARI` chunk of `data.win`).
 - **Asset bundle**: `<SteamLibrary>\steamapps\common\Oaken Tower\data.win`
   - IFF `FORM` container with `OBJT` (object names, parent indices, sprite indices), `SPRT`, `TPAG`, `STRG`, `TXTR` (QOI texture pages, usually bzip2-compressed).
+  - `SPRT` has no sprite named for shock damage. `spr_iconShockHit` looks the same as `spr_iconShock`; `spr_iconShock2` is the same cloud with a plus, and the app uses it for shock damage. What the game uses `spr_iconShock2` for is not verified.
 - **Localization & item text**: `<SteamLibrary>\steamapps\common\Oaken Tower\locales\en.json`
   - Contains `item`, `potions`, and `encounters` maps keyed by snake_case display names (e.g., `hunter_s_tome`, `diamond_axe`).
   - Note: some internal object names differ from display names (e.g., `obj_twinfangs` is displayed as **Cutlass**).

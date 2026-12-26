@@ -1,5 +1,4 @@
 // The figures the game draws its own symbol for, with the word each symbol stands in for.
-// The game has no sprite for shock damage, so that stays as words.
 export const STAT_LABELS = {
     bleed      : 'Bleed',
     bleedDamage: 'Bleed damage',
@@ -27,6 +26,7 @@ export const STAT_LABELS = {
     reroll     : 'Rerolls',
     shield     : 'Shield',
     shock      : 'Shock',
+    shockDamage: 'Shock damage',
     slow       : 'Slow',
     stars      : 'Stars',
     triggers   : 'Triggers',

@@ -324,7 +324,7 @@ const lateFight: LiveState = {
         fatigue  : 56,
         gold     : 28,
         items    : [
-            {...starStaff, counters: {damageLog: 768, shockLog: 96, triggersLog: 48}},
+            {...starStaff, counters: {damageLog: 768, shockDmgLog: 320, shockLog: 96, triggersLog: 48}},
             {...shield, counters: {shieldLog: 2432, triggersLog: 8}},
             {...blade, counters: {critsLog: 7, damageLog: 60, goldLog: 15, triggersLog: 5}},
             item(140, 'runicShield', 4, {counters: {healLog: 456, shieldLog: 280, triggersLog: 12}, stars: 2}),
