@@ -245,3 +245,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: A light that followed the pointer over tiles that do nothing, glows behind headings, figures that counted up from zero and rims that never stopped breathing competed with the game's art and with the signs that mean something.
 - **Decision**: They are gone. A figure is shown at its value at once. Motion stays where it reports an event: an item triggering, a row being hit, a figure changing, the scenery changing with the phase.
 - **Consequence**: An offer that completes a star is marked by its size, its fill and a still amber rim.
+
+## 51. Nothing is called the best on fewer than five runs
+- **Context**: Items and Insights named a best win rate from two runs, so two lucky runs read as 100% and led the page.
+- **Decision**: The best win rate on Items, and the best win rate and most trophies on Insights, are taken among those with at least five runs (`HIGHLIGHT_RUNS`). The minimum chosen on Items still wins over it. Insights shows its three on one line, and leaves out one that nothing qualifies for.
+- **Consequence**: The tables still list every item and group with its figures, however few its runs.

@@ -36,9 +36,9 @@ interface EncounterProps {
 }
 
 interface HeadingProps {
-    icon?   : string;
-    subtitle: string;
-    title   : string;
+    icon?    : string;
+    subtitle?: string;
+    title    : string;
 }
 
 interface RewardProps {
@@ -64,7 +64,7 @@ const Heading = ({icon = '', subtitle, title}: HeadingProps): JSX.Element => {
             )}
             <div className='min-w-0'>
                 <h2 className='text-base font-semibold'>{title}</h2>
-                <p className='text-xs text-muted-foreground'>{subtitle}</p>
+                {subtitle && <p className='text-xs text-muted-foreground'>{subtitle}</p>}
             </div>
         </div>
     );
@@ -142,10 +142,7 @@ export const Encounter = ({events, known, sample}: EncounterProps): JSX.Element 
     if (skills.length === 0) {
         return (
             <div className='min-w-0 flex-1'>
-                <Heading
-                    subtitle='Each offers two skills. The counts are your finished runs.'
-                    title='Choose who to meet'
-                />
+                <Heading title='Choose who to meet' />
                 <Choices>
                     {characters.map((character) => (
                         <Character
@@ -161,10 +158,7 @@ export const Encounter = ({events, known, sample}: EncounterProps): JSX.Element 
     const met = events.findLast((event) => event.type === 'encounter' && event.day === sample.day)?.name;
     return (
         <div className='min-w-0 flex-1'>
-            <Heading
-                subtitle='Take one. The counts are your finished runs.'
-                title={met ? `${met} offers` : 'Choose a skill'}
-            />
+            <Heading title={met ? `${met} offers` : 'Choose a skill'} />
             <Choices>
                 {skills.map((skill) => (
                     <Skill
@@ -207,7 +201,7 @@ export const Chest = ({events, items, rewards}: ChestProps): JSX.Element => {
         <div className='min-w-0 flex-1'>
             <Heading
                 icon='stage:chest'
-                subtitle={latest?.type === 'upgrade' && latest.name !== null ? `You just made ${latest.name} ${stars(latest.stars)}` : 'It costs nothing.'}
+                subtitle={latest?.type === 'upgrade' && latest.name !== null ? `You just made ${latest.name} ${stars(latest.stars)}` : undefined}
                 title='Pick one reward'
             />
             <Choices>
