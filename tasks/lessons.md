@@ -71,3 +71,7 @@
 ## A rule checked on four runs is not a law
 - **What happened**: The ranked stake was added to every run's first rating because four runs in a row read 100 low from their first reading. A fifth was read before the game took the stake, and its change read 100 too low.
 - **Rule**: When a correction rests on when the game does something, find the moment it does it, or make the rule notice the other order. Say in the decision how many cases it rests on.
+
+## A positioned wrapper moves everything placed inside it
+- **What happened**: The damage list's name wrapper was made `relative z-10` to sit above the new hit flash. The figures under the name are placed against the row, so they slid down onto the damage bar and were cut to the name's column.
+- **Rule**: Before adding `relative` to an element, look for `absolute` children placed against something further out. To put a decoration behind content, give the row `isolate` and the decoration `-z-10`.

@@ -178,7 +178,7 @@ const ItemRow = ({active, before, beforeLasting, item, marked, most, onMark, tow
     );
     return (
         <TableRow
-            className={cn('group relative h-13 border-0 transition-colors hover:bg-foreground/4', linked && 'row-linked')}
+            className={cn('group relative isolate h-13 border-0 transition-colors hover:bg-foreground/4', linked && 'row-linked')}
             onBlur={onMark
                 ? (): void => {
                     onMark(null);
@@ -205,11 +205,11 @@ const ItemRow = ({active, before, beforeLasting, item, marked, most, onMark, tow
                 {active && triggers > 0 && (
                     <span
                         aria-hidden
-                        className='pointer-events-none absolute inset-0 rounded-sm row-hit-flash'
+                        className='pointer-events-none absolute inset-0 -z-10 rounded-sm row-hit-flash'
                         key={triggers}
                     />
                 )}
-                <span className='relative z-10 flex items-center gap-2.5'>
+                <span className='flex items-center gap-2.5'>
                     <span
                         className='relative flex size-8 shrink-0 items-center justify-center rounded-sm socket'
                         data-rarity={item.rarity?.toLowerCase()}
@@ -338,7 +338,7 @@ export const DamagePanel = ({active = false, before, beforeLasting, dots, fatigu
             {/* The columns are as wide as their figures, which have no upper limit late in a run. */}
             <Table>
                 <TableHeader
-                    className='[&_button]:mx-0 [&_button]:min-h-6 [&_tr:first-child_button]:px-1 [&_button]:text-xs [&_tr]:border-0'
+                    className='[&_button]:mx-0 [&_button]:min-h-6 [&_tr:first-child_button]:pr-0 [&_tr:first-child_button]:pl-1 [&_button]:text-xs [&_tr]:border-0'
                     hidden={items.length === 0}
                 >
                     <TableRow className='hover:bg-transparent'>
