@@ -167,8 +167,10 @@ interface ActiveRun {
     swapping    : null | Swapping;
 }
 
-// A chest's or a present's choices while they are on screen.
+// A chest's or a present's choices while they are on screen, and until the one taken shows.
 interface Choosing {
+    // When they were first found gone with nothing taken to show for it yet.
+    goneAt : null | number;
     // What the player owned and held as the choices appeared, by instance id.
     had    : number[];
     options: ShopOffer[];
@@ -241,6 +243,8 @@ const ENCOUNTER_WAIT_MS = 2000;
 // A shop item dropped onto an occupied slot sells what was there at once, and the gold for
 // both moves then. The item bought was seen to show 0.3 to 0.7 s later.
 const SWAP_SETTLE_MS = 1000;
+// What was taken from a set of choices was seen to show up to 0.7 s after they went.
+const CHOICE_SETTLE_MS = 1000;
 // A counted reroll and its new offers can show up one reading apart.
 const REROLL_SETTLE_MS = 1000;
 
@@ -694,27 +698,35 @@ const stepRun = (run: ActiveRun, sample: InRun): {actions: Action[]; run: Active
 
     let presents = sample.day === previous.day ? run.presents : [];
     // A chest or a present puts its choices up together and takes them down together once
-    // one is taken. The set is recorded as it comes down, with what the player then has
-    // that they did not have before: a new item or potion, or more stars on an item.
+    // one is taken. The set is recorded once it is down, with what the player then has that
+    // they did not have before: a new item or potion, or more stars on an item. That can
+    // show a moment late, so a set with nothing taken is held until it does or time is up.
     const sameChoices = run.choosing !== null && sample.rewards.some((offer) => run.choosing?.options.some((option) => option.id === offer.id));
+    let heldChoices: Choosing | null = null;
     if (run.choosing && !sameChoices) {
         const {had, options, stars: starsBefore} = run.choosing;
-        // Presents have opened in the order they were bought each time this was watched.
-        const [source = null] = presents;
-        presents = presents.slice(1);
         const gained = [...owned(sample), ...sample.potions].filter((thing) => !had.includes(thing.id)).map((thing) => thing.item);
         const grown = owned(sample).filter((item) => item.stars > (starsBefore[item.item] ?? item.stars)).map((item) => item.item);
         const taken = options.find((option) => gained.includes(option.item)) ?? options.find((option) => grown.includes(option.item));
-        emit('choice', source, 0, options.map((option) => ({key: option.item, name: option.name, picked: option === taken, text: null})));
+        const goneAt = run.choosing.goneAt ?? sample.t;
+        if (!taken && sample.rewards.length === 0 && sample.t - goneAt < CHOICE_SETTLE_MS) {
+            heldChoices = {...run.choosing, goneAt};
+        } else {
+            // Presents have opened in the order they were bought each time this was watched.
+            const [source = null] = presents;
+            presents = presents.slice(1);
+            emit('choice', source, 0, options.map((option) => ({key: option.item, name: option.name, picked: option === taken, text: null})));
+        }
     }
     const begun: Choosing = sameChoices && run.choosing
         ? run.choosing
         : {
+            goneAt : null,
             had    : [...owned(previous), ...previous.potions].map((thing) => thing.id),
             options: sample.rewards,
             stars  : Object.fromEntries(owned(previous).map((item) => [item.item, item.stars])),
         };
-    const choosing = sample.rewards.length === 0 ? null : begun;
+    const choosing = sample.rewards.length === 0 ? heldChoices : begun;
 
     const previousOwned = owned(previous);
     const currentOwned = owned(sample);

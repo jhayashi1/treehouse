@@ -562,6 +562,29 @@ describe('choices from a chest or a present', () => {
         expect(recorded(merged).map(told)).toEqual(['-: petalStaff* maceStudy']);
     });
 
+    // As read on day 3 of a run: the Noble Spear showed 0.7 s after the choices went.
+    it('waits a moment for what was taken to show', () => {
+        const actions = play([
+            {items: [staff], phase: 'between', t: 0},
+            {items: [staff], phase: 'between', rewards: choices, t: 300},
+            {items: [staff], phase: 'between', t: 46_800},
+            {items: [staff], phase: 'between', t: 47_100},
+            {items: [staff, item(909, 'nobleSpear')], phase: 'between', t: 47_531},
+            {items: [staff, item(909, 'nobleSpear')], phase: 'between', t: 49_000},
+        ]);
+
+        expect(recorded(actions).map(told)).toEqual(['-: iceSpear maceStudy nobleSpear*']);
+    });
+
+    it('records the choices once, with none taken, when the wait is over', () => {
+        const gone = [{t: 600}, {t: 900}, {t: 1500}].map((at) => ({items: [staff], ...at}));
+        const before = [{items: [staff], t: 0}, {items: [staff], rewards: choices, t: 300}];
+
+        expect(recorded(play([...before, ...gone]))).toEqual([]);
+        expect(recorded(play([...before, ...gone, {items: [staff], t: 1600}, {items: [staff], t: 1900}])).map(told))
+            .toEqual(['-: iceSpear maceStudy nobleSpear']);
+    });
+
     it('marks none taken when nothing new turns up, and starts over for a second set', () => {
         const second = [offer(70, 'warbow', 0), offer(71, 'bock', 0)];
         const actions = play([

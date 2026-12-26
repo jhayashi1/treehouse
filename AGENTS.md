@@ -49,7 +49,7 @@ See also:
 - **Save-import tombstones**: Deleting a run from `runs` must mark `save_matches.deleted = 1` for its `save_hash` so `otSave.ini` does not re-import it.
 - **Merging readings**: When merging counters/stats over time, a field missing from a newer reading keeps its previous value.
 - **Raw readings**: Every `Sample` of a run is stored whole in `run_readings` (`docs/decisions.md` 32), so anything added to `Sample` is kept on disk for every run: nothing personal goes in it. After changing a rule in `reduce.ts`, `bun run rederive <database file> <run id> --changes` shows what it would make of a recorded run, without writing.
-- **Halves of one action**: One thing in the game can be read in two halves a reading apart: the gold of a purchase before its offer leaves, the hit that ends a combat with no count of it, skills that come and go between two readings. A rule that needs both halves holds the first for a moment (`swapping`, `metGoneAt`, `judged` in `reduce.ts`) and never guesses the second.
+- **Halves of one action**: One thing in the game can be read in two halves a reading apart: the gold of a purchase before its offer leaves, the hit that ends a combat with no count of it, skills that come and go between two readings. A rule that needs both halves holds the first for a moment (`swapping`, `choosing`, `metGoneAt`, `judged` in `reduce.ts`) and never guesses the second.
 
 ### 7. Electron ESM startup & parallel work
 - Never `await app.whenReady()` at the top level of an ESM main process (it deadlocks); use `void app.whenReady().then(...)`.
