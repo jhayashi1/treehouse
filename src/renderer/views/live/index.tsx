@@ -221,11 +221,7 @@ const Pause = ({outOfSight, runId, sample}: PauseProps): JSX.Element => {
     return (
         <Panel title={outOfSight ? `Preparing for day ${String(sample.day ?? '-')}` : 'Between rounds'}>
             <div className='flex flex-col gap-3'>
-                <p className='text-sm text-muted-foreground'>
-                    {outOfSight
-                        ? 'Your tower is from a moment ago. It catches up when the combat starts.'
-                        : 'The shop or your next opponent shows up here.'}
-                </p>
+                {!outOfSight && <p className='text-sm text-muted-foreground'>The shop or your next opponent shows up here.</p>}
                 {avgEnemyRating !== null && (
                     <p className='flex items-center gap-2 text-sm text-muted-foreground'>
                         <StatIcon
