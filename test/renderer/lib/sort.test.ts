@@ -64,6 +64,12 @@ describe('sortLiveItems', () => {
         expect(ids(sortLiveItems(items, {descending: false, key: 'damageLog'}))).toEqual([1, 3, 2, 4]);
     });
 
+    it('orders damage by all the damage in the bar', () => {
+        const bow = item(5, 'Bow', 4, {artilleryLog: 60, bleedDamageLog: 10, damageLog: 5, shieldLog: 500, shockDmgLog: 4});
+
+        expect(ids(sortLiveItems([...items, bow], {descending: true, key: 'damageLog'}))).toEqual([4, 5, 3, 2, 1]);
+    });
+
     it('counts a counter an item lacks as zero', () => {
         expect(ids(sortLiveItems(items, {descending: true, key: 'poisonLog'}))).toEqual([3, 4, 2, 1]);
         expect(ids(sortLiveItems(items, {descending: true, key: 'cleansedLog'}))).toEqual([3, 4, 2, 1]);

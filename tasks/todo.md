@@ -31,3 +31,11 @@
 - [x] Rewrite imports, config globs and docs
 - [x] Types, lint, tests (459 before and after) and build
 - [x] Compare every screenshot with one taken before the move
+
+# Plan: Count all the damage in the bar in an item's figure
+
+- [x] Check on recorded combats how much bleed and shock the items log
+- [x] `itemDamage` for the figure and its order, in the Live damage panel and Last combat
+- [x] Rows under the items keep only what no item is credited with
+- [x] Tests and docs
+- [x] Types, lint, tests, build and screenshots at three widths and three heights, also from recorded runs

@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest';
 
 import type {FightRecord, LiveItem, RunEvent, Sample, SpecialSlot} from '../../../src/shared/live';
 
-import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightBolts, fightFatigue, healthPace, isOak, isOutOfSight, joinEvents, livesLost, recentReadings, starsFromNextCopy} from '../../../src/renderer/lib/stage';
+import {barSegments, barTotal, damageDealt, damagePace, describeDayFight, describeFight, fightBolts, fightFatigue, healthPace, isOak, isOutOfSight, itemDamage, joinEvents, livesLost, recentReadings, starsFromNextCopy, uncreditedDots} from '../../../src/renderer/lib/stage';
 
 const item = (id: number, key: string, stars = 0): LiveItem => ({base: {}, buffs: [], counters: {}, id, item: key, name: key, price: 0, rarity: null, slot: id, stars, stats: {}, team: 1});
 
@@ -207,6 +207,26 @@ describe('barSegments', () => {
             ['healLog', 50],
         ]);
         expect(barTotal(counters)).toBe(935);
+    });
+});
+
+describe('itemDamage', () => {
+    it('counts every kind of damage in the bar and leaves out shield, healing and max health', () => {
+        expect(itemDamage({artilleryLog: 795, bleedDamageLog: 161, bleedLog: 13, damageLog: 800, healLog: 50, maxhpLog: 30, shieldLog: 280, shockDmgLog: 40, triggersLog: 16})).toBe(1796);
+        expect(itemDamage({triggersLog: 3})).toBe(0);
+    });
+});
+
+describe('uncreditedDots', () => {
+    const items: {counters: Record<string, number>}[] = [{counters: {bleedDamageLog: 100, shockDmgLog: 38}}, {counters: {bleedDamageLog: 61}}];
+
+    it('leaves the status damage no item is credited with', () => {
+        expect(uncreditedDots(items, {bleed: 161, burn: 20, poison: 30, shock: 9124})).toEqual({bleed: 0, burn: 20, poison: 30, shock: 9086});
+    });
+
+    it('is nothing when the items log more than the health bar, or there is no bar', () => {
+        expect(uncreditedDots(items, {bleed: 150, burn: 0, poison: 0, shock: 0})).toEqual({bleed: 0, burn: 0, poison: 0, shock: 0});
+        expect(uncreditedDots(items)).toEqual({bleed: 0, burn: 0, poison: 0, shock: 0});
     });
 });
 

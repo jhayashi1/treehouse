@@ -1,5 +1,7 @@
 import type {LiveItem} from '../../shared/live';
 
+import {itemDamage} from './stage';
+
 export interface Sort<Key extends string = string> {
     descending: boolean;
     key       : Key;
@@ -30,6 +32,10 @@ export const sortLiveItems = (items: LiveItem[], sort: Sort): LiveItem[] => {
     const value = (item: LiveItem): number => {
         if (sort.key === 'place') {
             return place(item);
+        }
+        // The damage column shows all the damage in an item's bar.
+        if (sort.key === 'damageLog') {
+            return itemDamage(item.counters);
         }
         // Bleed sorts by bleed damage when present, falling back to bleed stacks.
         if (sort.key === 'bleedLog') {

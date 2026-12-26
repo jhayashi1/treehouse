@@ -153,9 +153,22 @@ export const barSegments = (counters: Record<string, number>): BarSegment[] => B
 export const barTotal = (counters: Record<string, number>): number => barSegments(counters)
     .reduce((sum, segment) => sum + segment.value, 0);
 
+const DAMAGE_COUNTERS = ['damageLog', 'bleedDamageLog', 'shockDmgLog', ARTILLERY_COUNTER];
+
+// All the damage in an item's bar: its own hits, its bleed and shock, and its artillery bolts.
+export const itemDamage = (counters: Record<string, number>): number => DAMAGE_COUNTERS
+    .reduce((sum, name) => sum + (counters[name] ?? 0), 0);
+
 export const dotTotal = (dots?: DotDamage): number => (dots ? dots.bleed + dots.burn + dots.poison + dots.shock : 0);
 
 const ZERO_DOTS: DotDamage = {bleed: 0, burn: 0, poison: 0, shock: 0};
+
+// The status damage a side has dealt that none of its items is credited with. The game logs
+// bleed on the items that caused it, but only some of the shock, and no burn or poison.
+export const uncreditedDots = (items: {counters: Record<string, number>}[], dots: DotDamage = ZERO_DOTS): DotDamage => {
+    const left = (dealt: number, counter: string): number => Math.max(0, dealt - items.reduce((sum, item) => sum + (item.counters[counter] ?? 0), 0));
+    return {...dots, bleed: left(dots.bleed, 'bleedDamageLog'), shock: left(dots.shock, 'shockDmgLog')};
+};
 
 export const mergeDots = (held: DotDamage, next?: DotDamage): DotDamage => ({
     bleed : Math.max(held.bleed, next?.bleed ?? 0),

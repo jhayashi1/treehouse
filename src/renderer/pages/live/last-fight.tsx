@@ -23,7 +23,7 @@ import {formatDuration, formatFull, formatNumber, otherCounters, percent, stars}
 import {gainsInFight} from '@/lib/gains';
 import {useRun} from '@/lib/queries';
 import {fightDamage, fightDps} from '@/lib/run-detail';
-import {barSegments, barTotal} from '@/lib/stage';
+import {barSegments, barTotal, itemDamage, uncreditedDots} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
 import type {DotDamage, FightItem, FightPace, FightRecord} from '../../../shared/live';
@@ -292,7 +292,7 @@ const HealthMeter = ({hp, maxHp, name, theirs = false}: HealthMeterProps): JSX.E
 };
 
 const ItemRow = ({item, most}: ItemRowProps): JSX.Element => {
-    const damage = item.counters.damageLog ?? 0;
+    const damage = itemDamage(item.counters);
     const triggers = item.counters.triggersLog ?? 0;
     const own = gainsInFight(item.before, item, item.beforeLasting);
     const hasChips = otherCounters(item.counters).length > 0 || own.length > 0;
@@ -417,19 +417,12 @@ export const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
     const theirs = inTower.filter((item) => item.team !== PLAYER && (!oak || Object.values(item.counters).some((value) => value > 0)));
     const side: Side = view.startedAt === fight.startedAt && (view.side === 'player' || theirs.length > 0) ? view.side : 'player';
     const items = (side === 'player' ? mine : theirs)
-        .toSorted((a, b) => (b.counters.damageLog ?? 0) - (a.counters.damageLog ?? 0) || barTotal(b.counters) - barTotal(a.counters));
+        .toSorted((a, b) => itemDamage(b.counters) - itemDamage(a.counters) || barTotal(b.counters) - barTotal(a.counters));
     const most = Math.max(1, ...items.map((item) => barTotal(item.counters)));
 
     const dots = side === 'player' ? fight.enemyDots : fight.playerDots;
-    const itemBleed = items.reduce((sum, item) => sum + (item.counters.bleedDamageLog ?? 0), 0);
-    const itemShock = items.reduce((sum, item) => sum + (item.counters.shockDmgLog ?? 0), 0);
-    const effectiveDots: DotDamage = {
-        bleed : Math.max(dots?.bleed ?? 0, itemBleed),
-        burn  : dots?.burn ?? 0,
-        poison: dots?.poison ?? 0,
-        shock : Math.max(dots?.shock ?? 0, itemShock),
-    };
-    const activeDots = DOT_ROWS.filter((row) => effectiveDots[row.key] > 0);
+    const otherDots = uncreditedDots(items, dots);
+    const activeDots = DOT_ROWS.filter((row) => otherDots[row.key] > 0);
 
     const damage = fightDamage(fight);
     const dps = fightDps(fight);
@@ -616,7 +609,7 @@ export const LastFight = ({runId}: LastFightProps): JSX.Element | null => {
                                         </span>
                                         {row.label}
                                     </span>
-                                    <span className='min-w-10 text-right font-semibold tabular-nums'>{formatNumber(effectiveDots[row.key])}</span>
+                                    <span className='min-w-10 text-right font-semibold tabular-nums'>{formatNumber(otherDots[row.key])}</span>
                                 </li>
                             ))}
                             {fight.fatigue > 0 && (

@@ -15,7 +15,7 @@ import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip';
 import {describeCounter, formatFull, isOtherCounter, percent, stars} from '@/lib/format';
 import {gainsGiven, gainsInFight} from '@/lib/gains';
 import {ariaSort, nextSort, sortLiveItems} from '@/lib/sort';
-import {barSegments, barTotal, dotTotal} from '@/lib/stage';
+import {barSegments, barTotal, dotTotal, itemDamage, uncreditedDots} from '@/lib/stage';
 import {cn} from '@/lib/utils';
 
 import type {DotDamage, HpBar, LiveItem} from '../../../shared/live';
@@ -156,7 +156,7 @@ export const Health = ({average, bar, beside, name, netHealth = null, pace, thei
 };
 
 const ItemRow = ({active, before, beforeLasting, item, marked, most, onMark, tower}: ItemRowProps): JSX.Element => {
-    const damage = item.counters.damageLog ?? 0;
+    const damage = itemDamage(item.counters);
     const triggers = item.counters.triggersLog ?? 0;
     const linked = marked === item.slot;
     const own = gainsInFight(before.get(item.id) ?? item.stats, item, beforeLasting?.get(item.id));
@@ -308,19 +308,9 @@ export const DamagePanel = ({active = false, before, beforeLasting, dots, fatigu
                     || (name === 'bleedLog' && (item.counters.bleedDamageLog ?? 0) > 0))))
         .map(describeCounter);
     const most = Math.max(1, ...items.map((item) => barTotal(item.counters)));
-    const itemTotal = items.reduce((sum, item) => sum + (item.counters.damageLog ?? 0), 0);
-    const itemBleed = items.reduce((sum, item) => sum + (item.counters.bleedDamageLog ?? 0), 0);
-    const itemShock = items.reduce((sum, item) => sum + (item.counters.shockDmgLog ?? 0), 0);
-    // Fall back to item-level bleed/shock totals when the HP bar does not track them (e.g. Oak dummy).
-    const effectiveDots: DotDamage = {
-        bleed : Math.max(dots?.bleed ?? 0, itemBleed),
-        burn  : dots?.burn ?? 0,
-        poison: dots?.poison ?? 0,
-        shock : Math.max(dots?.shock ?? 0, itemShock),
-    };
-    const activeDots = DOT_ROWS.filter((row) => effectiveDots[row.key] > 0);
-    const bolts = items.reduce((sum, item) => sum + (item.counters[ARTILLERY_COUNTER] ?? 0), 0);
-    const credited = itemTotal + dotTotal(effectiveDots) + bolts;
+    const otherDots = uncreditedDots(items, dots);
+    const activeDots = DOT_ROWS.filter((row) => otherDots[row.key] > 0);
+    const credited = items.reduce((sum, item) => sum + itemDamage(item.counters), 0) + dotTotal(otherDots);
     const displayTotal = Math.max(total, credited);
     const uncredited = displayTotal - credited;
     return (
@@ -437,25 +427,9 @@ export const DamagePanel = ({active = false, before, beforeLasting, dots, fatigu
                                 </span>
                             </TableCell>
                             <TableCell className='hidden @min-[60rem]:table-cell' />
-                            <TableCell className='py-0 pr-0 pl-3 text-right text-base font-semibold tabular-nums'>{formatFull(effectiveDots[row.key])}</TableCell>
+                            <TableCell className='py-0 pr-0 pl-3 text-right text-base font-semibold tabular-nums'>{formatFull(otherDots[row.key])}</TableCell>
                         </TableRow>
                     ))}
-                    {bolts > 0 && (
-                        <TableRow className='h-9 border-0 hover:bg-transparent'>
-                            <TableCell className='w-full max-w-0 py-0 pr-0 pl-10.5 text-sm leading-4 font-semibold'>
-                                <span className='inline-flex items-center gap-1.5'>
-                                    <StatIcon
-                                        bare
-                                        className='size-4'
-                                        stat='artillery'
-                                    />
-                                    Artillery
-                                </span>
-                            </TableCell>
-                            <TableCell className='hidden @min-[60rem]:table-cell' />
-                            <TableCell className='py-0 pr-0 pl-3 text-right text-base font-semibold tabular-nums'>{formatFull(bolts)}</TableCell>
-                        </TableRow>
-                    )}
                     {fatigue > 0 && (
                         <TableRow className='h-9 border-0 hover:bg-transparent'>
                             <TableCell className='w-full max-w-0 py-0 pr-0 pl-10.5 text-sm leading-4 font-semibold'>

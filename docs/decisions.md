@@ -253,7 +253,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 
 ## 52. Artillery bolts are credited to the item that fires them
 - **Context**: The game adds the bolts of an Artillery Slot to a side's total and logs them on no item, so most of a bow's damage read as "Other damage" (19,597 of 30,846 in one combat).
-- **Decision**: What a side's total holds beyond everything logged is credited to its shooters as a counter of the app's own, `artilleryLog` (`src/shared/artillery.ts`), shared by triggers when there are several. It is never more than the bolts could have done: two a trigger, each 10 and one for every Bleed stack applied. The rest stays "Other damage". It has its own symbol and row, as Bleed does, and is not added to the item's damage figure, which stays the game's.
+- **Decision**: What a side's total holds beyond everything logged is credited to its shooters as a counter of the app's own, `artilleryLog` (`src/shared/artillery.ts`), shared by triggers when there are several. It is never more than the bolts could have done: two a trigger, each 10 and one for every Bleed stack applied. The rest stays "Other damage". It has its own symbol. On the Live page it counts in the item's damage figure (58); on the run's page that figure stays the game's.
 - **Consequence**: Rests on eight recorded combats, two without Bleed, where it is exact. Combats recorded before this have no such counter. Unlogged damage from another source in the same combat is credited to the bolts up to that limit.
 
 ## 53. A reading with nothing of a run in it is not a run
@@ -281,3 +281,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: Screens were in `views/`, all 26 shared components in one flat folder, half of the main process at its root, and tests beside the source.
 - **Decision**: Screens are in `src/renderer/pages/`. Components that draw something of the game are in `components/game/`, the other shared ones at the root of `components/`. The main process has `game/` (what is read from the game's files) and `storage/` (the database) beside `recorder/` and `save/`. Tests are in `test/`, which mirrors `src/`.
 - **Consequence**: `src/main/views.ts` keeps its name: it shapes rows for the pages and is not one. `design/review` keeps the paths of its day.
+
+## 58. An item's damage on the Live page is all the damage in its bar
+- **Context**: The figure beside an item was the game's `damageLog` alone, while the bar under it also stacked bleed, shock and Artillery bolts. A Bat Wing with 800, 161 and 795 read as 800.
+- **Decision**: In the Live damage panel and in Last combat the figure, and the order by it, is `itemDamage` (`src/renderer/lib/stage.ts`): `damageLog`, `bleedDamageLog`, `shockDmgLog` and `artilleryLog`. Shield, healing and max health stay in the bar only. The rows under the items hold only the status damage no item is credited with (`uncreditedDots`), so nothing is counted twice and the rows still add up to the side's total.
+- **Consequence**: The Artillery row is gone, and in practice the Bleed row too: on all 254 recorded sides with bleed the items account for the whole of it. A Shock row is still common, as the game logs little of it on items (98 sides had more). The bar's tooltip has the split for each item.
