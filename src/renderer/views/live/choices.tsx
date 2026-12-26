@@ -106,7 +106,7 @@ const Character = ({character, known}: CharacterProps): JSX.Element => (
     <li className='flex min-w-0 flex-col gap-2 rounded-md bg-card/95 p-2 @min-[72rem]:p-3'>
         <div className='h-28 overflow-hidden rounded-sm bg-well'>
             <EncounterArt
-                className='size-full rounded-none object-cover object-top'
+                className='mx-auto h-full w-44 max-w-full rounded-none object-cover object-top'
                 icon={`character:${character.key}`}
             />
         </div>

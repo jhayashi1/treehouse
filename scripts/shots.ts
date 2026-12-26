@@ -444,6 +444,14 @@ const ended: LiveState = {
     },
 };
 
+// Most encounters bring one character, whose card then has the whole width.
+const loneVisitor = liveAt((sample) => sample.encounter.characters.length > 0);
+if (loneVisitor.sample) {
+    const priest: EncounterCharacter = {id: 703, key: 'choosePriest', name: 'Priest', skills: ['Healing Touch', 'Blessing']};
+    loneVisitor.sample = {...loneVisitor.sample, encounter: {characters: [priest], skills: []}};
+    loneVisitor.skills = offeredSkills(catalog, loneVisitor.sample);
+}
+
 const runRoute = `/runs/${String(liveRunId)}`;
 
 const SHOTS: Shot[] = databaseFile === undefined ? [
@@ -458,6 +466,7 @@ const SHOTS: Shot[] = databaseFile === undefined ? [
     {live: withCopies, name: '02-live-preparing', route: '/live', steps: replay([covered])},
     {live: ended, name: '03-live-end', route: '/live'},
     {live: liveAt((sample) => sample.encounter.characters.length > 0), name: '03-live-visitors', route: '/live'},
+    {live: loneVisitor, name: '03-live-visitor-alone', route: '/live'},
     {live: liveAt((sample) => sample.encounter.skills.length > 0), name: '03-live-encounter', route: '/live'},
     {live: liveAt((sample) => sample.rewards.length > 0), name: '03-live-chest', route: '/live'},
     {live: {...live, runId: null, sample: null, status: {...status, detail: 'Waiting for Oaken Tower to start', state: 'waiting'}}, name: '03-live-waiting', route: '/live'},
