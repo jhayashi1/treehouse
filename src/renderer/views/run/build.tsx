@@ -32,7 +32,10 @@ const Fact = ({children, label}: FactProps): JSX.Element => (
 export const Build = ({events, fights, run}: BuildProps): JSX.Element => {
     const encounters = runEncounters(run.encounters, events);
     return (
-        <Section title='Final build'>
+        <Section
+            className='@container'
+            title='Final build'
+        >
             <div className='flex items-start gap-5'>
                 {run.items.length > 0 && <Inventory items={withAddedTypes(run.items, fights)} />}
                 <dl className='flex min-w-0 flex-1 flex-col gap-4'>

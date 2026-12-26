@@ -347,7 +347,8 @@ export const RunDetail = (): JSX.Element => {
                 )}
                 {recorded && (
                     <>
-                        <div className='grid grid-cols-[2fr_3fr] gap-4'>
+                        {/* The build needs only so much room, and the gold chart takes what is left. */}
+                        <div className='grid grid-cols-[clamp(24rem,39%,32rem)_minmax(0,1fr)] gap-4'>
                             {build}
                             <Gold
                                 events={events}

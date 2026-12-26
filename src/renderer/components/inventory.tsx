@@ -55,11 +55,12 @@ const PLACES = [1, 2, 3, 4, 5, 6];
 
 const STARS = 'text-xs leading-none text-gold';
 
+// A tower's cells are larger where the container it is in has the room.
 // A small cell has no room under the picture, so its stars lie over the picture's foot.
 const SIZES: Record<CellSize, {cell: string; icon: string; name: string; stars: string}> = {
     pouch: {cell: 'size-12 rounded-xl', icon: 'size-8', name: 'text-[0.625rem]', stars: STARS},
     small: {cell: 'size-8 rounded-md', icon: 'size-6', name: 'text-[0.5rem]', stars: 'absolute inset-x-0 -bottom-0.5 text-center text-[0.5625rem] leading-none text-gold [text-shadow:0_0_3px_#000,0_0_2px_#000]'},
-    tower: {cell: 'size-16 rounded-xl', icon: 'size-11', name: 'text-xs', stars: STARS},
+    tower: {cell: 'size-16 rounded-xl @md:size-20', icon: 'size-11 @md:size-14', name: 'text-xs', stars: STARS},
 };
 
 const CELL = 'relative outline-none focus-visible:ring-2 focus-visible:ring-ring data-marked:ring-2 data-marked:ring-primary';
@@ -113,7 +114,7 @@ const ItemCell = ({item, marked = false, onMark, place, size}: ItemCellProps): J
 };
 
 const EmptyCell = ({compact, place}: EmptyCellProps): JSX.Element => (
-    <li className={cn('well flex items-center justify-center border-dashed text-xs text-muted-foreground/60', compact ? 'size-8 rounded-md' : 'size-16 rounded-xl')}>
+    <li className={cn('well flex items-center justify-center border-dashed text-xs text-muted-foreground/60', compact ? 'size-8 rounded-md' : 'size-16 rounded-xl @md:size-20')}>
         {!compact && <span aria-hidden>{place}</span>}
         <span className='sr-only'>{`Slot ${String(place)}, empty`}</span>
     </li>
@@ -153,7 +154,7 @@ export const Inventory = ({compact = false, items, label, marked, onMark}: Inven
                 <div className='border-t pt-3'>
                     <p className='text-xs font-medium text-muted-foreground'>{`Pouch (${String(pouch.length)})`}</p>
                     {/* Pouch items have no positions and can share a slot number, so they are keyed by order. */}
-                    <ul className='mt-2 flex max-w-34 flex-wrap gap-2'>
+                    <ul className='mt-2 flex max-w-34 flex-wrap @md:max-w-42 gap-2'>
                         {pouch.map((item, index) => (
                             <ItemCell
                                 item={item}
