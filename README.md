@@ -5,7 +5,7 @@
 <h1 align="center">Treehouse</h1>
 
 <p align="center">
-  <strong>An <a href="https://store.steampowered.com/app/3400960/Oaken_Tower/">Oaken Tower</a> companion</strong> — live run tracker and stats for Windows.
+  <strong>An <a href="https://store.steampowered.com/app/3400960/Oaken_Tower/">Oaken Tower</a> companion</strong> — live run tracker and stats.
 </p>
 
 <p align="center">
