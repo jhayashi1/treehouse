@@ -984,6 +984,11 @@ const ofEndless = (actions: Action[]): Action[] => actions.filter((action) => ![
 
 const leaveEndless = (run: ActiveRun, t: number): Action[] => [...unsettled(run.fight, t), {day: run.last.day, kind: 'left', t}];
 
+// As the game leaves a run or shuts down, a reading can say it is in a run and hold nothing
+// of one. A real run has its packs from its first moments, before anything happens in it.
+const isBlank = ({items, offers, packs, phase}: Sample): boolean => phase === 'between'
+    && packs.length === 0 && items.length === 0 && offers.length === 0;
+
 // A run that has really begun has a shop. The day, trophies and lives going back to where
 // a run starts is not enough: quitting to the menu does that a moment before the run drops
 // out of sight.
@@ -1020,14 +1025,14 @@ export const reduce = (state: RecorderState, sample: Sample): Reduced => {
         : [];
     const lastMatch = sample.lastMatch ?? state.lastMatch;
 
-    if (!sample.inRun) {
+    if (!sample.inRun || isBlank(sample)) {
         // The game drops out of sight for a moment as each fight loads. Only a longer
         // absence means the run was left, and it was left when the absence began.
         const outSince = state.outSince ?? sample.t;
         if (state.run && sample.t - outSince < LEFT_RUN_MS) {
             return {actions: matchActions, state: {...state, lastMatch, outSince}};
         }
-        const closing = state.endless ? leaveEndless : (run: ActiveRun, t: number): Action[] => endRun(run, {...sample, t}, false);
+        const closing = state.endless ? leaveEndless : (run: ActiveRun, t: number): Action[] => endRun(run, {...sample, inRun: false, t}, false);
         const endActions = state.run ? closing(state.run, outSince) : [];
         return {actions: [...endActions, ...matchActions], state: {...initialState, lastMatch}};
     }

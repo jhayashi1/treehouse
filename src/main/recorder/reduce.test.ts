@@ -954,6 +954,39 @@ describe('run end', () => {
         expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
     });
 
+    it('opens no run on a last empty reading as the game shuts down after the menu', () => {
+        const actions = play([
+            {day: 13, lives: 5, trophies: 10},
+            {day: 13, endScreen: true, lives: 5, phase: 'end', trophies: 10},
+            {day: 1, inRun: false, items: [], lives: 10, packs: [], phase: 'menu', trophies: 0},
+            {day: 1, items: [], lives: 10, packs: [], phase: 'between', trophies: 0},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
+    });
+
+    it('closes a run left early with its own numbers when an empty reading comes first', () => {
+        const actions = play([
+            {day: 5, lives: 7, trophies: 3},
+            {day: 1, items: [], lives: 10, packs: [], phase: 'between', trophies: 0},
+            {day: 1, inRun: false, items: [], lives: 10, packs: [], phase: 'menu', t: 5000, trophies: 0},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
+        expect(ends(actions)).toHaveLength(1);
+        expect(ends(actions)[0]).toMatchObject({complete: false, day: 5, lives: 7, trophies: 3});
+    });
+
+    it('opens a run as soon as its packs are read, before its first shop', () => {
+        const actions = play([
+            {day: 1, inRun: false, items: [], packs: [], phase: 'menu'},
+            {day: 1, items: [], packs: [], phase: 'between'},
+            {day: 1, items: [], packs: ['arcane'], phase: 'between'},
+        ]);
+
+        expect(actions.filter((action) => action.kind === 'start')).toHaveLength(1);
+    });
+
     it('opens a new run straight from the end screen without seeing the menu, while still ignoring post-win Oak fights', () => {
         const actions = play([
             {day: 10, lives: 4, trophies: 9},
