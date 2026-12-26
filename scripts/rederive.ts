@@ -5,8 +5,8 @@
 //   bun run rederive <database file> <run id> --changes   only the rows that differ
 import type {FightItem, FightRecord, RunEvent} from '../src/shared/live';
 
-import {openDatabase} from '../src/main/db';
 import {rederive} from '../src/main/recorder/rederive';
+import {openDatabase} from '../src/main/storage/db';
 import {ITEM_STATS} from '../src/shared/live';
 
 // One printed line. Two lines are the same thing when their keys match; the text also

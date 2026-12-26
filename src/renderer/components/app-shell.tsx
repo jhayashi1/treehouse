@@ -6,8 +6,8 @@ import {motion} from 'motion/react';
 
 import type {Stat} from '@/lib/symbols';
 
+import {StatIcon} from '@/components/game/stat-icon';
 import {StatusDot} from '@/components/pill';
-import {StatIcon} from '@/components/stat-icon';
 import {Tooltip, TooltipContent, TooltipProvider, TooltipTrigger} from '@/components/ui/tooltip';
 import {keepFilters} from '@/lib/filters';
 import {useLive, useLiveDay} from '@/lib/live';

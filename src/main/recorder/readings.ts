@@ -2,7 +2,7 @@ import {isDeepStrictEqual} from 'node:util';
 import {constants, deflateSync, inflateSync} from 'node:zlib';
 
 import type {Sample} from '../../shared/live';
-import type {Database} from '../db';
+import type {Database} from '../storage/db';
 import type {Recorder} from './index';
 
 // Keeps each run's readings as the reader gave them, so that the rules which turn readings

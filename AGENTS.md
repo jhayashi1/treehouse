@@ -43,7 +43,7 @@ See also:
 
 ### 6. Database & Recorder discipline
 - **Real SQL tests**: Anything touching SQLite must have a test running `openDatabase(':memory:')`, not only pure reducer tests.
-- **Migrations are append-only**: Never edit an existing entry in `MIGRATIONS` (`src/main/db.ts`); always append a new migration.
+- **Migrations are append-only**: Never edit an existing entry in `MIGRATIONS` (`src/main/storage/db.ts`); always append a new migration.
 - **Delta persistence**: Report deltas (e.g., `goldGained`, `goldSpent`) and let SQLite accumulate them so restarting mid-run never overwrites earlier totals.
 - **Narrow `try/catch`**: Catch only the specific expected failure (e.g., decoding an incomplete match blob), never wrap DB transactions inside a parsing `try/catch`.
 - **Save-import tombstones**: Deleting a run from `runs` must mark `save_matches.deleted = 1` for its `save_hash` so `otSave.ini` does not re-import it.
@@ -86,3 +86,7 @@ See also:
 - Before building on a rule about recorded data, count over every run on record how often it holds, and look at each exception.
 - When a picture shows a fault, measure it with and without the fix. If the first measurement finds nothing, the measurement is wrong until the fault is explained. A new check has to be seen failing once.
 - Finish by showing the user the picture of the finished screen from their own run, taken after the last change, and say which widths and runs were looked at and what was not.
+
+### 14. Where files go
+- A screen goes in `src/renderer/pages/`; a component that draws something of the game in `components/game/`; any other shared one at the root of `components/`.
+- A test goes in `test/` at the same path as its source in `src/`. Vitest looks nowhere else, so one left in `src/` never runs.

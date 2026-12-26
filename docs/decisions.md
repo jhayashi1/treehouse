@@ -148,7 +148,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 
 ## 31. A player's name has its own lettering
 - **Context**: An opponent's name sat in sentences ("Beat wakdog", "Damage by Playbert") in the same face and colour as the words around it.
-- **Decision**: `PlayerName` (`components/player-name.tsx`, the `player-name` utility) sets a name in the display face and the game's parchment tone, in the case the player gave it. It is used wherever a name is written into text on the Live page and the run's pages; the Live health bars keep the game's own outlined lettering.
+- **Decision**: `PlayerName` (`components/game/player-name.tsx`, the `player-name` utility) sets a name in the display face and the game's parchment tone, in the case the player gave it. It is used wherever a name is written into text on the Live page and the run's pages; the Live health bars keep the game's own outlined lettering.
 - **Consequence**: Text that names a player is built from parts, not one string (`describeDayFight` returns the words and the opponent apart).
 
 ## 32. Every reading of a run is kept
@@ -228,7 +228,7 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 
 ## 47. Last combat shows the full breakdown and a toggleable DPS / HP curve
 - **Context**: Between combats on the Live page, the Last combat panel showed a single sentence with empty space underneath it.
-- **Decision**: `reduce.ts` samples cumulative damage and remaining health (`FightPace`: `{ms, dealt, taken, playerHp, enemyHp}`) at most once per second of combat-clock time (plus the final reading at combat end) and stores it in `fights.pace`. `LastFight` (`src/renderer/views/live/last-fight.tsx`) shows the opponent and duration, both sides' ending health bars and damage/DPS totals, a chart switching between average DPS and HP over the combat when at least two checkpoints are present, and a toggleable item-by-item breakdown (with counters, gains, combat bars, status damage, and fatigue) linking to that day on the run page.
+- **Decision**: `reduce.ts` samples cumulative damage and remaining health (`FightPace`: `{ms, dealt, taken, playerHp, enemyHp}`) at most once per second of combat-clock time (plus the final reading at combat end) and stores it in `fights.pace`. `LastFight` (`src/renderer/pages/live/last-fight.tsx`) shows the opponent and duration, both sides' ending health bars and damage/DPS totals, a chart switching between average DPS and HP over the combat when at least two checkpoints are present, and a toggleable item-by-item breakdown (with counters, gains, combat bars, status damage, and fatigue) linking to that day on the run page.
 - **Consequence**: About 600–900 bytes of JSON per recorded combat. Older combats without `pace` omit the chart, and checkpoints without `playerHp` stay on average DPS only.
 
 ## 48. The types given to an item are kept
@@ -276,3 +276,8 @@ Key decisions made while building Treehouse, with the reasoning behind them.
 - **Context**: The fallback of decision 21 took every offer for the shop's when no shelf was in sight, also before the shop opened. On day 3 the Rare Find perk puts up three Rare items while the Priest waits behind them. They were filed as shop offers, so the Live page showed the Priest and not the pick, and no choice was recorded. The Cursed Item pick and Holy Water went the same way.
 - **Decision**: The fallback holds only while the shop is open (`standsOnShelf` in `src/reader/shelf.ts`). In the 15 runs with readings, all 13 sets of offers read with the shop closed were picks.
 - **Consequence**: These picks show as rewards, are recorded as a `choice` and no longer count as offered in pick rates. Runs already on record keep their `offer` events.
+
+## 57. Files are laid out as in the owner's other TypeScript projects
+- **Context**: Screens were in `views/`, all 26 shared components in one flat folder, half of the main process at its root, and tests beside the source.
+- **Decision**: Screens are in `src/renderer/pages/`. Components that draw something of the game are in `components/game/`, the other shared ones at the root of `components/`. The main process has `game/` (what is read from the game's files) and `storage/` (the database) beside `recorder/` and `save/`. Tests are in `test/`, which mirrors `src/`.
+- **Consequence**: `src/main/views.ts` keeps its name: it shapes rows for the pages and is not one. `design/review` keeps the paths of its day.

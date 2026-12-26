@@ -1,6 +1,6 @@
 import type {RunEvent, Sample} from '../../shared/live';
 import type {SaveMatch} from '../../shared/types';
-import type {Database} from '../db';
+import type {Database} from '../storage/db';
 import type {Action} from './reduce';
 
 import {parseMatch} from '../save/decode';

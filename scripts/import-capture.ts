@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs';
 
 import type {Sample} from '../src/shared/live';
 
-import {openDatabase} from '../src/main/db';
 import {createRecorder} from '../src/main/recorder';
+import {openDatabase} from '../src/main/storage/db';
 
 const [databaseFile, version, ...captures] = process.argv.slice(2);
 const db = openDatabase(databaseFile);

@@ -1,10 +1,10 @@
 import type {Opponent, RunEvent, Sample} from '../shared/live';
 import type {EncounterInfo, GroupStat, Insights, ItemStat, Named, OpponentText, RunDetail, RunFilter, RunSummary} from '../shared/types';
-import type {Catalog} from './catalog';
-import type {Database, GroupStatRow, StoredRun} from './db';
+import type {Catalog} from './game/catalog';
+import type {Database, GroupStatRow, StoredRun} from './storage/db';
 
 import {characterSkills} from '../shared/encounters';
-import {prettify} from './catalog';
+import {prettify} from './game/catalog';
 
 // Shapes what the database holds into what the screens show, adding display names.
 

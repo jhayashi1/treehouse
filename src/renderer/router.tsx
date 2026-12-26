@@ -4,12 +4,12 @@ import {AppShell} from '@/components/app-shell';
 import {readFilters} from '@/lib/filters';
 import {readGroupKind} from '@/lib/insights';
 import {readItemsView} from '@/lib/items';
-import {Insights} from '@/views/insights';
-import {Items} from '@/views/items';
-import {Live} from '@/views/live';
-import {RunDetail} from '@/views/run';
-import {Runs} from '@/views/runs';
-import {Settings} from '@/views/settings';
+import {Insights} from '@/pages/insights';
+import {Items} from '@/pages/items';
+import {Live} from '@/pages/live';
+import {RunDetail} from '@/pages/run';
+import {Runs} from '@/pages/runs';
+import {Settings} from '@/pages/settings';
 
 const rootRoute = createRootRoute({component: AppShell, validateSearch: readFilters});
 

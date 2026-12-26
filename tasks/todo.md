@@ -24,3 +24,10 @@
 - [x] Step through the days in the final build's panel
 - [x] Types, lint, tests, build, screenshots with sample data and recorded runs
 - [x] Docs
+
+# Plan: Lay files out as in the other TypeScript projects
+
+- [x] Move `views/` to `pages/`, game components to `components/game/`, main process files to `game/` and `storage/`, tests to `test/`
+- [x] Rewrite imports, config globs and docs
+- [x] Types, lint, tests (459 before and after) and build
+- [x] Compare every screenshot with one taken before the move

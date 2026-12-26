@@ -1,7 +1,7 @@
 import {existsSync, readFileSync, watch} from 'node:fs';
 import {basename, dirname} from 'node:path';
 
-import type {Database, ImportOutcome} from '../db';
+import type {Database, ImportOutcome} from '../storage/db';
 
 import {readSave} from './decode';
 

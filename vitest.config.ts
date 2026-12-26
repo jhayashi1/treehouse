@@ -6,6 +6,6 @@ export default defineConfig({
         // The database tests use Node's built-in SQLite, which Node 22 keeps behind a flag.
         // Electron's own Node does not need it.
         execArgv   : ['--experimental-sqlite', '--no-warnings=ExperimentalWarning'],
-        include    : ['src/**/*.test.ts'],
+        include    : ['test/**/*.test.ts'],
     },
 });

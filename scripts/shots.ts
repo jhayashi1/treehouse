@@ -21,12 +21,12 @@ import type {Handlers} from '../src/main/ipc';
 import type {EncounterCharacter, EncounterSkill, LiveItem, RunEvent, Sample, ShopOffer, SpecialSlot} from '../src/shared/live';
 import type {Api, LiveState, RunDetail} from '../src/shared/types';
 
-import {loadCatalog} from '../src/main/catalog';
-import {openDatabase} from '../src/main/db';
-import {findGameDir, savePath} from '../src/main/game';
-import {extractIcons} from '../src/main/icons';
+import {loadCatalog} from '../src/main/game/catalog';
+import {extractIcons} from '../src/main/game/icons';
+import {findGameDir, savePath} from '../src/main/game/paths';
 import {createRecorder} from '../src/main/recorder';
 import {importSave} from '../src/main/save/watcher';
+import {openDatabase} from '../src/main/storage/db';
 import {insights, itemStats, namedPacks, offeredSkills, runDetail, toSummary} from '../src/main/views';
 import {API_METHODS} from '../src/shared/types';
 
