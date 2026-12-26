@@ -10,6 +10,7 @@ import {descendantsOf, packKey, typeKey} from './datawin';
 import {KIND, locateString, readArray, readCString, readNumber, readString, readVarMap, unmask} from './gm';
 import {parseOpponent} from './opponent';
 import {heapRegions, pointerBytes, scan} from './scan';
+import {standsOnShelf} from './shelf';
 import {currentStats} from './stats';
 import {SPECIAL_SLOT_PARENT, specialSlotKey, towerSlot} from './tower';
 import {findProcess, mainModule, openProcess, readPointer} from './win32';
@@ -63,10 +64,7 @@ const NAME_RETRY_MS = 5000;
 const RUN_HOLD_MS = 30_000;
 // Where an instance keeps its vertical position on screen, as a 32-bit float.
 const INSTANCE_Y = 0xF0;
-// Shop items stand on a shelf, a little above the shelf's own position. Items offered
-// anywhere else are the choices from a chest or a reward.
 const SHELVES = ['obj_shelf', 'obj_shelfSmall'];
-const SHELF_REACH = 90;
 // Objects the reader looks for only to know they are there. They have no variables of
 // their own, so their instances have no map, and a scan that wants one never finds them.
 const MENU = 'obj_ctrlMenu';
@@ -383,12 +381,6 @@ export const attach = (): null | Session => {
         const rewards: ShopOffer[] = [];
         const yOf = (instance: Instance): number => read(instance.address + INSTANCE_Y, 4)?.readFloatLE(0) ?? Number.NaN;
         const shelves = instances.filter((instance) => SHELVES.includes(instance.name)).map(yOf);
-        // With no shelf in sight there is nothing to tell a chest's choices by, and what is
-        // offered is taken for the shop's: a purchase must never go unrecorded for it.
-        const onShelf = (instance: Instance): boolean => {
-            const y = yOf(instance);
-            return shelves.length === 0 || shelves.some((shelf) => shelf - y > 0 && shelf - y < SHELF_REACH);
-        };
         const characters: EncounterCharacter[] = [];
         const skills: EncounterSkill[] = [];
         const slots: SpecialSlot[] = [];
@@ -415,7 +407,7 @@ export const attach = (): null | Session => {
                     price: numberIn(vars, 'price') ?? 0,
                 });
             } else if (offer && priceSlot !== undefined && vars.has(priceSlot)) {
-                (onShelf(instance) ? offers : rewards).push({
+                (standsOnShelf(yOf(instance), shelves, phase === 'shop') ? offers : rewards).push({
                     frozen: (numberIn(vars, 'freezeShop') ?? 0) !== 0,
                     id    : instance.id,
                     item  : offer[1],
